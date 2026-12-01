@@ -28,7 +28,7 @@ namespace MissionMars
         CanvasGroup group;
         // vitals
         class Bar { public TextMeshProUGUI Label; public RectTransform Fill; public Image FillImg; public TextMeshProUGUI Val; public Image Icon; public float Shown = 1; public Color Col; public CanvasGroup G; }
-        Bar o2, water, health, rad;
+        Bar o2, water, health, rad, energy; RectTransform vitRt; TextMeshProUGUI lookHint;
         // objective
         TextMeshProUGUI objTitle, objBody; CanvasGroup objGroup; RectTransform objRt;
         // top-left
@@ -45,6 +45,7 @@ namespace MissionMars
         Image burn, glare, lowO2, damage;
         // hotbar
         RectTransform hotbar; readonly List<(Image bg, Image icon, TextMeshProUGUI key, Image sel)> slots = new List<(Image, Image, TextMeshProUGUI, Image)>();
+        readonly List<TextMeshProUGUI> slotCount = new List<TextMeshProUGUI>();
         TextMeshProUGUI itemName; CanvasGroup itemNameGroup;
         // look-at labels
         CanvasGroup lookGroup; TextMeshProUGUI lookTitle, lookSub;
@@ -80,7 +81,7 @@ namespace MissionMars
             glare = UIX.Img(Root, "Glare", new Color(1f, 0.95f, 0.85f, 0), UISprites.Glow); glare.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2600, 2600));
             lowO2 = UIX.Img(Root, "LowO2", new Color(0.02f, 0.03f, 0.08f, 0), UISprites.Vignette); lowO2.rectTransform.Fill(-60);
             damage = UIX.Img(Root, "Damage", new Color(0.8f, 0.05f, 0.05f, 0), UISprites.Vignette); damage.rectTransform.Fill(-60);
-            var visor = UIX.Img(Root, "Visor", new Color(0.7f, 0.9f, 1f, 0.06f), UISprites.Visor); visor.rectTransform.Fill(-20);
+            // (no helmet-visor frame: at night it looked like frost on the screen)
             wpLayer = UIX.Go("Waypoints", Root).RT(); wpLayer.Fill();
 
             // ---- top-left: mission clock + live sun ----
@@ -121,11 +122,15 @@ namespace MissionMars
             objGroup.alpha = 0;
 
             // ---- bottom-left vitals ----
-            var vit = Glass(Root, "Vitals", new Vector2(0, 0), new Vector2(40, 40), new Vector2(470, 196)); vit.rectTransform.pivot = Vector2.zero; vit.rectTransform.anchoredPosition = new Vector2(40, 40);
+            var vit = Glass(Root, "Vitals", new Vector2(0, 0), new Vector2(40, 40), new Vector2(470, 200)); vit.rectTransform.pivot = Vector2.zero; vit.rectTransform.anchoredPosition = new Vector2(40, 40); vitRt = vit.rectTransform;
             var vh = UIX.Text(vit.transform, "MY SPACESUIT", 17, HC.Dim, R.Bold); vh.characterSpacing = 8; vh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -12), new Vector2(-30, 20));
-            o2 = MakeBar(vit.transform, 0, "AIR & WATER", "air", HC.Cyan);
-            rad = MakeBar(vit.transform, 1, "RADIATION", "flare", HC.Amber);
-            health = MakeBar(vit.transform, 2, "HEALTH", "health", HC.Green);
+            // one main colour: AIR, WATER and ENERGY are always there; RADIATION and HEALTH appear only when they matter
+            o2 = MakeBar(vit.transform, 0, "AIR", "air", HC.Cyan);
+            water = MakeBar(vit.transform, 1, "WATER", "water", HC.Cyan);
+            energy = MakeBar(vit.transform, 2, "ENERGY", "food", HC.Cyan);
+            rad = MakeBar(vit.transform, 3, "RADIATION", "flare", HC.Amber);
+            health = MakeBar(vit.transform, 4, "HEALTH", "health", HC.Amber);
+            rad.G.alpha = 0; health.G.alpha = 0;
 
             // ---- bottom-centre hotbar ----
             hotbar = UIX.Go("Hotbar", Root).RT(); hotbar.At(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(Survival.Slots * 84, 76));
@@ -135,7 +140,9 @@ namespace MissionMars
                 var sel = UIX.Img(s.transform, "Sel", HC.Cyan, UISprites.RoundOutline); sel.rectTransform.Fill(-2); sel.enabled = false;
                 var ic = UIX.Img(s.transform, "Icon", Color.white); ic.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(44, 44)); ic.preserveAspect = true; ic.enabled = false;
                 var k = UIX.Text(s.transform, (i + 1).ToString(), 14, HC.Dim, R.Mono); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -4), new Vector2(20, 18));
-                slots.Add((s, ic, k, sel));
+                var cnt = UIX.Text(s.transform, "", 22, Color.white, R.Bold, TextAlignmentOptions.BottomRight); cnt.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 2), new Vector2(-8, 26));
+                cnt.outlineWidth = 0.25f; cnt.outlineColor = new Color32(0, 0, 0, 220);
+                slots.Add((s, ic, k, sel)); slotCount.Add(cnt);
             }
             itemNameGroup = UIX.Go("ItemName", Root).AddComponent<CanvasGroup>(); ((RectTransform)itemNameGroup.transform).At(new Vector2(0.5f, 0), new Vector2(0, 132), new Vector2(600, 30));
             itemName = UIX.Text(itemNameGroup.transform, "", 20, HC.Text, R.Bold, TextAlignmentOptions.Center); itemName.rectTransform.Fill(); itemName.characterSpacing = 4; itemNameGroup.alpha = 0;
@@ -150,6 +157,7 @@ namespace MissionMars
             prompt = UIX.Text(prt, "", 28, HC.Text, R.Bold, TextAlignmentOptions.Left); prompt.characterSpacing = 2;
             prompt.rectTransform.Set(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(600, 44));
             promptGroup.alpha = 0;
+            lookHint = UIX.Text(Root, "CLICK THE GAME TO LOOK AROUND", 22, HC.Text, R.Bold, TextAlignmentOptions.Center); lookHint.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(800, 34)); lookHint.characterSpacing = 4; lookHint.gameObject.SetActive(false);
 
             // ---- look-at label (planets) ----
             lookGroup = UIX.Go("Look", Root).AddComponent<CanvasGroup>(); var lrt = (RectTransform)lookGroup.transform; lrt.At(new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(800, 80));
@@ -158,13 +166,15 @@ namespace MissionMars
             lookGroup.alpha = 0;
 
             // ---- robot dialogue ----
-            botGroup = UIX.Go("Bot", Root).AddComponent<CanvasGroup>(); var brt = (RectTransform)botGroup.transform; brt.At(new Vector2(0.5f, 0), new Vector2(0, 250), new Vector2(1040, 124));
-            var bbg = Glass(brt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1040, 124)); bbg.rectTransform.Fill();
+            botGroup = UIX.Go("Bot", Root).AddComponent<CanvasGroup>(); var brt = (RectTransform)botGroup.transform; brt.At(new Vector2(0.5f, 0), new Vector2(0, 160), new Vector2(880, 140)); // low on the screen, just above the bag: it does not hide what you look at
+            var bbg = Glass(brt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 140)); bbg.rectTransform.Fill();
             var portrait = UIX.Img(brt, "Portrait", new Color(0.05f, 0.1f, 0.14f, 0.95f), UISprites.Circle); portrait.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(70, 70));
             botPortraitRing = UIX.Img(portrait.transform, "Ring", HC.Cyan, UISprites.Ring); botPortraitRing.rectTransform.Fill(-3);
             var pic = UIX.Img(portrait.transform, "Icon", HC.Cyan, Icons.Get("robot")); pic.rectTransform.Fill(14);
             var bn = UIX.Text(brt, "NOVA", 18, HC.Cyan, R.Bold); bn.characterSpacing = 8; bn.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(108, -12), new Vector2(-130, 20));
             botText = UIX.Text(brt, "", 28, HC.Text, R.Body); botText.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(108, -34), new Vector2(-130, -42));
+            botText.enableAutoSizing = true; botText.fontSizeMin = 17; botText.fontSizeMax = 28; // long lines shrink to fit the box, never spill out
+            var skip = UIX.Text(brt, "ENTER: next", 15, HC.Dim, R.Bold, TextAlignmentOptions.BottomRight); skip.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-16, 8), new Vector2(200, 20)); skip.characterSpacing = 3;
             botGroup.alpha = 0;
 
             // ---- warning banner ----
@@ -189,8 +199,8 @@ namespace MissionMars
             var r = UIX.Go(label, p).RT(); r.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -46 - row * 48), new Vector2(-40, 40));
             b.G = r.gameObject.AddComponent<CanvasGroup>();
             b.Icon = UIX.Img(r, "Icon", c, Icons.Get(icon)); b.Icon.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30));
-            var l = UIX.Text(r, label, 18, HC.Dim, R.Bold); b.Label=l; l.characterSpacing = 4; l.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, 0), new Vector2(190, 22));
-            b.Val = UIX.Text(r, "", 20, HC.Text, R.Mono, TextAlignmentOptions.Right); b.Val.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, new Vector2(230, 22));
+            var l = UIX.Text(r, label, 20, HC.Text, R.Bold); b.Label=l; l.characterSpacing = 4; l.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, 0), new Vector2(190, 22));
+            b.Val = UIX.Text(r, "", 21, HC.Text, R.Mono, TextAlignmentOptions.Right); b.Val.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, new Vector2(230, 22));
             var track = UIX.Img(r, "Track", new Color(1, 1, 1, 0.08f)); track.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(40, 2), new Vector2(-40, 8));
             b.FillImg = UIX.Img(track.transform, "Fill", c); b.Fill = b.FillImg.rectTransform; b.Fill.Set(Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
             for (int i = 1; i < 10; i++) { var gap = UIX.Img(track.transform, "Gap", new Color(0.01f, 0.02f, 0.03f, 0.9f)); gap.rectTransform.Set(new Vector2(i / 10f, 0), new Vector2(i / 10f, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(3, 0)); }
@@ -227,8 +237,7 @@ namespace MissionMars
         {
             sayId++;
             if (botCo != null) StopCoroutine(botCo);
-            Voice.Say(text); // NOVA speaks the line (browser voice; a new line stops the old one)
-            botCo = StartCoroutine(SayCo(text, Mathf.Max(hold <= 0 ? 2.2f + text.Length * 0.045f : hold, Voice.Seconds(text) - text.Length / 55f)));
+            botCo = StartCoroutine(SayCo(text, hold <= 0 ? 2.2f + text.Length * 0.045f : hold)); // text only: NOVA has no spoken voice
             return botCo;
         }
         /// <summary>Say a line and wait until it is finished. If another line interrupts it, stop waiting (never hang the story).</summary>
@@ -266,7 +275,7 @@ namespace MissionMars
         }
         IEnumerator ToastCo(string title, string sub, string icon, Color c)
         {
-            toastTitle.text = title; toastSub.text = sub; toastIcon.sprite = Icons.Get(icon); toastIcon.color = c;
+            toastTitle.text = title; toastSub.text = sub; toastIcon.sprite = Icons.Get(icon); toastIcon.color = c == HC.Red ? HC.Red : HC.Cyan; // one colour; red only for danger
             Sfx.Play("pickup", 0.7f);
             var rt = (RectTransform)toastGroup.transform;
             Tween.Fade(toastGroup, 1, 0.3f);
@@ -288,7 +297,7 @@ namespace MissionMars
         public void RemoveWaypoint(Waypoint w) { if (w == null) return; Waypoints.Remove(w); if (w.Rt) Destroy(w.Rt.gameObject); }
         public void ClearWaypoints() { foreach (var w in Waypoints) if (w.Rt) Destroy(w.Rt.gameObject); Waypoints.Clear(); }
 
-        public void RefreshHotbar(bool flash)
+        public void RefreshHotbar(bool flash, int flashSlot = -1)
         {
             var s = Game.Suit; if (!s) return;
             for (int i = 0; i < slots.Count; i++)
@@ -298,13 +307,14 @@ namespace MissionMars
                 sl.icon.enabled = has;
                 if (has) { sl.icon.sprite = Icons.Get(s.Items[i].Icon); sl.icon.color = s.Items[i].Color; }
                 sl.sel.enabled = has && i == s.Selected;
+                slotCount[i].text = has && s.Items[i].Count > 1 ? "x" + s.Items[i].Count : "";
             }
             if (s.Items.Count > 0)
             {
                 var it = s.Items[Mathf.Clamp(s.Selected, 0, s.Items.Count - 1)];
-                itemName.text = it.Name.ToUpper() + (it.Heavy ? "  <size=15><color=#FFAE40>HEAVY · SLOWER</color></size>" : "");
+                itemName.text = it.Name.ToUpper() + (it.Count > 1 ? $"  x{it.Count}" : "") + (it.Heavy ? "  <size=15><color=#FFAE40>HEAVY · SLOWER</color></size>" : "");
                 itemNameGroup.alpha = 1; nameT = 2.5f;
-                if (flash) { var rt = slots[s.Items.Count - 1].bg.rectTransform; Tween.Run(0.4f, t => rt.localScale = Vector3.one * (1 + 0.25f * (1 - Tween.EaseOut(t)))); }
+                if (flash) { var rt = slots[flashSlot >= 0 ? flashSlot : s.Items.Count - 1].bg.rectTransform; Tween.Run(0.4f, t => rt.localScale = Vector3.one * (1 + 0.25f * (1 - Tween.EaseOut(t)))); }
             }
         }
         float nameT;
@@ -320,7 +330,19 @@ namespace MissionMars
                 bool cabin=BaseExpedition.I && BaseExpedition.I.CabinReady && s.Inside;
                 Set(o2, cabin ? 1 : s.O2/100f, cabin ? "READY" : $"{s.O2:0}%", !cabin && s.O2 < 25);
 
+                Set(water, s.Water / 100f, $"{s.Water:0}%", s.Water < 25);
+                Set(energy, s.Energy / 100f, $"{s.Energy:0}%", s.Energy < 20);
                 Set(health, s.Health / 100f, $"{s.Health:0}%", s.Health < 30);
+                // RADIATION shows in a storm outside, HEALTH when it is low: then the panel grows, else only the 3 main bars
+                bool showRad = s.Storm > 0.05f && !s.Inside && !s.Underground, showHp = s.Health < 70;
+                int row = 3;
+                foreach (var (b, show) in new[] { (rad, showRad), (health, showHp) })
+                {
+                    b.G.alpha = Mathf.MoveTowards(b.G.alpha, show ? 1 : 0, dt * 4);
+                    var brt = (RectTransform)b.G.transform; brt.anchoredPosition = new Vector2(brt.anchoredPosition.x, -46 - row * 48);
+                    if (show) row++;
+                }
+                vitRt.sizeDelta = new Vector2(470, Mathf.Lerp(vitRt.sizeDelta.y, 58 + row * 48, dt * 6));
                 float rr = Mathf.Clamp01(s.DoseMSv / 600f); // NASA career limit: 600 mSv
                 Set(rad, Mathf.Max(0.02f, rr), (s.Inside ? "SHIELDED  " : "") + $"{s.DoseMSv:0} / 600 mSv", s.Storm > 0.05f && !s.Inside);
                 // overlays
@@ -357,7 +379,7 @@ namespace MissionMars
             foreach (var w in Waypoints)
             {
                 if (!w.Rt) continue;
-                bool on = w.On && cam && p && !(s && s.Inside);
+                bool on = w.On && cam && p && !(s && (s.Inside || s.Underground));
                 w.Rt.gameObject.SetActive(on);
                 if (!on) continue;
                 var wp = w.Pos();
@@ -391,6 +413,7 @@ namespace MissionMars
             if (showPrompt) prompt.text = forced ? ForcedPrompt : $"{cur.Verb.ToUpper()}  <color={HC.Hex(HC.Cyan)}>{cur.Label}</color>";
             holdRing.fillAmount = Interactor ? Interactor.HoldProgress : 0;
             crosshair.color = showPrompt ? HC.Cyan : new Color(1, 1, 1, 0.7f);
+            lookHint.gameObject.SetActive(Cursor.lockState != CursorLockMode.Locked && !UIState.Modal && !UIState.Cinematic && !Game.InMenu && !Game.Paused && p && !p.Frozen && Visible);
             crosshair.rectTransform.sizeDelta = Vector2.one * (showPrompt ? 10 : 6);
 
             // warning
@@ -402,7 +425,7 @@ namespace MissionMars
 
             // look-at labels for sky bodies
             string lt = null, ls = null;
-            if (cam && !(s && s.Inside) && !UIState.Cinematic)
+            if (cam && !(s && (s.Inside || s.Underground)) && !UIState.Cinematic)
             {
                 var f = cam.transform.forward;
                 if (MarsWorld.Earth && Vector3.Dot(f, MarsWorld.Earth.GetComponent<SkyBody>().Dir) > 0.996f) { lt = "EARTH"; ls = "Home · about 225 million km away · radio takes 3–22 min"; }

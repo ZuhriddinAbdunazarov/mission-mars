@@ -126,8 +126,8 @@ namespace MissionMars
             if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(tp, "QUIT", () => { if (OnQuit != null) OnQuit(); else Application.Quit(); }, new Vector2(0, -636), 380, 58, HC.Cyan, new Vector2(0, 1));
             // speech bubble from the astronaut on the right
             var bub = UIX.Img(title.transform, "HelloBubble", new Color(1f, 1f, 1f, 0.94f), UISprites.Round);
-            bub.rectTransform.Set(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-520, 300), new Vector2(470, 120));
-            var hi = UIX.Text(bub.transform, "<b>Hi, Junior Astronaut!</b>\nLet's learn about Mars together!", 28, new Color(0.07f, 0.1f, 0.17f), R.Body, TextAlignmentOptions.Center);
+            bub.rectTransform.Set(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-760, 395), new Vector2(420, 80));
+            var hi = UIX.Text(bub.transform, "<b>Hello, Junior Astronaut!</b>", 30, new Color(0.07f, 0.1f, 0.17f), R.Body, TextAlignmentOptions.Center);
             hi.rectTransform.Fill();
             var tail = UIX.Img(bub.transform, "Tail", new Color(1f, 1f, 1f, 0.94f), UISprites.Diamond);
             tail.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(40, 2), new Vector2(34, 34));
@@ -136,13 +136,13 @@ namespace MissionMars
 
             // ---------------- CONTROLS ----------------
             controls = Layer("Controls", true);
-            var cc = Card(controls.transform, new Vector2(820, 600), HC.Cyan);
+            var cc = Card(controls.transform, new Vector2(820, 700), HC.Cyan);
             var ch = UIX.Text(cc.transform, "CONTROLS", 34, HC.Text, R.Title, TextAlignmentOptions.Center); ch.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(0, 50));
-            string[,] rows = { { "W A S D", "Walk" }, { "MOUSE", "Look around" }, { "SHIFT", "Run (uses more oxygen)" }, { "SPACE", "Jump — Mars gravity is only 38%!" }, { "E", "Use / pick up / talk" }, { "1 – 6", "Choose an item in your hotbar" }, { "ENTER", "Skip NOVA's message" }, { "ESC", "Pause" } };
+            string[,] rows = { { "W A S D", "Walk" }, { "MOUSE", "Look around (arrow keys turn too)" }, { "SHIFT", "Run (uses more oxygen)" }, { "SPACE", "Jump — Mars gravity is only 38%!" }, { "E", "Use / pick up / close a card" }, { "V", "See your astronaut (back view)" }, { "WHEEL", "Zoom in the back view" }, { "1 – 6", "Choose an item in your bag" }, { "F / RIGHT MOUSE", "Eat the food in your bag" }, { "ENTER", "Skip NOVA's message" }, { "HOLD SPACE", "Skip a film" }, { "ESC", "Pause" } };
             for (int i = 0; i < rows.GetLength(0); i++)
             {
-                var k = UIX.Text(cc.transform, rows[i, 0], 24, HC.Cyan, R.Bold, TextAlignmentOptions.Right); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -120 - i * 48), new Vector2(200, 40));
-                var v = UIX.Text(cc.transform, rows[i, 1], 24, HC.Text, R.Body); v.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -120 - i * 48), new Vector2(480, 40));
+                var k = UIX.Text(cc.transform, rows[i, 0], 24, HC.Cyan, R.Bold, TextAlignmentOptions.Right); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -110 - i * 46), new Vector2(200, 40));
+                var v = UIX.Text(cc.transform, rows[i, 1], 24, HC.Text, R.Body); v.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -110 - i * 46), new Vector2(480, 40));
             }
             Btn(cc.transform, "BACK", () => Show(controls, false), new Vector2(0, 50), 260, 56, HC.Cyan, new Vector2(0.5f, 0));
 
@@ -153,16 +153,10 @@ namespace MissionMars
             Btn(pause.transform, "NASA DATA", () => OpenData(true), new Vector2(0, 10), 400, 60);
             Btn(pause.transform, "CONTROLS", () => Show(controls, true), new Vector2(0, -64), 400, 60);
             Btn(pause.transform, "RESTART MISSION", () => { TogglePause(false); OnRestart?.Invoke(); }, new Vector2(0, -138), 400, 60);
-            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(pause.transform, "QUIT GAME", () => Application.Quit(), new Vector2(0, -212), 400, 60);
-            if (Voice.Available)
-            {   // NOVA's spoken voice on/off (remembered on this device)
-                Button vb = null;
-                vb = Btn(pause.transform, Voice.On ? "NOVA VOICE: ON" : "NOVA VOICE: OFF", () =>
-                {
-                    Voice.On = !Voice.On;
-                    var tx = vb.GetComponentInChildren<TextMeshProUGUI>(); if (tx) tx.text = Voice.On ? "NOVA VOICE: ON" : "NOVA VOICE: OFF";
-                }, new Vector2(0, -212), 400, 60, HC.Green);
-            }
+            // read the book, or see the project, from the pause menu too
+            Btn(pause.transform, "HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(-102, -212), 196, 60, HC.Green);
+            Btn(pause.transform, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(102, -212), 196, 60, HC.Green);
+            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(pause.transform, "QUIT GAME", () => Application.Quit(), new Vector2(0, -286), 400, 60);
 
             // ---------------- PUZZLE ----------------
             puzzle = Layer("Puzzle", true);
@@ -262,7 +256,7 @@ namespace MissionMars
             for (int k = 0; slot < livePhotos.Length && k < nl.Photos.Length; k++)
                 if (nl.Photos[k]) { livePhotos[slot].texture = nl.Photos[k]; livePhotos[slot].color = Color.white; slot++; }
         }
-        const string BookUrl = "https://github.com/ZuhriddinAbdunazarov/mission-mars/blob/main/Book/Junior_Astronaut_Handbook.pdf";
+        const string BookUrl = "https://spacefrontier01.netlify.app/book/"; // the book as a web page (GitHub cannot preview the PDF)
         const string GithubUrl = "https://github.com/ZuhriddinAbdunazarov/mission-mars";
 
         /// <summary>QR code (Resources/Tex/QR_GitHub.png) that opens the GitHub repo, with a caption under it.</summary>
@@ -320,7 +314,7 @@ namespace MissionMars
             var st = startBtn.GetComponentInChildren<TextMeshProUGUI>(); if (st) st.text = "NEW GAME";
             var c = Btn(titlePanel, "CONTINUE", () => onContinue?.Invoke(), new Vector2(0, -350), 186, 70, HC.Green, new Vector2(0, 1));
             c.transform.SetAsLastSibling();
-            var note = UIX.Text(titlePanel, $"Saved game: MISSION {mission} OF 9  ·  {stars} stars", 20, HC.Green, R.Bold);
+            var note = UIX.Text(titlePanel, $"Saved game: MISSION {Mathf.Min(mission, Guide.Total)} OF {Guide.Total}  ·  {stars} stars", 20, HC.Green, R.Bold);
             note.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -300), new Vector2(560, 30));
         }
         public bool PauseOpen => pause.blocksRaycasts;
@@ -329,7 +323,7 @@ namespace MissionMars
         {
             if (on == PauseOpen) return;
             Show(pause, on);
-            if (on) { UIState.Push(); Time.timeScale = 0; Game.Paused = true; AudioListener.pause = true; Voice.Stop(); } // paused: total silence
+            if (on) { UIState.Push(); Time.timeScale = 0; Game.Paused = true; AudioListener.pause = true; } // paused: total silence
             else { UIState.Pop(); Time.timeScale = 1; Game.Paused = false; AudioListener.pause = false; }
         }
 
@@ -408,6 +402,42 @@ namespace MissionMars
             Show(puzzle, false); UIState.Pop();
             done?.Invoke(true);
         }
+        /// <summary>A one-question HANDBOOK QUIZ that pops up when you touch something in the world. done(true) = right on the first try.</summary>
+        public IEnumerator RunQuiz(string topic, Puzzle pz, Action<bool> done)
+        {
+            UIState.Push(); Show(puzzle, true);
+            pzHeader.text = "HANDBOOK QUIZ  ·  RIGHT FIRST TIME = BONUS STAR";
+            pzTitle.text = topic.ToUpper(); pzTitle.color = HC.Amber;
+            pzCounter.text = "QUIZ"; curPz = pz;
+            pzQ.text = pz.Q; pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
+            for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + pz.A[i]; pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
+            bool first = true;
+            while (true)
+            {
+                pzChosen = -1;
+                while (pzChosen < 0) yield return null;
+                var btn = pzBtns[pzChosen];
+                if (pzChosen == pz.Correct)
+                {
+                    var good = new Color(0.1f, 0.4f, 0.2f, 0.95f); btn.bg.color = good; btn.bg.GetComponent<UIButtonFx>().SetBase(good);
+                    foreach (var b in pzBtns) { b.b.interactable = false; b.bg.GetComponent<UIButtonFx>().Locked = true; }
+                    pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {pz.Explain}";
+                    Sfx.Play("success", 0.8f);
+                    pzNext.gameObject.SetActive(true); pzContinue = false;
+                    while (!pzContinue) { if (Input.GetKeyDown(KeyCode.E)) pzContinue = true; yield return null; }
+                    break;
+                }
+                first = false;
+                var bad = new Color(0.45f, 0.08f, 0.06f, 0.95f); btn.bg.color = bad; btn.bg.GetComponent<UIButtonFx>().SetBase(bad);
+                btn.b.interactable = false; btn.bg.GetComponent<UIButtonFx>().Locked = true;
+                pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {pz.Hint}";
+                Sfx.Play("error", 0.6f);
+            }
+            Show(puzzle, false); UIState.Pop(); Computers.ClosedFrame = Time.frameCount;
+            pzHeader.text = "LOCKED PART  ·  SOLVE TO UNLOCK";
+            done?.Invoke(first);
+        }
+
         void PzChoose(int i) { if (pzChosen < 0 && pzBtns[i].b.interactable) pzChosen = i; }
         Puzzle curPz;
         public void TourAnswer() { if (curPz != null) PzChoose(curPz.Correct); }

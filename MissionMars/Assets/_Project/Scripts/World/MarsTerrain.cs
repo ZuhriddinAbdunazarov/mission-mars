@@ -50,8 +50,33 @@ namespace MissionMars
             }
             // the outpost sits on a wide flat plain
             Flats.Add(new Flat { c = new Vector2(0, 0), r = 70, fall = 40, h = 0 });
-            Flats.Add(new Flat { c = MarsWorld.IceXZ[MarsWorld.CaveIndex], r = 20, fall = 14, h = 0 }); // level ground under the ICE CAVE
+            Flats.Add(new Flat { c = MarsWorld.IceXZ[MarsWorld.CaveIndex], r = 12, fall = 10, h = 0 }); // level ground around the ICE MINE shaft
+
+            // craters HERE AND THERE, also on the plain around the outpost: meteorites hit Mars for billions of years,
+            // so there are a few big ones and many small ones everywhere (they never sit on a building, a path or a part)
+            Late.Clear();
+            var keep = new List<(Vector2 c, float r)> { (MarsWorld.WakeXZ, 12), (MarsWorld.CrashXZ, 32), (MarsWorld.BunkerXZ, 26), (MarsWorld.PadXZ, 22),
+                (MarsWorld.BaseXZ, MarsWorld.BaseSize * 1.2f), (new Vector2(-58, 30), 10) };
+            foreach (var q in MarsWorld.IceXZ) keep.Add((q, 12));
+            foreach (var q in new[] { new Vector2(-118, 102), new Vector2(116, 96), new Vector2(110, -124), new Vector2(-110, -116), new Vector2(-146, -8), new Vector2(20, 150) }) keep.Add((q, 14));
+            // the walk from the crash site to the shelter stays clear
+            for (float k = 0; k <= 1; k += 0.1f) keep.Add((Vector2.Lerp(MarsWorld.WakeXZ, MarsWorld.BunkerXZ, k), 9));
+            bool Free(Vector2 c, float r) { foreach (var (kc, kr) in keep) if (Vector2.Distance(c, kc) < kr + r * 1.3f) return false; foreach (var o in Late) if (Vector2.Distance(c, o.c) < (o.r + r) * 1.2f) return false; return true; }
+            var rr = new System.Random(77);
+            int big = 0, small = 0;
+            for (int i = 0; i < 2000 && (big < 9 || small < 34); i++)
+            {
+                bool isBig = big < 9 && i % 4 == 0;
+                float r = isBig ? 7 + (float)rr.NextDouble() * 7 : 3 + (float)rr.NextDouble() * 3;
+                float ang = (float)rr.NextDouble() * Mathf.PI * 2, dist = 30 + (float)rr.NextDouble() * 230;
+                var c = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist;
+                if (!Free(c, r)) continue;
+                Late.Add(new Crater { c = c, r = r, depth = r * 0.2f, rim = r * 0.09f });
+                if (isBig) big++; else small++;
+            }
         }
+        /// <summary>Craters added on top of the flat plain (so they show near the outpost too).</summary>
+        public static readonly List<Crater> Late = new List<Crater>();
 
         /// <summary>Height in metres at world XZ (terrain centred on origin).</summary>
         public static float RawHeight(float x, float z)
@@ -82,6 +107,12 @@ namespace MissionMars
                 float k = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(f.r, f.r + f.fall, d));
                 float target = FlatBase(f.c) + f.h;
                 h = Mathf.Lerp(h, target, k);
+            }
+            foreach (var c in Late)
+            {
+                float d = Vector2.Distance(new Vector2(x, z), c.c) / c.r;
+                if (d > 2.2f) continue;
+                h += (d < 1 ? (d * d - 1) * c.depth : 0) + c.rim * Mathf.Exp(-Mathf.Pow((d - 1) / 0.28f, 2));
             }
             var approach=(MarsWorld.WakeXZ-MarsWorld.BunkerXZ).normalized;
             var hatch=MarsWorld.BunkerXZ+approach*10.65f;

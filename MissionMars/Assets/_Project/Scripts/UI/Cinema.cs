@@ -46,9 +46,21 @@ namespace MissionMars
             lidBot = UIX.Img(root, "LidBot", Color.black).rectTransform; lidBot.Set(new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
             lidTop.gameObject.SetActive(false); lidBot.gameObject.SetActive(false);
             black = UIX.Img(root, "Black", new Color(0, 0, 0, 0)); black.rectTransform.Fill();
+            skipHint = UIX.Text(root, "HOLD SPACE TO SKIP", 17, new Color(0.85f, 0.9f, 0.95f, 0.75f), R.Bold, TextAlignmentOptions.BottomRight); skipHint.characterSpacing = 4;
+            skipHint.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-40, 30), new Vector2(400, 26)); skipHint.gameObject.SetActive(false);
             white = UIX.Img(root, "White", new Color(1, 1, 1, 0)); white.rectTransform.Fill();
         }
 
+        TextMeshProUGUI skipHint; bool fastForward;
+        /// <summary>Films can be skipped: while SPACE is held in a film, time runs 8 times faster.</summary>
+        void Update()
+        {
+            bool film = UIState.Cinematic && !Game.InMenu && !Game.Paused;
+            if (skipHint.gameObject.activeSelf != film) skipHint.gameObject.SetActive(film);
+            bool hold = film && Input.GetKey(KeyCode.Space);
+            if (hold) { Time.timeScale = 8f; fastForward = true; }
+            else if (fastForward) { Time.timeScale = 1f; fastForward = false; }
+        }
         RectTransform lidTop, lidBot;
         /// <summary>Eyelids: 0 = closed, 1 = open.</summary>
         public void Eyes(float open)

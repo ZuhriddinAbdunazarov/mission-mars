@@ -12,6 +12,8 @@ namespace MissionMars
     {
         public static AstroPass I;
         public int Stars { get; private set; }
+        /// <summary>Stars including the ones still waiting for their pop-up.</summary>
+        public static int TotalStars { get { if (!I) return 0; int n = I.Stars; foreach (var q in I.queue) n += q.stars; return n; } }
         readonly HashSet<string> done = new HashSet<string>();
 
         static readonly (string name, int need, string reward)[] Ranks =
@@ -117,7 +119,11 @@ namespace MissionMars
                 Refresh();
                 yield return new WaitForSeconds(2.4f);
                 Tween.Fade(popGroup, 0, 0.4f);
-                if (Rank > before) yield return RankUp(Rank);
+                if (Rank > before)
+                {   // never on top of a mission card: wait until it is closed
+                    float w = 0; while (Guide.Busy && w < 30) { w += Time.unscaledDeltaTime; yield return null; }
+                    yield return RankUp(Rank);
+                }
                 yield return new WaitForSeconds(0.4f);
             }
             showing = false;

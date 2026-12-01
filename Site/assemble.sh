@@ -20,7 +20,7 @@ cp -r "$ROOT/Build/Web/." "$OUT/game/"
 # Weak connections cut off one long download (the 44 MB game data stopped halfway), so the big files are also
 # split into 4 MB pieces. game.html downloads the pieces 3 at a time, retries any piece that drops and joins them.
 # Piece names carry the file's checksum, so browsers never mix pieces of two different builds.
-# The whole files stay too (fallback if Build/parts.json cannot be read).
+# Only the pieces are uploaded (not the whole files too): the upload is about half as big.
 B="$OUT/game/Build"
 printf '{' > "$B/parts.json"; first=1
 for kind in data:Web.data.unityweb code:Web.wasm.unityweb; do
@@ -30,6 +30,7 @@ for kind in data:Web.data.unityweb code:Web.wasm.unityweb; do
   names="$(cd "$B" && ls "$file.$sum.p"* | sed 's/.*/"&"/' | paste -sd, -)"
   [ $first = 1 ] || printf ',' >> "$B/parts.json"; first=0
   printf '"%s":{"size":%s,"parts":[%s]}' "$key" "$size" "$names" >> "$B/parts.json"
+  rm -f "$B/$file"   # the whole file is not needed: game.html always uses the pieces
 done
 printf '}\n' >> "$B/parts.json"
 cat "$B/parts.json"

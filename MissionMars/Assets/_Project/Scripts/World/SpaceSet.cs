@@ -44,8 +44,12 @@ namespace MissionMars
             EarthHalo = Halo(Earth, new Color(0.35f, 0.6f, 1f), 1.06f);
             foreach (var tr in new[] { Mars, Earth }) tr.GetComponent<MeshFilter>().sharedMesh = ProcMesh.HiSphere;
 
-            bool sfAstro = R.Model("SF_Astronaut");
-            Astronaut = Util.PlaceModel(sfAstro ? "SF_Astronaut" : "Astronaut", transform.position, 1.9f, 0, transform, true).transform;
+            // the title astronaut stands UPRIGHT (the game's own astronaut model); it does not float or fly
+            // the black suit with the gold visor (SF_Astronaut), standing straight up; the game's own astronaut if that file is missing
+            sfModel = R.Model("SF_Astronaut");
+            standing = !sfModel && AstroRig.HasModel;
+            if (standing) Astronaut = AstroRig.Spawn(transform.position, 0, 1.9f, transform).transform;
+            else Astronaut = Util.PlaceModel(sfModel ? "SF_Astronaut" : "Astronaut", transform.position, 1.9f, 0, transform, true).transform;
             Orbiter = Util.PlaceModel("Mars_Reconnaissance_Orbiter__MRO___A_", transform.position, 14, 0, transform).transform;
             Ship = BuildShip(); Ship.SetParent(transform, true);
             BuildLander(); Lander.SetParent(transform, true); Lander.gameObject.SetActive(false);
@@ -126,20 +130,38 @@ namespace MissionMars
             Cam.fieldOfView = 50;
             // the astronaut floats on the right and FACES the player (model front = +Z), slightly turned toward the menu
             astroHome = Cam.transform.position + Cam.transform.forward * 8.5f + Cam.transform.right * 2.6f + Cam.transform.up * -0.2f;
-            // this model's head is its local -X and its visor its local -Y (seen in test screenshots), so:
-            // head -> screen up, visor -> toward the player
-            astroRot = Quaternion.LookRotation(-Cam.transform.right, Cam.transform.forward);
-            Astronaut.position = astroHome; Astronaut.rotation = astroRot; Astronaut.localScale = Vector3.one;
+            if (standing)
+            {   // standing straight up on the screen (feet down, head up), facing the player, a little turned toward the menu
+                astroRot = Quaternion.LookRotation(-Cam.transform.forward, Cam.transform.up) * Quaternion.Euler(0, -18, 0);
+                astroHome -= Cam.transform.up * 0.95f; // the model's origin is at its feet
+                Astronaut.position = astroHome; Astronaut.rotation = astroRot;
+            }
+            else if (sfModel)
+            {
+                // this model's head is its local +Z and its visor its local -Y (measured in the title screenshot), so:
+                // head -> screen UP (it stands, it does not lie or float), visor -> toward the player, a little turned to the menu
+                astroRot = Quaternion.AngleAxis(-20, Cam.transform.up) * Quaternion.LookRotation(Cam.transform.up, Cam.transform.forward);
+                Astronaut.position = astroHome; Astronaut.rotation = astroRot; Astronaut.localScale = Vector3.one;
+            }
+            else
+            {
+                astroRot = Quaternion.LookRotation(-Cam.transform.right, Cam.transform.forward);
+                Astronaut.position = astroHome; Astronaut.rotation = astroRot; Astronaut.localScale = Vector3.one;
+            }
             Orbiter.position = Cam.transform.position + Cam.transform.forward * 140 + Cam.transform.right * 55 + Cam.transform.up * 22;
         }
-        Vector3 astroHome; Quaternion astroRot;
+        Vector3 astroHome; Quaternion astroRot; bool standing; GameObject sfModel;
 
         public void MenuTick()
         {
             float t = Time.time;
-            // gentle friendly sway and bob (never drifts away or rolls over)
-            Astronaut.rotation = astroRot * Quaternion.Euler(Mathf.Sin(t * 0.6f) * 4f, Mathf.Sin(t * 0.45f) * 10f, Mathf.Sin(t * 1.1f) * 6f);
-            Astronaut.position = astroHome + Cam.transform.up * Mathf.Sin(t * 0.8f) * 0.18f;
+            if (standing) Astronaut.rotation = astroRot * Quaternion.Euler(0, Mathf.Sin(t * 0.4f) * 6f, 0); // stands still, only looks around a little
+            else if (sfModel) { Astronaut.rotation = astroRot; Astronaut.position = astroHome; } // stands straight and still: no flying, no moving
+            else
+            {   // gentle friendly sway and bob (never drifts away or rolls over)
+                Astronaut.rotation = astroRot * Quaternion.Euler(Mathf.Sin(t * 0.6f) * 4f, Mathf.Sin(t * 0.45f) * 10f, Mathf.Sin(t * 1.1f) * 6f);
+                Astronaut.position = astroHome + Cam.transform.up * Mathf.Sin(t * 0.8f) * 0.18f;
+            }
             Orbiter.Rotate(0, 2f * Time.deltaTime, 0.6f * Time.deltaTime, Space.Self);
             Cam.transform.position += Cam.transform.right * Mathf.Sin(t * 0.07f) * 0.15f * Time.deltaTime;
         }
@@ -148,6 +170,26 @@ namespace MissionMars
         public IEnumerator FlyAway(float dur = 1.6f)
         {
             if (!Astronaut || !Astronaut.gameObject.activeSelf) yield break;
+            if (sfModel)
+            {   // no flying and no turning: he just stays standing while the screen fades out
+                yield return new WaitForSeconds(Mathf.Min(dur, 0.6f));
+                yield break;
+            }
+            if (standing)
+            {   // no flying: the astronaut turns and walks off to start the mission
+                var rig = Astronaut.GetComponent<AstroRig>(); if (rig) rig.Walk = 1;
+                Quaternion q0 = Astronaut.rotation, q1 = Quaternion.LookRotation(Cam.transform.forward + Cam.transform.right * 0.6f, Cam.transform.up);
+                Vector3 p0 = Astronaut.position;
+                for (float k = 0; k < 1; k += Time.deltaTime / dur)
+                {
+                    Astronaut.rotation = Quaternion.Slerp(q0, q1, Mathf.Clamp01(k * 3f));
+                    Astronaut.position = p0 + Astronaut.forward * k * 2.2f;
+                    yield return null;
+                }
+                if (rig) rig.Walk = 0;
+                Astronaut.gameObject.SetActive(false);
+                yield break;
+            }
             Vector3 from = Astronaut.position; Quaternion r0 = Astronaut.rotation;
             Vector3 to = from + Cam.transform.forward * 90f + Cam.transform.up * 28f + Cam.transform.right * 30f;
             Quaternion r1 = Quaternion.FromToRotation(r0 * Vector3.left, (to - from).normalized) * r0; // superhero pose: head (local -X) first
@@ -237,8 +279,8 @@ namespace MissionMars
                 Ship.rotation = Quaternion.LookRotation(entryB - entryA) * Quaternion.Euler(0, 0, Mathf.Sin(t * 2) * 6 + k * 50);
                 cam.position = Ship.position - Ship.forward * 70 + Vector3.up * 14 + Random.insideUnitSphere * (0.5f + k * 3f);
                 cam.rotation = Quaternion.LookRotation(Ship.position - cam.position);
-                if (t > 2.2f && !a1) { a1 = true; Cinema.I.Caption("<color=#FF6A4A>HEAT SHIELD DAMAGED</color>", 2); siren = StartCoroutine(Siren()); Voice.Say("Warning! Heat shield damaged!"); }
-                if (t > 4f && !a2) { a2 = true; Cinema.I.Caption("<color=#FF4A3A>MAIN ENGINE FAILURE — BRACE FOR IMPACT</color>", 2.5f); Voice.Say("Main engine failure! Brace for impact!"); Sfx.Play("thud", 0.8f); Sfx.Play("heartbeat", 1f); }
+                if (t > 2.2f && !a1) { a1 = true; Cinema.I.Caption("<color=#FF6A4A>HEAT SHIELD DAMAGED</color>", 2); siren = StartCoroutine(Siren()); }
+                if (t > 4f && !a2) { a2 = true; Cinema.I.Caption("<color=#FF4A3A>MAIN ENGINE FAILURE — BRACE FOR IMPACT</color>", 2.5f);Sfx.Play("thud", 0.8f); Sfx.Play("heartbeat", 1f); }
                 yield return null;
             }
             // CRASH: the ship breaks apart in a fireball

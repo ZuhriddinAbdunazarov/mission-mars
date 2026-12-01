@@ -23,7 +23,7 @@ namespace MissionMars
 
         Texture pano, stars;
         static readonly Color FogDay = new Color(0.80f, 0.58f, 0.42f);
-        static readonly Color FogNight = new Color(0.035f, 0.035f, 0.055f);
+        static readonly Color FogNight = new Color(0.075f, 0.07f, 0.1f);
 
         public void Init()
         {
@@ -73,13 +73,13 @@ namespace MissionMars
             Sun.color = Color.Lerp(new Color(1f, 0.94f, 0.84f), new Color(1f, 0.70f, 0.48f), low);
             Sun.intensity = 1.9f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.03f, 0.12f, y));
             Sun.enabled = Sun.intensity > 0.01f;
-            NightFill.intensity = Mathf.Lerp(0.16f, 0f, Day);
+            NightFill.intensity = Mathf.Lerp(0.6f, 0f, Day); // starlight + the glow of Phobos: dark, but kids can still see the ground
             NightFill.enabled = NightFill.intensity > 0.005f;
 
             bool inside = Mode == SkyMode.Interior;
-            Color skyA = Color.Lerp(new Color(0.06f, 0.07f, 0.12f), new Color(0.64f, 0.48f, 0.38f), Day);
-            Color eqA = Color.Lerp(new Color(0.045f, 0.045f, 0.07f), new Color(0.58f, 0.40f, 0.30f), Day);
-            Color gA = Color.Lerp(new Color(0.02f, 0.02f, 0.025f), new Color(0.30f, 0.19f, 0.13f), Day);
+            Color skyA = Color.Lerp(new Color(0.13f, 0.15f, 0.24f), new Color(0.64f, 0.48f, 0.38f), Day);
+            Color eqA = Color.Lerp(new Color(0.1f, 0.1f, 0.15f), new Color(0.58f, 0.40f, 0.30f), Day);
+            Color gA = Color.Lerp(new Color(0.05f, 0.045f, 0.05f), new Color(0.30f, 0.19f, 0.13f), Day);
             if (inside) { skyA = new Color(0.2f, 0.2f, 0.22f) * InteriorBright; eqA = new Color(0.15f, 0.15f, 0.16f) * InteriorBright; gA = new Color(0.06f, 0.06f, 0.07f) * InteriorBright; }
             RenderSettings.ambientSkyColor = skyA; RenderSettings.ambientEquatorColor = eqA; RenderSettings.ambientGroundColor = gA;
 

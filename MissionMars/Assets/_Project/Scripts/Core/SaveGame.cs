@@ -11,7 +11,7 @@ namespace MissionMars
     public class SaveData
     {
         public int version = 1;
-        public int cp;              // the mission to start from (3 = MAKE AIR AND WATER ... 9 = FLY HOME)
+        public int cp;              // the mission to start from (2 = MAKE AIR AND WATER ... 6 = ROCKET, 7 = FLY HOME)
         public int sol;
         public string startDate;    // the real date the game started (keeps the calendar the same)
         public int stars;
@@ -24,7 +24,7 @@ namespace MissionMars
     /// Free, no account, no server, and instant. Another computer or cleared browser data = a new game.</summary>
     public static class SaveGame
     {
-        const string Key = "missionmars_save_v1";
+        const string Key = "missionmars_save_v3"; // v3: the new mission order (storm, power, air+water, ice, food+night, rocket)
 
         public static SaveData Load()
         {
@@ -32,7 +32,7 @@ namespace MissionMars
             {
                 if (!PlayerPrefs.HasKey(Key)) return null;
                 var d = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(Key));
-                return d != null && d.cp >= 3 && d.cp <= 9 ? d : null;
+                return d != null && d.cp >= 2 && d.cp <= 7 ? d : null;
             }
             catch (Exception e) { Debug.LogWarning("[Save] could not read: " + e.Message); return null; }
         }

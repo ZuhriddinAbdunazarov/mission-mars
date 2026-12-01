@@ -70,6 +70,8 @@ namespace MissionMars
             ["close"] = p => Seg(p, new Vector2(-0.6f, -0.6f), new Vector2(0.6f, 0.6f), 0.15f) || Seg(p, new Vector2(-0.6f, 0.6f), new Vector2(0.6f, -0.6f), 0.15f),
             ["clock"] = p => Ring(p, 0, 0, 0.9f, 0.16f) || Seg(p, Vector2.zero, new Vector2(0, 0.55f), 0.1f) || Seg(p, Vector2.zero, new Vector2(0.4f, 0), 0.1f),
             ["dot"] = p => Circle(p, 0, 0, 0.9f),
+            // a space-food squeeze pouch: a soft bag with a spout and cap on top, and a label band
+            ["pouch"] = p => (Box(p, 0, -0.18f, 0.55f, 0.72f, 0.22f) && !Box(p, 0, -0.2f, 0.42f, 0.12f, 0.05f)) || Box(p, 0, 0.66f, 0.16f, 0.14f, 0.04f) || Box(p, 0, 0.86f, 0.24f, 0.08f, 0.04f),
         };
 
         static bool RaysHit(Vector2 p, int n, float r0, float r1, float w)

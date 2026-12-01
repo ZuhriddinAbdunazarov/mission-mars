@@ -8,9 +8,13 @@ namespace MissionMars
     /// If the file is missing (a fresh copy from GitHub), the NASA astronaut model is used instead (standing only).</summary>
     public class AstroRig : MonoBehaviour
     {
-        public Transform Hips, LLeg, RLeg, LArm, RArm;
+        public Transform Hips, LLeg, RLeg, LArm, RArm, LKnee, RKnee;
         /// <summary>0 = standing, 1 = walking.</summary>
         public float Walk;
+        /// <summary>0 = on the ground, 1 = in the air (a slow Mars jump: knees tucked, arms up for balance).</summary>
+        public float Air;
+        /// <summary>Set to 1 when landing: the knees bend to soak up the landing, then it fades.</summary>
+        public float Land;
         /// <summary>How much the arms hang down from the A-pose of the model (degrees).</summary>
         public float ArmsDown = 22f;
         float phase; Vector3 hips0;
@@ -42,14 +46,16 @@ namespace MissionMars
         // model space of the file (1 unit tall, facing +Z, feet at y = 0), measured from the mesh
         static readonly Vector3 HipL = new Vector3(-0.085f, 0.47f, 0.03f), HipR = new Vector3(0.085f, 0.47f, 0.03f);
         static readonly Vector3 ShoulderL = new Vector3(-0.19f, 0.77f, 0.03f), ShoulderR = new Vector3(0.19f, 0.77f, 0.03f);
+        static readonly Vector3 KneeL = new Vector3(-0.085f, 0.265f, 0.03f), KneeR = new Vector3(0.085f, 0.265f, 0.03f);
 
         void Build(Transform model)
         {
             Hips = Bone("Hips", new Vector3(0, 0.5f, 0), transform);
             LLeg = Bone("LegL", HipL, Hips); RLeg = Bone("LegR", HipR, Hips);
             LArm = Bone("ArmL", ShoulderL, Hips); RArm = Bone("ArmR", ShoulderR, Hips);
+            LKnee = Bone("KneeL", KneeL, LLeg); RKnee = Bone("KneeR", KneeR, RLeg);
             hips0 = Hips.localPosition;
-            var bones = new[] { Hips, LLeg, RLeg, LArm, RArm };
+            var bones = new[] { Hips, LLeg, RLeg, LArm, RArm, LKnee, RKnee };
             var toRoot = transform.worldToLocalMatrix;
             foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
             {
@@ -88,11 +94,13 @@ namespace MissionMars
                 if (p.y > 0.72f) k *= Mathf.Clamp01((ax - 0.15f) / 0.08f); // soft shoulder
                 return Two(0, p.x < 0 ? 3 : 4, k);
             }
-            // legs: below the hips, split left / right
+            // legs: below the hips, split left / right; below the knee the shin follows the knee bone (smooth blend at the joint)
             if (p.y < 0.5f)
             {
+                int thigh = p.x < 0 ? 1 : 2, shin = p.x < 0 ? 5 : 6;
+                if (p.y < 0.30f) { float ks = Mathf.Clamp01((0.30f - p.y) / 0.07f); return Two(thigh, shin, ks); }
                 float k = Mathf.Clamp01((0.5f - p.y) / 0.07f);
-                return Two(0, p.x < 0 ? 1 : 2, k);
+                return Two(0, thigh, k);
             }
             return Two(0, 0, 0);
         }
@@ -101,13 +109,22 @@ namespace MissionMars
         void LateUpdate()
         {
             if (!Hips) return;
-            phase += Time.deltaTime * Mathf.Lerp(0, 6.5f, Walk);
-            float s = Mathf.Sin(phase) * 26f * Walk;
-            LLeg.localRotation = Quaternion.Euler(s, 0, 0);
-            RLeg.localRotation = Quaternion.Euler(-s, 0, 0);
-            LArm.localRotation = Quaternion.Euler(-s * 0.55f, 0, ArmsDown);
-            RArm.localRotation = Quaternion.Euler(s * 0.55f, 0, -ArmsDown);
-            Hips.localPosition = hips0 + Vector3.up * Mathf.Abs(Mathf.Sin(phase)) * 0.018f * Walk;
+            float ground = 1 - Air;
+            phase += Time.deltaTime * Mathf.Lerp(0, 6.5f, Walk) * ground;
+            float s = Mathf.Sin(phase) * 26f * Walk * ground;
+            // walking: the leg that swings back bends its knee; in the air both knees tuck; landing bends them to soak it up
+            float kL = Mathf.Max(0, Mathf.Sin(phase)) * 38f * Walk * ground, kR = Mathf.Max(0, -Mathf.Sin(phase)) * 38f * Walk * ground;
+            float tuck = Air * 55f + Land * 35f;
+            LLeg.localRotation = Quaternion.Euler(s - Air * 32f - Land * 20f, 0, 0);
+            RLeg.localRotation = Quaternion.Euler(-s - Air * 28f - Land * 20f, 0, 0);
+            if (LKnee) LKnee.localRotation = Quaternion.Euler(kL + tuck, 0, 0);
+            if (RKnee) RKnee.localRotation = Quaternion.Euler(kR + tuck * 0.9f, 0, 0);
+            // arms swing when walking, and go up and out for balance in the air (like Apollo astronauts hopping)
+            float up = Air * 55f;
+            LArm.localRotation = Quaternion.Euler(-s * 0.55f - up * 0.6f, 0, ArmsDown - up * 0.5f);
+            RArm.localRotation = Quaternion.Euler(s * 0.55f - up * 0.6f, 0, -ArmsDown + up * 0.5f);
+            Hips.localPosition = hips0 + Vector3.up * (Mathf.Abs(Mathf.Sin(phase)) * 0.018f * Walk * ground - Land * 0.06f);
+            Land = Mathf.MoveTowards(Land, 0, Time.deltaTime * 3f);
         }
     }
 }

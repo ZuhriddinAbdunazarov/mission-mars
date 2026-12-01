@@ -60,7 +60,7 @@ namespace MissionMars
             CA = p.Add<ChromaticAberration>(true); CA.intensity.Override(0.06f);
             Grain = p.Add<FilmGrain>(true); Grain.type.Override(FilmGrainLookup.Thin1); Grain.intensity.Override(0.12f);
             Lift = p.Add<LiftGammaGain>(true);
-            Vig = p.Add<Vignette>(true); Vig.intensity.Override(0.24f); Vig.smoothness.Override(0.5f);
+            Vig = p.Add<Vignette>(true); Vig.intensity.Override(0.16f); Vig.smoothness.Override(0.5f);
             Dof = p.Add<DepthOfField>(true); Dof.mode.Override(DepthOfFieldMode.Gaussian); Dof.gaussianStart.Override(0.5f); Dof.gaussianEnd.Override(3f); Dof.gaussianMaxRadius.Override(1.5f); Dof.active = false;
             v.sharedProfile = p;
         }

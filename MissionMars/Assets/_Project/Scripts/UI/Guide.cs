@@ -7,18 +7,38 @@ using UnityEngine.UI;
 namespace MissionMars
 {
     /// <summary>Kid-friendly helper for 7-12 year olds, so nobody gets lost:
-    /// 1. a MISSION CHECKLIST ("MISSION 3 OF 8", short steps with ticks),
-    /// 2. ONE big ARROW at the top of the screen that always points to the next place, with the distance,
-    /// 3. a tall LIGHT BEAM over that place outside,
-    /// 4. NOVA repeats what to do (and why) when you are stuck for a while, or when you press H.</summary>
+    /// 1. ONE TASK AT A TIME: a big card pops up in the MIDDLE of the screen ("Go to the rover"). Press E and it closes.
+    /// 2. a short goal line stays at the top right (what to do right now),
+    /// 3. ONE big ARROW at the top of the screen that always points to the next place, with the distance,
+    /// 4. a tall LIGHT BEAM over that place outside,
+    /// 5. a MISSION COMPLETE card with a medal and the stars you earned after every mission,
+    /// 6. NOVA repeats what to do (and why) when you are stuck for a while, or when you press H.</summary>
     public class Guide : MonoBehaviour
     {
         public static Guide I;
-        public const int Total = 9;
+        public const int Total = 6;
+        /// <summary>Test mode: the cards close by themselves.</summary>
+        public static bool AutoClose;
         /// <summary>Where the door out of the current room is (set by the story). Used when the next place is outside.</summary>
         public static Func<Vector3> Exit;
-        /// <summary>What the arrow calls that place ("EXIT DOOR", or "PUT ON SPACESUIT" in the habitat).</summary>
+        /// <summary>What the arrow calls that place ("EXIT DOOR").</summary>
         public static Func<string> ExitName;
+        /// <summary>True when no mission card is waiting or open.</summary>
+        public static bool CardClosed => !I || (!I.cardOpen && I.cards.Count == 0);
+        /// <summary>A card is open or waiting, or a MISSION COMPLETE card is on its way (the rank-up banner waits for it).</summary>
+        public static bool Busy => I && (I.cardOpen || I.cards.Count > 0 || I.rewardPending);
+        bool rewardPending;
+
+        // the medal for each mission (the "nomination" kids get when they finish it)
+        static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER" };
+        // the REAL NASA DATA behind each mission (shown on its MISSION COMPLETE card)
+        static readonly string[] NasaFacts = { "",
+            "REAL NASA DATA: the solar flare came from NASA DONKI. In May 2024 NASA Curiosity measured a storm on Mars like 30 chest X-rays.",
+            "REAL NASA DATA: MOXIE on NASA Perseverance really made oxygen from Mars air: 122 grams from 2021 to 2023.",
+            "REAL NASA DATA: NASA ice maps (SWIM) show ice in the top metres of the ground. NASA Phoenix dug it up in 2008.",
+            "REAL NASA DATA: NASA Veggie grew food on the Space Station. Mars gets only about 43% of the sunlight Earth gets.",
+            "REAL NASA DATA: dust cut NASA InSight solar power from about 5,000 to 500 Wh per sol and ended the mission in 2022.",
+            "REAL NASA DATA: NASA JPL Horizons shows Earth and Mars line up about every 26 months: your launch window." };
 
         // ---- state ----
         public int Num { get; private set; }
@@ -28,13 +48,18 @@ namespace MissionMars
         Func<Vector3> target, door; string targetName;
         bool urgent; string uTitle, uRow, uHint; Func<Vector3> uTarget; string uName;
         float idle, nextHelp = 35;
+        int cardShownUpTo = -1; int starsAtStart;
 
         // ---- UI ----
-        RectTransform panel; CanvasGroup panelGroup; TextMeshProUGUI head, titleTxt, foot;
-        readonly List<(Image icon, TextMeshProUGUI txt)> rowUI = new List<(Image, TextMeshProUGUI)>();
+        RectTransform panel; CanvasGroup panelGroup; TextMeshProUGUI head, titleTxt, stepTxt, foot; Image stepIcon;
         RectTransform arrow; Image arrowImg; TextMeshProUGUI arrowTxt; CanvasGroup arrowGroup;
         GameObject beam; Transform ring;
         bool dirty = true;
+        // the big card in the middle
+        CanvasGroup card; RectTransform cardRt; Image cardAccent, cardIcon; TextMeshProUGUI cHead, cTitle, cStep, cHint, cKey;
+        bool cardOpen, cardModal; float cardTime, cardAutoHide;
+        class CardData { public string Head, Title, Step, Hint, Icon, Key; public Color Col; public bool Modal; public int Mission = -1; }
+        readonly List<CardData> cards = new List<CardData>(); // waiting cards, shown one after the other
 
         public static Guide Create(Hud hud)
         {
@@ -43,25 +68,21 @@ namespace MissionMars
 
         void Build(RectTransform root)
         {
-            // checklist, top right (replaces the old one-line objective box)
-            panel = Hud.Glass(root, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(540, 200)).rectTransform;
+            // the short goal line, top right: the mission and the ONE thing to do now
+            panel = Hud.Glass(root, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(520, 150)).rectTransform;
             panel.pivot = new Vector2(1, 1); panel.anchoredPosition = new Vector2(-40, -36);
             panelGroup = panel.gameObject.AddComponent<CanvasGroup>(); panelGroup.alpha = 0;
-            var acc = UIX.Img(panel, "Acc", HC.Amber); acc.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(4, -24));
-            head = UIX.Text(panel, "", 19, HC.Amber, R.Bold); head.characterSpacing = 6;
-            head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -14), new Vector2(-40, 26));
-            titleTxt = UIX.Text(panel, "", 34, HC.Text, R.Kid);
-            titleTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -38), new Vector2(-40, 46));
-            for (int i = 0; i < 7; i++)
-            {
-                var ic = UIX.Img(panel, "Tick" + i, HC.Dim, Icons.Get("dot"));
-                ic.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -96 - i * 40), new Vector2(26, 26));
-                var tx = UIX.Text(panel, "", 24, HC.Text, R.KidBody);
-                tx.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -92 - i * 40), new Vector2(-80, 36));
-                rowUI.Add((ic, tx));
-            }
-            foot = UIX.Text(panel, "Stuck? Press  <b>H</b>  and NOVA helps", 17, HC.Dim, R.KidBody);
-            foot.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(24, 10), new Vector2(-40, 24));
+            var acc = UIX.Img(panel, "Acc", HC.Cyan); acc.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(4, -24));
+            head = UIX.Text(panel, "", 18, HC.Cyan, R.Bold); head.characterSpacing = 6;
+            head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -14), new Vector2(-40, 24));
+            titleTxt = UIX.Text(panel, "", 28, HC.Text, R.Kid);
+            titleTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -36), new Vector2(-40, 38));
+            stepIcon = UIX.Img(panel, "Now", HC.Cyan, Icons.Get("play"));
+            stepIcon.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -82), new Vector2(24, 24));
+            stepTxt = UIX.Text(panel, "", 23, Color.white, R.KidBody); stepTxt.fontStyle = FontStyles.Bold;
+            stepTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(58, -78), new Vector2(-76, 60));
+            foot = UIX.Text(panel, "Stuck? Press  <b>H</b>  and NOVA helps", 16, HC.Dim, R.KidBody);
+            foot.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(24, 8), new Vector2(-40, 22));
 
             // the big arrow, under the compass
             arrowGroup = UIX.Go("GuideArrow", root).AddComponent<CanvasGroup>(); var ag = (RectTransform)arrowGroup.transform;
@@ -82,6 +103,32 @@ namespace MissionMars
             var r = ProcMesh.Prim(PrimitiveType.Cylinder, "Ring", beam.transform, new Vector3(0, 0.08f, 0), new Vector3(4.5f, 0.02f, 4.5f), R.Holo(HC.Green, 1.6f, 0.35f), null, false);
             r.AddComponent<Spin>().Speed = 60; ring = r.transform;
             beam.SetActive(false);
+
+            // ---- the BIG CARD in the middle of the screen (one task at a time) ----
+            card = UIX.Go("TaskCard", root).AddComponent<CanvasGroup>(); cardRt = (RectTransform)card.transform;
+            // on the LEFT side, smaller, and it never stops the game (it slides in, then hides by itself)
+            cardRt.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(40, 70), new Vector2(520, 250));
+            var cbg = Hud.Glass(cardRt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.035f, 0.05f, 0.88f)); cbg.rectTransform.Fill();
+            cardAccent = UIX.Img(cardRt, "Side", HC.Amber); cardAccent.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(6, -20));
+            cHead = UIX.Text(cardRt, "", 17, HC.Amber, R.Bold); cHead.characterSpacing = 6;
+            cHead.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(26, -16), new Vector2(-46, 24));
+            cTitle = UIX.Text(cardRt, "", 32, HC.Text, R.Title); cTitle.characterSpacing = 2;
+            cTitle.enableAutoSizing = true; cTitle.fontSizeMin = 22; cTitle.fontSizeMax = 32;
+            cTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(26, -40), new Vector2(-46, 42));
+            cardIcon = UIX.Img(cardRt, "Icon", HC.Green, Icons.Get("play")); cardIcon.preserveAspect = true;
+            cardIcon.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -96), new Vector2(34, 34));
+            cStep = UIX.Text(cardRt, "", 26, Color.white, R.Kid);
+            cStep.enableAutoSizing = true; cStep.fontSizeMin = 19; cStep.fontSizeMax = 27;
+            cStep.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(72, -88), new Vector2(-92, 66));
+            cHint = UIX.Text(cardRt, "", 19, HC.Dim, R.KidBody);
+            cHint.enableAutoSizing = true; cHint.fontSizeMin = 14; cHint.fontSizeMax = 19;
+            cHint.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(26, 40), new Vector2(-46, 64));
+            var kc = Hud.Glass(cardRt, "Key", new Vector2(0, 0), new Vector2(26, 10), new Vector2(26, 26), new Color(0.9f, 0.95f, 1f, 0.95f));
+            ((RectTransform)kc.transform).pivot = Vector2.zero; ((RectTransform)kc.transform).anchoredPosition = new Vector2(26, 10);
+            var kt = UIX.Text(kc.transform, "↵", 16, new Color(0.05f, 0.08f, 0.1f), R.Bold, TextAlignmentOptions.Center); kt.rectTransform.Fill(); kt.text = "E";
+            cKey = UIX.Text(cardRt, "", 15, HC.Green, R.Bold, TextAlignmentOptions.Left); cKey.characterSpacing = 2;
+            cKey.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(60, 10), new Vector2(-80, 26));
+            card.alpha = 0; card.gameObject.SetActive(false);
         }
 
         static Sprite arrowSprite;
@@ -110,14 +157,16 @@ namespace MissionMars
         }
 
         // ------------------------------------------------------------------ API used by the story
-        /// <summary>Start mission number n (1..8) with its short steps. The first step is the current one.</summary>
+        /// <summary>Start mission number n (1..6) with its short steps. The first step is the current one.</summary>
         public void Mission(int n, string key, string missionTitle, params string[] steps)
         {
             Num = n; Key = key; title = missionTitle; rows.Clear(); done.Clear();
             foreach (var s in steps) { rows.Add(s); done.Add(false); }
             focus = 0; target = null; door = null; hint = null; urgent = false;
+            cardShownUpTo = 0; starsAtStart = AstroPass.TotalStars;
             Fresh(); Sfx.Play("notify", 0.5f);
             Bump(panel);
+            Card($"MISSION {n} OF {Total}", missionTitle, rows.Count > 0 ? rows[0] : "", null, "play", HC.Amber, "LET'S GO!", true, n);
         }
         /// <summary>A simple panel without a number (e.g. "LOOK AROUND").</summary>
         public void Note(string noteTitle, string line, string help = null)
@@ -125,35 +174,109 @@ namespace MissionMars
             Num = 0; Key = null; title = noteTitle; rows.Clear(); done.Clear();
             if (!string.IsNullOrEmpty(line)) { rows.Add(line); done.Add(false); }
             focus = rows.Count > 0 ? 0 : -1; target = null; door = null; hint = help ?? line; urgent = false;
+            cardShownUpTo = 0;
             Fresh(); Sfx.Play("notify", 0.5f);
+            if (!string.IsNullOrEmpty(line)) Card("YOUR JOB", noteTitle, line, null, "play", HC.Cyan, "OK!", true);
         }
         /// <summary>Tick step i as done.</summary>
         public void Done(int i) { if (i >= 0 && i < done.Count && !done[i]) { done[i] = true; Fresh(); Sfx.Play("click", 0.6f, 1.4f); } }
-        /// <summary>Make step i the current one; say WHAT to do and WHY (NOVA repeats it if you get stuck).</summary>
+        /// <summary>Make step i the current one; say WHAT to do and WHY (NOVA repeats it if you get stuck).
+        /// The first time a mission reaches a new step, the big card shows it in the middle of the screen.</summary>
         public void Focus(int i, string help, Func<Vector3> where = null, string whereName = null, Func<Vector3> doorTo = null, bool tickBefore = true)
         {
             if (tickBefore) for (int k = 0; k < i && k < done.Count; k++) if (!done[k]) { done[k] = true; dirty = true; }
             bool changed = focus != i || hint != help;
             focus = i; hint = help; target = where; targetName = whereName; door = doorTo;
             if (changed) { Fresh(); idle = 0; nextHelp = 35; }
+            if (i > cardShownUpTo && i < rows.Count && Num > 0)
+            {
+                cardShownUpTo = i;
+                Card($"MISSION {Num} OF {Total}  ·  STEP {i + 1} OF {rows.Count}", title, rows[i], help, "play", HC.Amber, "GO!", true, Num);
+            }
         }
         /// <summary>Only change where the arrow points.</summary>
         public void Point(Func<Vector3> where, string whereName, Func<Vector3> doorTo = null) { target = where; targetName = whereName; door = doorTo; }
-        public void Complete() { for (int k = 0; k < done.Count; k++) done[k] = true; focus = -1; target = null; hint = null; Fresh(); }
+        public void Complete()
+        {
+            for (int k = 0; k < done.Count; k++) done[k] = true;
+            focus = -1; target = null; hint = null; Fresh();
+            if (Num > 0) { rewardPending = true; StartCoroutine(Reward(Num, title)); }
+        }
         public void Hide() { Num = 0; Key = null; title = null; rows.Clear(); done.Clear(); target = null; hint = null; urgent = false; Fresh(); }
         public string Hint => urgent ? uHint : hint;
 
-        /// <summary>A danger interrupts the mission (red title). EndUrgent() goes back to the mission.</summary>
+        /// <summary>A danger interrupts the mission (red). EndUrgent() goes back to the mission.</summary>
         public void Urgent(string t, string row, string help, Func<Vector3> where = null, string whereName = null)
         {
             urgent = true; uTitle = t; uRow = row; uHint = help; uTarget = where; uName = whereName; Fresh(); idle = 0; nextHelp = 25;
+            Card("DANGER!", t, row, help, "warn", HC.Red, "", false); // shows for a few seconds, never stops you
         }
         public void EndUrgent() { if (!urgent) return; urgent = false; Fresh(); }
+
+        /// <summary>MISSION COMPLETE: a medal (nomination) and the stars this mission gave you.</summary>
+        System.Collections.IEnumerator Reward(int n, string missionTitle)
+        {
+            yield return new WaitForSeconds(1.8f); // stars given right after the last step count too
+            rewardPending = false;
+            int got = Mathf.Max(0, AstroPass.TotalStars - starsAtStart);
+            string medal = n < Medals.Length ? Medals[n] : missionTitle;
+            string stars = got > 0 ? $"<color=#FFC53D>+{got} STAR{(got > 1 ? "S" : "")}</color> for your Astronaut Pass" : "Well done, Commander!";
+            string next = n < Total ? $"Next: MISSION {n + 1} OF {Total}" : "You can fly home!";
+            Sfx.Play("success", 0.9f); Sfx.Play("powerup", 0.5f, 1.2f);
+            string fact = n < NasaFacts.Length ? NasaFacts[n] : "";
+            ovHead = $"MISSION {n} COMPLETE!"; ovTitle = "MEDAL: " + medal; ovStep = stars; ovUntil = Time.unscaledTime + 7f; dirty = true;
+            Bump(panel);
+            if (!string.IsNullOrEmpty(fact) && Game.Hud) Game.Hud.Toast("REAL NASA DATA", fact.Replace("REAL NASA DATA: ", ""), "science", HC.Green);
+        }
+
+        void Card(string h, string t, string step, string why, string icon, Color col, string key, bool modal, int mission = -1)
+        {
+            if (modal) { Bump(panel); Sfx.Play("notify", 0.5f); } // the top-right panel slides a little to show something is new
+            return; // only ONE mission panel (top right): no extra card on the left or in the middle
+#pragma warning disable CS0162
+            var c = new CardData { Head = h, Title = t, Step = step, Hint = why, Icon = icon, Col = col, Key = key, Modal = modal, Mission = mission };
+            if (!modal)
+            {   // a danger flash: shown at once, but never over a task card
+                if (cardOpen && cardModal) return;
+                cards.RemoveAll(x => !x.Modal); cards.Insert(0, c); if (cardOpen) CloseCard(false);
+                return;
+            }
+            // a newer step of the same mission replaces an older step card that is still waiting
+            if (mission > 0) cards.RemoveAll(x => x.Mission == mission);
+            cards.Add(c);
+        }
+
+        void OpenCard(CardData c)
+        {
+            cardOpen = true; cardModal = c.Modal; cardTime = 0; cardAutoHide = c.Modal ? (AutoClose ? 1.4f : 7f) : 4f; // hides by itself: the game never stops
+            cHead.text = c.Head; cHead.color = c.Col; cardAccent.color = c.Col;
+            cTitle.text = c.Title ?? "";
+            cStep.text = c.Step ?? ""; cardIcon.sprite = Icons.Get(c.Icon); cardIcon.color = c.Col;
+            cHint.text = c.Hint ?? "";
+            cKey.text = c.Modal ? $"{c.Key}   (E hides this card)" : "";
+            cKey.transform.parent.Find("Key").gameObject.SetActive(c.Modal);
+            card.gameObject.SetActive(true);
+            // (the card never stops the game: no window, you can keep walking)
+            Tween.Fade(card, 1, 0.2f);
+            Tween.Run(0.35f, k => cardRt.localScale = Vector3.one * Mathf.LerpUnclamped(0.85f, 1f, Tween.Back(k)));
+            Sfx.Play("notify", 0.6f);
+        }
+
+        void CloseCard(bool sound = true)
+        {
+            if (!cardOpen) return;
+            cardOpen = false;
+            if (cardModal && !Game.Paused) Computers.ClosedFrame = Time.frameCount;
+            cardModal = false;
+            if (sound) Sfx.Play("click", 0.6f, 1.2f);
+            Tween.Fade(card, 0, 0.2f, () => { if (!cardOpen && card) card.gameObject.SetActive(false); });
+        }
 
         static void Bump(RectTransform rt) => Tween.Run(0.5f, t => rt.anchoredPosition = new Vector2(Mathf.Lerp(20, -40, Tween.EaseOut(t)), -36));
 
         void Fresh() { dirty = true; }
 
+        string ovHead, ovTitle, ovStep; float ovUntil;
         void Redraw()
         {
             dirty = false;
@@ -163,33 +286,49 @@ namespace MissionMars
             if (urgent)
             {
                 head.text = "DANGER!"; head.color = HC.Red; titleTxt.text = uTitle; titleTxt.color = new Color(1f, 0.75f, 0.7f);
-                for (int i = 0; i < rowUI.Count; i++)
-                {
-                    bool on = i == 0; rowUI[i].icon.gameObject.SetActive(on); rowUI[i].txt.gameObject.SetActive(on);
-                    if (on) { rowUI[i].icon.sprite = Icons.Get("warn"); rowUI[i].icon.color = HC.Red; rowUI[i].txt.text = uRow; rowUI[i].txt.color = HC.Text; rowUI[i].txt.fontStyle = FontStyles.Bold; }
-                }
-                Size(1); return;
+                stepIcon.sprite = Icons.Get("warn"); stepIcon.color = HC.Red; stepTxt.text = uRow;
+                return;
             }
-            head.text = Num > 0 ? $"MISSION {Num} OF {Total}" : "YOUR JOB"; head.color = HC.Amber;
+            if (ovUntil > 0)
+            {   // MISSION COMPLETE, shown on this same panel (no second panel)
+                head.text = ovHead; head.color = HC.Green; titleTxt.text = ovTitle; titleTxt.color = HC.Text;
+                stepIcon.sprite = Icons.Get("check"); stepIcon.color = HC.Green; stepTxt.text = ovStep;
+                return;
+            }
+            head.text = Num > 0 ? $"MISSION {Num} OF {Total}" : "YOUR JOB"; head.color = HC.Cyan;
             titleTxt.text = title; titleTxt.color = HC.Text;
-            for (int i = 0; i < rowUI.Count; i++)
-            {
-                bool on = i < rows.Count; rowUI[i].icon.gameObject.SetActive(on); rowUI[i].txt.gameObject.SetActive(on);
-                if (!on) continue;
-                var (ic, tx) = rowUI[i];
-                if (done[i]) { ic.sprite = Icons.Get("check"); ic.color = HC.Green; tx.text = rows[i]; tx.color = new Color(0.55f, 0.85f, 0.6f); tx.fontStyle = FontStyles.Strikethrough; }
-                else if (i == focus) { ic.sprite = Icons.Get("play"); ic.color = HC.Amber; tx.text = rows[i]; tx.color = Color.white; tx.fontStyle = FontStyles.Bold; }
-                else { ic.sprite = Icons.Get("dot"); ic.color = HC.Dim; tx.text = rows[i]; tx.color = HC.Dim; tx.fontStyle = FontStyles.Normal; }
-            }
-            Size(rows.Count);
+            // only the ONE thing to do now (no long to-do list)
+            int now = focus >= 0 && focus < rows.Count ? focus : -1;
+            if (now < 0) for (int k = 0; k < rows.Count; k++) if (!done[k]) { now = k; break; }
+            bool allDone = rows.Count > 0 && now < 0;
+            stepIcon.sprite = Icons.Get(allDone ? "check" : "play"); stepIcon.color = allDone ? HC.Green : HC.Cyan;
+            stepTxt.text = allDone ? "DONE!" : now >= 0 ? rows[now] : "";
         }
-        void Size(int n) => panel.sizeDelta = new Vector2(540, 96 + Mathf.Max(1, n) * 40 + 40);
 
         // ------------------------------------------------------------------
         void Update()
         {
+            if (ovUntil > 0 && Time.unscaledTime > ovUntil) { ovUntil = 0; dirty = true; }
             if (dirty) Redraw();
             var p = Game.Player; var cam = Game.Cam; var hud = Game.Hud;
+
+            // the big card: open it when the player is free (not during a film, a menu or another window)
+            if (cards.Count > 0 && !cardOpen)
+            {
+                var c = cards[0];
+                bool free = !UIState.Cinematic && !Game.InMenu && !Game.Paused && (!c.Modal || (!UIState.Modal && p && !p.Frozen));
+                if (free) { cards.RemoveAt(0); OpenCard(c); }
+            }
+            if (cardOpen)
+            {
+                cardTime += Time.unscaledDeltaTime;
+                bool nothingAimed = !(hud && hud.Interactor && hud.Interactor.Current);
+                bool close = cardModal && cardTime > 0.35f && ((Input.GetKeyDown(KeyCode.E) && nothingAimed) || Input.GetKeyDown(KeyCode.Return));
+                if (cardAutoHide > 0 && cardTime > cardAutoHide) close = true;
+                if (Game.Paused || Game.InMenu) close = false;
+                if (close) CloseCard();
+            }
+
             bool play = p && cam && !UIState.Cinematic && !UIState.Modal && !Game.InMenu;
 
             // where the arrow points: the target, or the door that leads to it
@@ -201,7 +340,7 @@ namespace MissionMars
                 bool otherSpace = Mathf.Abs(tp.y - p.transform.position.y) > 25f; // rooms are built far below the surface
                 if (otherSpace)
                 {
-                    bool insideNow = Game.Suit && Game.Suit.Inside;
+                    bool insideNow = Game.Suit && (Game.Suit.Inside || Game.Suit.Underground);
                     if (insideNow && Exit != null) { tp = Exit(); name = ExitName != null ? ExitName() : "EXIT DOOR"; }
                     else if (!insideNow && door != null) { tp = door(); }
                     else has = false;
@@ -212,7 +351,7 @@ namespace MissionMars
             arrowGroup.alpha = Mathf.MoveTowards(arrowGroup.alpha, has ? 1 : 0, Time.unscaledDeltaTime * 4);
             if (has)
             {
-                var f = cam.transform.forward; f.y = 0; var d = tp - cam.transform.position; d.y = 0;
+                var f = cam.transform.forward; f.y = 0; var d = tp - p.Head.position; d.y = 0;
                 float ang = Vector3.SignedAngle(f, d, Vector3.up);
                 arrow.localEulerAngles = new Vector3(0, 0, -ang);
                 bool here = dist < 3.5f;
@@ -222,7 +361,7 @@ namespace MissionMars
             }
 
             // the beam over the place (only outside, not too close)
-            bool beamOn = has && !(Game.Suit && Game.Suit.Inside) && dist > 7f;
+            bool beamOn = has && !(Game.Suit && (Game.Suit.Inside || Game.Suit.Underground)) && dist > 7f;
             if (beam.activeSelf != beamOn) beam.SetActive(beamOn);
             if (beamOn) beam.transform.position = new Vector3(tp.x, MarsTerrain.H(tp.x, tp.z), tp.z);
 

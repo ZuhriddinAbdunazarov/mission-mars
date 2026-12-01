@@ -2,7 +2,9 @@
 
 A Junior Astronaut Mission Trainer built in Unity 6 for the **NASA Space Apps Challenge 2026**. It comes with an illustrated handbook for kids aged 7–12.
 
-**▶ Play it in your browser: [spacefrontier01.netlify.app](https://spacefrontier01.netlify.app)** · [Read the Handbook (PDF)](Book/Junior_Astronaut_Handbook.pdf)
+**▶ Play it in your browser: [spacefrontier01.netlify.app](https://spacefrontier01.netlify.app)**
+
+**📖 Read the Handbook online: [spacefrontier01.netlify.app/book](https://spacefrontier01.netlify.app/book/)** · [open the PDF](https://spacefrontier01.netlify.app/book/Junior_Astronaut_Handbook.pdf) (GitHub cannot preview this PDF, so these links open it in your browser)
 
 **How to use it:** kids read the *Junior Astronaut Handbook* (`Book/`) first, then practise in the game. The puzzles in the game use the same questions as the quiz in the book.
 

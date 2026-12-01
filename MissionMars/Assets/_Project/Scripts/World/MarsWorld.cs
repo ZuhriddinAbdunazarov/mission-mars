@@ -78,9 +78,10 @@ namespace MissionMars
             BuildRover();
             BuildInterior();
             Greenhouse.Build();
-            BuildRooms();
+            if (Game.ExploreBase) BuildRooms(); // the story mode has everything inside the shelter
+            else BuildJobs();
             SkyBodies();
-            FX.DustBanks(new Vector3(0, MarsTerrain.Base + 2, 0)).transform.SetParent(Root.transform, true);
+            // (no distant "dust banks": at night they glowed like orange smoke on the horizon)
         }
 
         static bool Avoid(Vector2 xz, float pad)
@@ -89,15 +90,20 @@ namespace MissionMars
             if (Vector2.Distance(xz, CrashXZ) < 26 + pad) return true;
             if (Vector2.Distance(xz, BunkerXZ) < 20 + pad) return true;
             if (Vector2.Distance(xz, PadXZ) < 16 + pad) return true;
-            for (int qi = 0; qi < IceXZ.Length; qi++) if (Vector2.Distance(xz, IceXZ[qi]) < (qi == CaveIndex ? 24 : 5) + pad) return true; // the ice cave mountain is big
+            for (int qi = 0; qi < IceXZ.Length; qi++) if (Vector2.Distance(xz, IceXZ[qi]) < (qi == CaveIndex ? 9 : 5) + pad) return true; // the ice mine entrance
             if (Vector2.Distance(xz, BaseXZ) < BaseSize * 1.15f + pad) return true; // keep big boulders away from the base view
             if (Parts != null) foreach (var p in Parts) foreach (var q in p.Path) if (Vector2.Distance(xz, q) < 5 + pad) return true;
+            foreach (var q in ChainSpots) if (Vector2.Distance(xz, q) < 3.5f + pad) return true; // nothing ever lies inside a rock
+            foreach (var q in RollSpots) if (Vector2.Distance(xz, q) < 3.5f + pad) return true;
             return false;
         }
 
         // ------------------------------------------------------------------
+        /// <summary>Small rocks the rover climbs over: (x, z, radius, height above the ground).</summary>
+        public static readonly List<Vector4> Bumps = new List<Vector4>();
         static void Rocks()
         {
+            Bumps.Clear();
             var parent = new GameObject("Rocks").transform; parent.SetParent(Root.transform);
             var meshes = new Mesh[8]; for (int i = 0; i < meshes.Length; i++) meshes[i] = ProcMesh.Rock(100 + i * 7, 2);
             var mat = R.Rock; mat.enableInstancing = true;
@@ -122,6 +128,15 @@ namespace MissionMars
                 g.transform.localScale = new Vector3(s * (0.8f + Rnd() * 0.5f), s * (0.7f + Rnd() * 0.5f), s * (0.8f + Rnd() * 0.5f));
                 // every rock taller than a step is solid: you walk around it (or step up on it), never through it
                 if (s > 0.55f) { var mc = g.AddComponent<MeshCollider>(); mc.sharedMesh = g.GetComponent<MeshFilter>().sharedMesh; }
+                // small rocks (lower than the rover's wheel): the rover drives OVER them, tilting up and down. Big ones stop it.
+                {
+                    var rb = g.GetComponent<MeshRenderer>().bounds; float top = rb.max.y - MarsTerrain.H(x, z);
+                    if (top > 0.08f && top <= 0.75f)
+                    {
+                        Bumps.Add(new Vector4(x, z, Mathf.Max(rb.extents.x, rb.extents.z), top));
+                        if (s > 0.55f) g.AddComponent<Bumpable>();
+                    }
+                }
                 if (s <= 1.4f) g.GetComponent<MeshRenderer>().shadowCastingMode = s > 0.6f ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
                 placed++;
             }
@@ -149,30 +164,42 @@ namespace MissionMars
             // salvage: the two machines + water pouches
             MoxieCrate = Machine("MOXIE", "MOXIE Oxygen Maker", G(CrashXZ.x - 9, CrashXZ.y - 9), new Color(0.3f, 0.85f, 1f));
             WaterCrate = Machine("ICE", "Ice-to-Water Machine", G(CrashXZ.x + 12, CrashXZ.y - 8), new Color(0.45f, 0.65f, 1f));
-            Pouches.Clear();
-            foreach (var p in new[] { new Vector2(CrashXZ.x - 2, CrashXZ.y - 14), new Vector2(CrashXZ.x + 16, CrashXZ.y + 4), new Vector2(-6, 7) })
-            {
-                var g = new GameObject("WaterPouch"); g.transform.SetParent(Wreck); g.transform.position = G(p, 0.15f);
-                ProcMesh.Prim(PrimitiveType.Capsule, "Bag", g.transform, Vector3.zero, new Vector3(0.28f, 0.2f, 0.12f), R.Lit(new Color(0.75f, 0.85f, 0.95f), 0.85f), new Vector3(90, 0, 20), false);
-                ProcMesh.Prim(PrimitiveType.Cylinder, "Cap", g.transform, new Vector3(0, 0, 0.2f), new Vector3(0.06f, 0.04f, 0.06f), R.CyanGlow, new Vector3(90, 0, 0), false);
-                var l = new GameObject("L").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = Vector3.up * 0.6f; l.type = LightType.Point; l.range = 3; l.intensity = 1.5f; l.color = new Color(0.4f, 0.8f, 1f);
-                g.AddComponent<Bob>();
-                Pouches.Add(Interactable.Add(g, "Use", "Emergency Air & Water Pack", null));
-            }
+            Pouches.Clear(); // (the floating emergency packs were removed)
         }
 
         static Interactable Machine(string id, string label, Vector3 pos, Color glow)
         {
             var g = new GameObject(label); g.transform.SetParent(Wreck); g.transform.position = pos;
-            var box = ProcMesh.Prim(PrimitiveType.Cube, "Case", g.transform, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 0.9f), R.Panel, new Vector3(4, 20, -3));
-            ProcMesh.Prim(PrimitiveType.Cube, "Band", box.transform, new Vector3(0, 0.3f, 0.51f), new Vector3(1.02f, 0.12f, 0.02f), R.Orange, null, false);
-            ProcMesh.Prim(PrimitiveType.Cube, "Led", box.transform, new Vector3(-0.3f, -0.1f, 0.51f), new Vector3(0.25f, 0.08f, 0.02f), R.Emissive(Color.black, glow * 2.5f), null, false);
-            if (id == "MOXIE") Util.PlaceModel("Orbital_Replacement_Unit", pos + Vector3.up * 0.9f, 0.9f, 30, g.transform);
-            else for (int i = 0; i < 2; i++) ProcMesh.Prim(PrimitiveType.Cylinder, "Tank", g.transform, new Vector3(-0.25f + i * 0.5f, 1.15f, 0), new Vector3(0.36f, 0.28f, 0.36f), R.Lit(new Color(0.55f, 0.75f, 0.95f), 0.9f, 0.2f), null, false);
-            var ringG = ProcMesh.Prim(PrimitiveType.Cylinder, "HoloRing", g.transform, new Vector3(0, 0.02f, 0), new Vector3(2.2f, 0.01f, 2.2f), holoAmber, null, false);
-            ringG.AddComponent<Spin>().Speed = 40;
+            g.transform.rotation = Quaternion.Euler(0, id == "MOXIE" ? 25 : -35, 0);
+            // the SAME machine model you later see installed in the shelter, strapped on a cargo pallet from the crashed ship
+            var pallet = R.Lit(new Color(0.32f, 0.33f, 0.35f), 0.35f, 0.3f);
+            ProcMesh.Prim(PrimitiveType.Cube, "Pallet", g.transform, new Vector3(0, 0.08f, 0), new Vector3(1.7f, 0.16f, 1.3f), pallet);
+            for (int i = -1; i <= 1; i++) ProcMesh.Prim(PrimitiveType.Cube, "Skid", g.transform, new Vector3(i * 0.7f, 0.03f, 0), new Vector3(0.14f, 0.06f, 1.3f), R.HullDark, null, false);
+            GameObject machine = null;
+            try
+            {
+                var src = ModelRoom.Place("09_Storm_Shelter_Interior", g.transform, Vector3.zero);
+                var part = ModelRoom.Part(src, id == "MOXIE" ? "Oxygen production" : "Two water purifiers");
+                float half = part.localPosition.y;
+                part.SetParent(g.transform, false); part.localRotation = Quaternion.identity; part.localPosition = new Vector3(0, 0.16f + half, 0);
+                machine = part.gameObject; Object.Destroy(src);
+            }
+            catch { }
+            if (!machine) machine = ProcMesh.Prim(PrimitiveType.Cube, "Case", g.transform, new Vector3(0, 0.61f, 0), new Vector3(1.2f, 0.9f, 0.9f), R.Panel);
+            foreach (var r in machine.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            // two orange cargo straps over the machine
+            var mb = Util.Bounds(machine); float top = mb.max.y - pos.y + 0.02f;
+            foreach (int sd in new[] { -1, 1 })
+            {
+                ProcMesh.Prim(PrimitiveType.Cube, "StrapTop", g.transform, new Vector3(sd * 0.3f, top, 0), new Vector3(0.06f, 0.015f, 1.32f), R.Orange, null, false);
+                foreach (int fz in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "StrapSide", g.transform, new Vector3(sd * 0.3f, (top + 0.16f) / 2, fz * 0.66f), new Vector3(0.06f, top - 0.16f, 0.015f), R.Orange, null, false);
+            }
+            // a cargo tag with its name
+            var tag = World3DText(g.transform, new Vector3(0, top + 0.7f, 0), id == "MOXIE" ? "MOXIE  (oxygen maker)" : "WATER MACHINE", 2.2f, glow);
+            tag.gameObject.AddComponent<Billboard>(); tag.outlineWidth = 0.2f; tag.outlineColor = new Color32(0, 0, 0, 200);
             var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = Vector3.up * 1.6f;
-            l.type = LightType.Point; l.range = 5; l.intensity = 3; l.color = new Color(1f, 0.65f, 0.3f);
+            l.type = LightType.Point; l.range = 5; l.intensity = 2; l.color = glow;
+            var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.7f, 0); bc.size = new Vector3(1.8f, 1.5f, 1.4f);
             return Interactable.Add(g, "Pick up", label, null);
         }
 
@@ -214,6 +241,7 @@ namespace MissionMars
             lamp.transform.localPosition = new Vector3(0,2.3f,1.2f); lamp.range=5; lamp.intensity=2;
             Vestibule = lockT;
             InnerHatch = DoorPanel(lockT,new Vector3(0,1.27f,-.62f),new Vector3(2.7f,2.5f,.12f)).GetComponent<SlideDoor>();
+            // (no corridor behind the inner door any more: after the airlock you go straight into the shelter)
             BunkerDoorPanel = DoorPanel(lockT,new Vector3(0,1.27f,3.45f),new Vector3(2.7f,2.5f,.12f));
             BunkerDoor = Interactable.Add(BunkerDoorPanel.gameObject,"Cycle","Shelter airlock",null); BunkerDoor.Range=4.5f;
             var outside = lockT.TransformPoint(Vector3.forward*5.5f);
@@ -226,6 +254,33 @@ namespace MissionMars
             TimerText = World3DText(TimerHolo.transform, Vector3.zero, "", 7, new Color(0.55f, 0.95f, 1f));
             TimerText.gameObject.AddComponent<Billboard>();
             TimerHolo.SetActive(false);
+        }
+
+        /// <summary>What you see when the second (inner) airlock door opens: a lit corridor going down into the shelter,
+        /// not the dirt of the hill. It sits inside the soil mound, behind the inner hatch (airlock coordinates).</summary>
+        static void InnerCorridor(Transform lockT)
+        {
+            var c = new GameObject("InnerCorridor").transform; c.SetParent(lockT, false);
+            const float z0 = -0.7f, z1 = -3.5f, hw = 1.3f, h = 2.42f; float len = z0 - z1, zc = (z0 + z1) / 2;
+            void Box(string n, Vector3 p, Vector3 s, Material m) => ProcMesh.Prim(PrimitiveType.Cube, n, c, p, s, m, null, false);
+            Box("Floor", new Vector3(0, 0.0f, zc), new Vector3(hw * 2, 0.04f, len), R.Floor);
+            Box("Ceiling", new Vector3(0, h + 0.03f, zc), new Vector3(hw * 2 + 0.1f, 0.06f, len), R.Panel);
+            foreach (int sd in new[] { -1, 1 })
+            {
+                Box("Wall", new Vector3(sd * hw, h / 2, zc), new Vector3(0.06f, h, len), R.Panel);
+                Box("GuideLight", new Vector3(sd * (hw - 0.05f), 0.4f, zc), new Vector3(0.03f, 0.06f, len - 0.3f), R.CyanGlow);
+                for (float z = z0 - 0.5f; z > z1; z -= 1.1f) Box("Rib", new Vector3(sd * (hw - 0.04f), h / 2, z), new Vector3(0.08f, h, 0.12f), R.HullDark);
+            }
+            Box("CeilingLight", new Vector3(0, h - 0.01f, zc), new Vector3(0.22f, 0.03f, len - 0.4f), R.Emissive(Color.white, new Color(2.2f, 2.2f, 2.1f)));
+            // the end: the shelter room glows warm through an open doorway, with its sign
+            Box("EndWall", new Vector3(0, h / 2, z1), new Vector3(hw * 2, h, 0.08f), R.Panel);
+            Box("RoomGlow", new Vector3(0, 1.1f, z1 + 0.05f), new Vector3(1.3f, 2.1f, 0.02f), R.Emissive(new Color(0.9f, 0.8f, 0.6f), new Color(1.6f, 1.35f, 0.95f)));
+            foreach (int sd in new[] { -1, 1 }) Box("DoorFrame", new Vector3(sd * 0.72f, 1.1f, z1 + 0.07f), new Vector3(0.14f, 2.2f, 0.1f), R.HullDark);
+            Box("DoorTop", new Vector3(0, 2.25f, z1 + 0.07f), new Vector3(1.6f, 0.14f, 0.1f), R.HullDark);
+            var sign = World3DText(c, new Vector3(0, 2.0f, z1 + 0.12f), "SHELTER", 1.6f, new Color(0.5f, 1f, 0.6f)); sign.rectTransform.sizeDelta = new Vector2(3, 0.5f);
+            sign.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            var l = new GameObject("CorridorLight").AddComponent<Light>(); l.transform.SetParent(c, false); l.transform.localPosition = new Vector3(0, 2.1f, zc);
+            l.type = LightType.Point; l.range = 6; l.intensity = 1.6f; l.color = new Color(1f, 0.95f, 0.88f); l.shadows = LightShadows.None;
         }
 
         /// <summary>A sloped block of Mars rock that fills the old ramp pit of the shelter mound. The pit sits right behind
@@ -394,7 +449,8 @@ namespace MissionMars
             foreach (var p in Parts)
             {
                 var g = new GameObject("Part_" + p.Id); g.transform.SetParent(parent);
-                g.transform.position = G(p.Path[0], 0.4f);
+                p.Stage = p.Path.Length - 1; // it lies where it fell and stays there (no wind blows it away: Mars air is too thin)
+                g.transform.position = G(p.Path[p.Stage], 0.4f);
                 var model = new GameObject("Model").transform; model.SetParent(g.transform, false);
                 PartMesh(p.Id, model);
                 model.localScale = Vector3.one * 1.4f;
@@ -444,8 +500,11 @@ namespace MissionMars
         static void BuildRover()
         {
             var site = new GameObject("RoverSite").transform; site.SetParent(Root.transform);
-            Util.PlaceModel("Mars_2020_Perseverance_Rover", G(-58, 30), 3.0f, 120, site, false, true);
-            Util.PlaceModel("Ingenuity_Mars_Helicopter", G(-52, 35), 1.2f, 30, site, false, true);
+            // NASA's robots move like the real ones: the rover drives slowly and looks around, the helicopter makes short hops
+            var percy = Util.PlaceModel("Mars_2020_Perseverance_Rover", G(-58, 30), 3.0f, 120, site, false, true);
+            if (percy.transform.childCount > 0) percy.AddComponent<RoverNPC>();
+            var heli = Util.PlaceModel("Ingenuity_Mars_Helicopter", G(-52, 35), 1.2f, 30, site, false, true);
+            if (heli.transform.childCount > 0) heli.AddComponent<HeliNPC>();
         }
 
         /// <summary>Our drivable crew rover parked next to the shelter, glowing path lights, and 3 blocks of Mars ice
@@ -472,6 +531,13 @@ namespace MissionMars
             for (int ii = 0; ii < IceXZ.Length; ii++)
             {
                 var xz = IceXZ[ii];
+                if (ii == CaveIndex)
+                {
+                    BuildIceCave(xz);
+                    CaveIce.SetActive(false);
+                    IceBlocks.Add(CaveIce);
+                    continue;
+                }
                 var g = new GameObject("IceBlock"); g.transform.SetParent(parent); g.transform.position = G(xz);
                 var m = Util.PlaceModel("K_rock_crystalsLargeA", G(xz), 2.6f, xz.x * 7, g.transform);
                 foreach (var r in m.GetComponentsInChildren<Renderer>())
@@ -487,82 +553,172 @@ namespace MissionMars
                 beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = Vector3.up * 2f;
                 l.type = LightType.Point; l.range = 8; l.intensity = 3; l.color = new Color(0.5f, 0.85f, 1f); l.shadows = LightShadows.None;
-                if (ii == CaveIndex) BuildIceCave(g, xz);
                 g.SetActive(false);
                 IceBlocks.Add(g);
             }
         }
 
-        /// <summary>The ICE CAVE: a rocky Mars hill (Jungle Jim, CC-BY) with a real tunnel. The ice glows deep inside, where the Sun
-        /// never reaches it. A work lamp lights the tunnel, NASA's RASSOR digging robot (public domain) is parked inside and an
-        /// ice drill rig stands in the ice. Model space (measured): opening on +Z, tunnel floor at y 0.06, ice spot at z 0.12.</summary>
-        static void BuildIceCave(GameObject ice, Vector2 xz)
+        // ------------------------------------------------------------------ the ICE MINE (under the ground)
+        public static readonly Vector3 MineOrigin = new Vector3(0, -430, 0);
+        public static GameObject Mine; public static Interactable MineDoor, MineExit, MineSwitch, PickHead, PickHandle;
+        /// <summary>The ICE DRILL in the mine (Assets/Paid/Resources/Paid/IceDrill.glb): HOLD E on its control panel to drill out ice.</summary>
+        public static Interactable DrillUse; public static IceDrillAnim IceDrillParts;
+        public static void PlaceIceDrill(Transform mine, Vector3 seam)
         {
-            var prefab = R.Model("P_MarsCave"); if (!prefab) return;
-            const float S = 50f;                                       // opening about 4 m wide and 6 m tall, tunnel about 28 m deep
-            var spot = G(xz);                                          // the ice stays exactly here, inside the tunnel
-            var toShelter = new Vector3(BunkerXZ.x - xz.x, 0, BunkerXZ.y - xz.y).normalized;
-            var root = new GameObject("IceCave").transform; root.SetParent(Root.transform, false);
-            root.rotation = Quaternion.LookRotation(toShelter);         // the opening faces the shelter
-            root.localScale = Vector3.one * S;
-            var inst = Object.Instantiate(prefab, root, false); inst.name = "MarsCave";
-            var icePoint = new Vector3(0.065f, 0.06f, 0.12f);
-            root.position = spot - root.rotation * (icePoint * S);       // tunnel floor = ground level
-            ModelRoom.AddColliders(inst);
-            // Mars colours: the grey-brown rock tinted rusty brown like the Mars ground
-            var tint = new Color(1f, 0.62f, 0.42f);
-            foreach (var r in inst.GetComponentsInChildren<Renderer>())
-            {
-                var mats = r.materials;
-                foreach (var m in mats) { if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", tint); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint); }
-                r.materials = mats; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
-            }
-            Cave = root; CaveIce = ice;
+            DrillUse = null; IceDrillParts = null;
+            var prefab = R.Model("P_IceDrill"); if (!prefab) return;
+            var root = new GameObject("IceDrill").transform; root.SetParent(mine, true);
+            // stand 2.6 m back from the main ice seam, in the middle of the tunnel, facing the seam
+            var toSeam = seam - mine.position; toSeam.y = 0;
+            var at = seam - Vector3.forward * 2.6f; at.x = Mathf.Lerp(at.x, mine.position.x + IceTunnelCentre(at.z - mine.position.z), 0.6f);
             Physics.SyncTransforms();
-            Vector3 At(float x, float z)
-            {   // a point on the tunnel FLOOR (model x,z): start a little above the floor, never on a ledge or the ceiling
-                var guess = root.TransformPoint(new Vector3(x, 0.06f, z));
-                var from = guess + Vector3.up * 1.2f; float best = -1e9f;
-                foreach (var h in Physics.RaycastAll(from, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore)) if (h.point.y > best) best = h.point.y;
-                return new Vector3(guess.x, best > -1e8f ? best : guess.y, guess.z);
-            }
-            // the ice to dig sits ON the tunnel floor; the tall light beam would stick out of the mountain, so it stays off here
-            ice.transform.position = At(0.065f, 0.12f) - Vector3.up * 0.15f;
-            var beam = ice.transform.Find("Beacon"); if (beam) beam.gameObject.SetActive(false);
-            // warm light in the tunnel (no lamp stand: just the light) and a cold blue glow deeper in
-            foreach (var (lz, col, rng, inten) in new[] { (0.30f, new Color(1f, 0.88f, 0.7f), 22f, 2.4f), (0.14f, new Color(0.55f, 0.85f, 1f), 16f, 2.0f) })
+            float floor = mine.position.y; foreach (var h in Physics.RaycastAll(at + Vector3.up * 2.5f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore)) floor = Mathf.Max(floor, h.point.y);
+            var inst = Object.Instantiate(prefab, root, false); inst.name = "IceDrillModel";
+            foreach (var l in inst.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            root.position = new Vector3(at.x, floor, at.z);
+            var face = seam - root.position; face.y = 0; if (face.sqrMagnitude > 0.01f) root.rotation = Quaternion.LookRotation(face);
+            var b = Util.Bounds(inst); inst.transform.position += Vector3.up * (floor - b.min.y + 0.02f); // wheels on the floor
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>(true)) if (mf.name.StartsWith("Chassis") || mf.name.StartsWith("Heater") || mf.name.StartsWith("Feed mast")) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            IceDrillParts = root.gameObject.AddComponent<IceDrillAnim>(); IceDrillParts.Find(inst.transform);
+            Transform panel = null; foreach (var t in inst.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("Control panel")) panel = t;
+            var zone = new GameObject("DrillZone"); zone.transform.SetParent(root, false); zone.transform.localPosition = new Vector3(0, 1f, 0);
+            var bc = zone.AddComponent<BoxCollider>(); bc.size = new Vector3(1.6f, 2.2f, 2.2f); bc.isTrigger = true;
+            DrillUse = Interactable.Add(panel ? panel.gameObject : zone, "HOLD E: drill the ice with", "the ICE DRILL", null, 2f);
+            if (panel && !panel.GetComponentInChildren<Collider>()) { var pc = panel.gameObject.AddComponent<BoxCollider>(); pc.isTrigger = true; }
+            DrillUse.Range = 4f;
+            var lamp = new GameObject("DrillLight").AddComponent<Light>(); lamp.transform.SetParent(root, false); lamp.transform.localPosition = new Vector3(0, 2.6f, 0);
+            lamp.type = LightType.Point; lamp.range = 5f; lamp.intensity = 1.4f; lamp.color = new Color(1f, .9f, .75f); lamp.shadows = LightShadows.None;
+        }
+        static float IceTunnelCentre(float z) => 1.85f * (1f - Mathf.Cos(z * .148f)); // the same bend as the tunnel
+        // ---- in the mine: the TOOL RACK with the hand ice drill (by the cage) and the ICE BIN next to the automatic drill
+        public static Interactable HandDrillRack, IceBin; public static GameObject RackDrill;
+        static readonly List<GameObject> binBlocks = new List<GameObject>();
+        static float FloorAt(Vector3 p, float fallback)
+        {
+            float y = fallback; bool hit = false;
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 1.5f, Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore)) { if (!hit || h.point.y > y) y = h.point.y; hit = true; }
+            return y;
+        }
+        public static void PlaceMineTools(Transform mine)
+        {
+            Physics.SyncTransforms();
+            // TOOL RACK: against the right wall, 2.5 m into the tunnel from the cage
+            float z = MineSpawn.z - mine.position.z + 4.5f; float cx = mine.position.x + IceTunnelCentre(z);
+            var eye = new Vector3(cx, MineSpawn.y + 1.1f, mine.position.z + z);
+            float wallX = cx + 1.7f;
+            foreach (var h in Physics.RaycastAll(eye, Vector3.right, 4f, ~0, QueryTriggerInteraction.Ignore)) if (h.distance > 1.2f) wallX = Mathf.Min(wallX, h.point.x); // the rock wall (not the cage)
+            var rack = new GameObject("ToolRack").transform; rack.SetParent(mine, true);
+            var at = new Vector3(wallX - 0.3f, 0, eye.z); at.y = FloorAt(at + Vector3.up * MineSpawn.y, MineSpawn.y - 0.17f);
+            rack.position = at; rack.rotation = Quaternion.LookRotation(Vector3.right); // its front (with the drill) faces the tunnel
+            var steel = R.Lit(new Color(0.45f, 0.46f, 0.48f), 0.6f, 0.8f);
+            foreach (int sd in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "Post", rack, new Vector3(sd * 0.45f, 0.8f, 0.05f), new Vector3(0.07f, 1.6f, 0.07f), steel, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Board", rack, new Vector3(0, 1.15f, 0.08f), new Vector3(1.0f, 0.7f, 0.04f), R.Lit(new Color(0.22f, 0.24f, 0.26f), 0.4f), null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Stripe", rack, new Vector3(0, 1.53f, 0.07f), new Vector3(1.0f, 0.06f, 0.05f), R.Orange, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Shelf", rack, new Vector3(0, 0.75f, -0.08f), new Vector3(1.0f, 0.04f, 0.3f), steel, null, false);
+            var t = World3DText(rack, new Vector3(0, 1.72f, 0.02f), "TOOLS", 1.6f, new Color(1f, 0.75f, 0.35f)); t.transform.localPosition = new Vector3(0, 1.72f, -0.05f);
+            RackDrill = DigTool.BuildModel(out _).gameObject; RackDrill.transform.SetParent(rack, false);
+            RackDrill.transform.localPosition = new Vector3(0, 1.1f, -0.06f); RackDrill.transform.localRotation = Quaternion.Euler(0, 90, 0); RackDrill.transform.localScale = Vector3.one * 1.1f;
+            var lamp = new GameObject("RackLight").AddComponent<Light>(); lamp.transform.SetParent(rack, false); lamp.transform.localPosition = new Vector3(0, 1.9f, -0.6f);
+            lamp.type = LightType.Point; lamp.range = 3f; lamp.intensity = 1.6f; lamp.color = new Color(1f, 0.85f, 0.6f); lamp.shadows = LightShadows.None;
+            var bc = rack.gameObject.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1f, -0.1f); bc.size = new Vector3(1.1f, 1.4f, 0.6f); bc.isTrigger = true;
+            HandDrillRack = Interactable.Add(rack.gameObject, "Take", "the HAND ICE DRILL", null); HandDrillRack.Range = 3.5f;
+
+            // ICE BIN: the automatic drill drops a block of ice in here every 30 seconds (up to 6)
+            binBlocks.Clear(); IceBin = null;
+            if (!IceDrillParts) return;
+            var dr = IceDrillParts.transform;
+            float side = 1.35f;
+            foreach (var h in Physics.RaycastAll(dr.position + Vector3.up * 0.6f, dr.right, 3f, ~0, QueryTriggerInteraction.Ignore)) if (!h.collider.transform.IsChildOf(dr)) side = Mathf.Min(side, h.distance - 0.55f);
+            side = Mathf.Max(0.9f, side);
+            var bp = dr.TransformPoint(new Vector3(side, 0, -1.3f)); bp.y = FloorAt(bp, dr.position.y);
+            var bin = new GameObject("IceBin").transform; bin.SetParent(mine, true); bin.position = bp; bin.rotation = dr.rotation;
+            var binMat = R.Lit(new Color(0.3f, 0.33f, 0.36f), 0.5f, 0.6f);
+            ProcMesh.Prim(PrimitiveType.Cube, "Bottom", bin, new Vector3(0, 0.05f, 0), new Vector3(0.9f, 0.1f, 0.7f), binMat, null, false);
+            foreach (int sd in new[] { -1, 1 })
             {
-                var l = new GameObject("CaveLight").AddComponent<Light>(); l.transform.SetParent(root, true);
-                l.transform.position = At(0.065f, lz) + Vector3.up * 3.2f; l.type = LightType.Point; l.range = rng; l.intensity = inten; l.color = col; l.shadows = LightShadows.Soft;
+                ProcMesh.Prim(PrimitiveType.Cube, "SideX", bin, new Vector3(sd * 0.43f, 0.27f, 0), new Vector3(0.04f, 0.45f, 0.7f), binMat, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "SideZ", bin, new Vector3(0, 0.27f, sd * 0.33f), new Vector3(0.9f, 0.45f, 0.04f), binMat, null, false);
             }
-            // ICE CRYSTALS growing out of the rock: on the left wall, the right wall and the ceiling (touching the rock, never floating)
-            var iceTint = new Color(0.72f, 0.9f, 1f); var crystal = R.Model("K_rock_crystalsLargeA"); var rnd = new System.Random(5);
-            if (crystal)
-                foreach (float z in new[] { 0.34f, 0.27f, 0.20f, 0.13f, 0.07f })
+            ProcMesh.Prim(PrimitiveType.Cube, "Stripe", bin, new Vector3(0, 0.44f, -0.355f), new Vector3(0.9f, 0.06f, 0.02f), R.Orange, null, false);
+            var bt = World3DText(bin, new Vector3(0, 0.75f, 0), "ICE BIN", 1.6f, new Color(0.6f, 0.9f, 1f)); bt.gameObject.AddComponent<Billboard>();
+            var iceM = R.Lit(new Color(0.75f, 0.92f, 1f), 0.9f, 0.05f);
+            for (int i = 0; i < 6; i++)
+            {
+                var blk = ProcMesh.Prim(PrimitiveType.Cube, "Ice", bin, new Vector3((i % 3 - 1) * 0.26f, 0.24f + (i / 3) * 0.2f, (i / 3 == 0 ? -0.08f : 0.08f)), Vector3.one * 0.25f, iceM, new Vector3(0, i * 23, i * 7), false);
+                blk.SetActive(false); binBlocks.Add(blk);
+            }
+            var bbc = bin.gameObject.AddComponent<BoxCollider>(); bbc.center = new Vector3(0, 0.4f, 0); bbc.size = new Vector3(1.1f, 0.9f, 0.9f); bbc.isTrigger = true;
+            IceBin = Interactable.Add(bin.gameObject, "Take the ice from", "the ICE BIN", null); IceBin.Range = 3.5f;
+        }
+        /// <summary>How many ice blocks lie in the bin (0..6).</summary>
+        public static void ShowBin(int n) { for (int i = 0; i < binBlocks.Count; i++) if (binBlocks[i]) binBlocks[i].SetActive(i < n); }
+        public static readonly List<Light> MineLights = new List<Light>();
+        internal static readonly List<Renderer> MineBulbs = new List<Renderer>();
+        public static bool MineLit { get; private set; }
+        /// <summary>The work lights in the ice mine: on (bright) or off (only your helmet lamp).</summary>
+        public static void LightMine(bool on)
+        {
+            MineLit = on;
+            foreach (var l in MineLights) if (l) l.enabled = on;
+            var lit = R.Emissive(new Color(1f, 0.95f, 0.85f), new Color(2.6f, 2.2f, 1.6f)); var off = R.Lit(new Color(0.25f, 0.24f, 0.22f), 0.4f);
+            foreach (var b in MineBulbs) if (b) b.sharedMaterial = on ? lit : off;
+        }
+        // the winch chain: broken pieces lie on the map; joined, the chain hangs from the drum down into the shaft
+        public static GameObject ChainHanging, ChainBroken;
+        public static Vector3 MineOutside, MineSpawn; public static float MineOutsideYaw, MineSpawnYaw;
+        public static Transform MineEntrance;
+
+        static void BuildIceCave(Vector2 xz)
+        {
+            IceTunnel.Build();
+            BuildMineEntrance(xz);
+        }
+
+        /// <summary>On the surface: only the top of the shaft (a steel collar, a winch frame, a lamp and a pile of dug-out soil).</summary>
+        static void BuildMineEntrance(Vector2 xz)
+        {
+            var c = G(xz);
+            var root = new GameObject("IceMineEntrance").transform; root.SetParent(Root.transform, false); root.position = c; MineEntrance = root;
+            var toShelter = new Vector3(BunkerXZ.x - xz.x, 0, BunkerXZ.y - xz.y).normalized;
+            root.rotation = Quaternion.LookRotation(toShelter);
+            var dirt = R.Lit(new Color(0.5f, 0.28f, 0.17f), 0.06f);
+            var pile = ProcMesh.MeshObj("DugSoil", ProcMesh.Dome(20, 6, 0), dirt, root); pile.transform.localPosition = new Vector3(-4.5f, -0.1f, -1.5f); pile.transform.localScale = new Vector3(2.6f, 1.2f, 2.2f);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "Collar", root, new Vector3(0, 0.25f, 0), new Vector3(3.2f, 0.25f, 3.2f), R.HullDark);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "Stripe", root, new Vector3(0, 0.51f, 0), new Vector3(3.25f, 0.02f, 3.25f), R.Orange, null, false);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "ShaftHole", root, new Vector3(0, 0.535f, 0), new Vector3(2.6f, 0.01f, 2.6f), R.Lit(new Color(0.02f, 0.015f, 0.012f), 0.02f), null, false); // the dark hole going down
+            foreach (int sd in new[] { -1, 1 })
+                ProcMesh.Prim(PrimitiveType.Cube, "WinchPost", root, new Vector3(sd * 1.7f, 1.9f, 0), new Vector3(0.16f, 3.8f, 0.16f), R.Orange, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "WinchBeam", root, new Vector3(0, 3.75f, 0), new Vector3(3.6f, 0.18f, 0.18f), R.Orange, null, false);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "Drum", root, new Vector3(0, 3.45f, 0), new Vector3(0.45f, 0.5f, 0.45f), R.HullDark, new Vector3(0, 0, 90), false);
+            // the chain: whole, it hangs from the drum all the way down into the dark shaft (you can see where it goes);
+            // broken, only a short end hangs from the drum
+            var steel = R.Lit(new Color(0.5f, 0.5f, 0.52f), 0.6f, 0.9f);
+            void Links(Transform parent, float top, float bottom)
+            {
+                int k = 0;
+                for (float y = top; y > bottom; y -= 0.16f, k++)
                 {
-                    var c = At(0.065f, z) + Vector3.up * 2.4f;
-                    foreach (var dir in new[] { -root.right, root.right, Vector3.up, (-root.right + Vector3.up * 0.8f).normalized, (root.right + Vector3.up * 0.8f).normalized, (-root.right - Vector3.up * 0.6f).normalized, (root.right - Vector3.up * 0.6f).normalized })
-                    {
-                        if (rnd.NextDouble() < 0.25) continue; // not on every spot: looks natural
-                        if (!Physics.Raycast(c, dir, out var h, 9f, ~0, QueryTriggerInteraction.Ignore) || h.distance < 0.8f) continue;
-                        var g = Object.Instantiate(crystal, root, true); g.name = "WallIce"; WallIce.Add(g);
-                        float size = 0.6f + (float)rnd.NextDouble() * 0.9f;
-                        var b0 = Util.Bounds(g); float k = size / Mathf.Max(0.001f, Mathf.Max(b0.size.x, Mathf.Max(b0.size.y, b0.size.z)));
-                        g.transform.localScale = g.transform.localScale * k;
-                        g.transform.rotation = Quaternion.FromToRotation(Vector3.up, h.normal) * Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0);
-                        g.transform.position = h.point - h.normal * size * 0.25f; // grows out of the rock
-                        foreach (var r in g.GetComponentsInChildren<Renderer>())
-                        {
-                            var mats = r.materials;
-                            foreach (var m in mats) { if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", iceTint); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", iceTint); }
-                            r.materials = mats;
-                        }
-                    }
+                    var link = ProcMesh.Prim(PrimitiveType.Cylinder, "Link", parent, new Vector3(0, y, 0), new Vector3(0.11f, 0.008f, 0.17f), steel, new Vector3(90, k % 2 == 0 ? 0 : 90, 0), false);
+                    link.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 }
-            // NASA's RASSOR digging robot, parked near the entrance (its drums scoop up ice and soil)
-            var rp = At(0.095f, 0.34f);
-            var rassor = Util.PlaceModel("RASSOR", rp, 2.6f, root.eulerAngles.y + 200, root, false, true);
-            if (rassor) foreach (var r in rassor.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            ChainHanging = new GameObject("ChainWhole"); ChainHanging.transform.SetParent(root, false);
+            Links(ChainHanging.transform, 3.25f, -2.5f);   // down past the hole: it goes into the mine
+            ChainHanging.SetActive(false);
+            ChainBroken = new GameObject("ChainBroken"); ChainBroken.transform.SetParent(root, false);
+            Links(ChainBroken.transform, 3.25f, 2.4f);
+            ProcMesh.Prim(PrimitiveType.Cube, "SnappedEnd", ChainBroken.transform, new Vector3(0.03f, 2.35f, 0), new Vector3(0.05f, 0.1f, 0.05f), R.Orange, new Vector3(0, 0, 25), false);
+            var bsign = World3DText(root, new Vector3(0, 4.4f, 0), "WINCH CHAIN BROKEN", 2.4f, new Color(1f, 0.45f, 0.3f)); bsign.gameObject.AddComponent<Billboard>();
+            bsign.transform.SetParent(ChainBroken.transform, true);
+            foreach (int sd in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "LadderTop", root, new Vector3(sd * 0.32f, 0.9f, 1.05f), new Vector3(0.07f, 1.2f, 0.07f), R.Orange, null, false);
+            var l = new GameObject("MineLamp").AddComponent<Light>(); l.transform.SetParent(root, false); l.transform.localPosition = new Vector3(0, 3.4f, 0.6f);
+            l.type = LightType.Point; l.range = 8; l.intensity = 2.5f; l.color = new Color(0.6f, 0.88f, 1f); l.shadows = LightShadows.None;
+            var zone = new GameObject("MineHatch"); zone.transform.SetParent(root, false); zone.transform.localPosition = new Vector3(0, 0.8f, 0);
+            var bc = zone.AddComponent<BoxCollider>(); bc.size = new Vector3(3.4f, 1.6f, 3.4f); bc.isTrigger = true;
+            MineDoor = Interactable.Add(zone, "Climb down into", "the ICE MINE (ice under the ground)", null); MineDoor.Range = 5f;
+            var stand = root.TransformPoint(new Vector3(0, 0, 3.2f));
+            MineOutside = G(stand.x, stand.z, 0.1f); MineOutsideYaw = root.eulerAngles.y + 180;
+            Label(Root.transform, c + Vector3.up * 6.5f, "ICE MINE", "Mars ice is UNDER the ground", new Color(0.6f, 0.9f, 1f));
         }
 
         /// <summary>Dish tower: send a message to Earth. It travels at the speed of light and still needs
@@ -615,22 +771,24 @@ namespace MissionMars
                 return use;
             }
 
-            HabitatDoor = Module("01_Habitat_Exterior", 0, 0, "03 | Airlock", "HABITAT", out HabitatOutside);
-            GreenhouseDoor = Module("03_Greenhouse_Exterior", 20, -3, "Airlock,", "PLANTATION (grow food)", out GreenhouseOutside);
-            GreenhouseDoorPanel = null;
-            GreenhouseOutsideYaw = root.eulerAngles.y;
-            WeatherDoor = Module("02_Weather_Lab_Exterior", -18, -2, "Airlock |", "WEATHER LAB", out WeatherOutside);
-            // 4. DISH that talks to Earth, on a metal tower
+            // The habitat and the weather lab now live INSIDE the shelter (one buried home: less time in the suit,
+            // safe from radiation and meteorites). Only the plantation stays out here, and it is buried under soil too.
+            BuryPlantation(root);
+            if (Game.ExploreBase)
+            {   // the separate "explore the base" mode keeps the old walk-in habitat and weather lab
+                HabitatDoor = Module("01_Habitat_Exterior", 0, 0, "03 | Airlock", "HABITAT", out HabitatOutside);
+                WeatherDoor = Module("02_Weather_Lab_Exterior", -18, -2, "Airlock |", "WEATHER LAB", out WeatherOutside);
+            }
 
             // 5. SOLAR FIELD (power for the base)
-            GameObject panel = null;
+            GameObject panel = null; SolarField.Clear();
             for (int row = 0; row < 2; row++)
                 for (int i = 0; i < 4; i++)
                 {
                     var p = Kit("Q_SolarPanel_Ground", 6 + i * 3.3f, -15 - row * 4.2f, 0, 2.2f);
                     if (!panel) panel = p;
+                    if (p) SolarField.Add(p);
                 }
-            Kit("K_barrels", -24, 6, 30, 3f);
             // one big rock at the far edge (the rocks next to the plantation were removed: they blocked the view)
             Kit("Q_Rock_Large_1", -30, -14, 40, 2.2f);
 
@@ -646,12 +804,19 @@ namespace MissionMars
                 Label(Root.transform, w, name, what, c);
                 BaseStops.Add((w, line));
             }
-            Stop(new Vector3(0, 10.5f, 0), "HABITAT", "home: eat, sleep, fresh air", "This is the HABITAT, the home of the base. Inside: beds, a kitchen and the navigation computer that tracks Earth and Mars.", HC.Cyan);
-            Stop(new Vector3(20, 5f, -3), "PLANTATION", "go inside to grow potatoes", "The glass dome is the PLANTATION. Sunlight comes through the glass. Go inside to plant, water and harvest potatoes!", HC.Green);
-            Stop(new Vector3(-18, 7f, -2), "WEATHER LAB", "real NASA weather", "This is the WEATHER LAB. Inside, scientists study real Mars weather measured by NASA's InSight lander and make forecasts.", HC.Amber);
+            Stop(new Vector3(20, 6f, -3), "PLANTATION", "under 2 m of soil: grow potatoes", "The PLANTATION is buried under Mars soil, which blocks radiation. Pink LED lamps inside give the plants light.", HC.Green);
             Stop(new Vector3(11, 6, -17), "SOLAR PANELS", "power from the Sun", "SOLAR PANELS make our power. Mars gets only about half the sunlight Earth gets, so we need a lot of them.", HC.Amber);
             var title = World3DText(root, new Vector3(0, 24, 0), "MARS BASE", 16, new Color(1f, 0.8f, 0.35f));
             title.gameObject.AddComponent<Billboard>();
+        }
+
+        static void BuryPlantation(Transform baseRoot)
+        {
+            var greenhouse = new GameObject("Plantation exterior").transform;
+            greenhouse.SetParent(baseRoot, false);
+            var site = baseRoot.TransformPoint(new Vector3(20, 0, -3));
+            greenhouse.position = G(site.x, site.z);
+            PlantationExterior.Build(greenhouse);
         }
 
         public static Interactable HabitatDoor, WeatherDoor; public static Vector3 HabitatOutside, WeatherOutside;
@@ -782,7 +947,7 @@ namespace MissionMars
                 }
                 else if (Time.time >= ready)
                 {
-                    if (suit) suit.Drink(25); ready = Time.time + 60;
+                    if (suit) suit.Eat(25); ready = Time.time + 60;
                     if (hud) hud.Toast("YUM! FRESH POTATOES", "Food gives you energy. Life support +25", "food", HC.Green);
                 }
                 else if (hud) hud.Toast("STILL GROWING…", $"Plants need time. Ready in {Mathf.CeilToInt(ready - Time.time)} seconds!", "food", HC.Amber);
@@ -820,6 +985,127 @@ namespace MissionMars
 
         /// <summary>Solar field: explains why power is precious on Mars.</summary>
         public static Transform SolarPanel;
+        public static readonly List<GameObject> SolarField = new List<GameObject>();
+        /// <summary>Dust on one panel (true) or brushed clean (false).</summary>
+        public static void DustPanel(GameObject g, bool dusty)
+        {
+            if (!dustMat) dustMat = R.LitTex("red_sand_diff", "red_sand_nor", new Color(0.9f, 0.6f, 0.42f), 2, 0.05f, 0);
+            if (!g) return;
+            foreach (var r in g.GetComponentsInChildren<Renderer>())
+            {
+                if (dusty) { if (!cleanPanels.ContainsKey(r)) cleanPanels[r] = r.sharedMaterials; var m = new Material[r.sharedMaterials.Length]; for (int i = 0; i < m.Length; i++) m[i] = dustMat; r.sharedMaterials = m; }
+                else if (cleanPanels.TryGetValue(r, out var orig)) r.sharedMaterials = orig;
+            }
+        }
+
+        // ------------------------------------------------------------------ JOBS: things to find and connect on the map
+        public static readonly List<Interactable> ChainPieces = new List<Interactable>(), CableRolls = new List<Interactable>();
+        public static Interactable Junction, ShelterSocket, FarmSocket, MineSocket;
+        public static Vector3 JunctionPoint, ShelterSocketPoint, FarmSocketPoint, MineSocketPoint;
+        static readonly Vector2[] ChainSpots = { new Vector2(-40, -20), new Vector2(-55, -40), new Vector2(-32, -82), new Vector2(-62, -78), new Vector2(-12, -98), new Vector2(-72, -30) };
+        static readonly Vector2[] RollSpots = { new Vector2(20, -12), new Vector2(42, -92), new Vector2(-6, -112), new Vector2(62, -60), new Vector2(-36, -4), new Vector2(18, 12), new Vector2(58, -8) };
+        public static Vector3 SocketPoint(Interactable s) => s == ShelterSocket ? ShelterSocketPoint : s == MineSocket ? MineSocketPoint : FarmSocketPoint;
+
+        /// <summary>A thing lying on the ground that you can find: a little light and a thin beam so it can be seen from far away.</summary>
+        static Interactable Collectible(string name, string label, Vector2 xz, Color c, System.Action<Transform> mesh)
+        {
+            var g = new GameObject(name); g.transform.SetParent(Root.transform, false); g.transform.position = G(xz, 0.05f);
+            mesh(g.transform);
+            var beam = ProcMesh.Prim(PrimitiveType.Cylinder, "Beacon", g.transform, new Vector3(0, 12, 0), new Vector3(0.25f, 12, 0.25f), R.Holo(c, 1.1f, 0.18f, 1f), null, false);
+            beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = Vector3.up * 1.2f;
+            l.type = LightType.Point; l.range = 5; l.intensity = 2.2f; l.color = c; l.shadows = LightShadows.None;
+            var bc = g.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.5f, 0); bc.size = new Vector3(1.6f, 1.2f, 1.6f); bc.isTrigger = true;
+            var it = Interactable.Add(g, "Pick up", label, null, 0, false); it.Range = 4f;
+            g.SetActive(false);
+            return it;
+        }
+
+        static void BuildJobs()
+        {
+            ChainPieces.Clear(); CableRolls.Clear();
+            var rnd = new System.Random();
+            List<Vector2> Pick(Vector2[] spots, int n) { var l = new List<Vector2>(spots); for (int i = l.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); (l[i], l[j]) = (l[j], l[i]); } return l.GetRange(0, n); }
+            var steel = R.Lit(new Color(0.5f, 0.5f, 0.52f), 0.6f, 0.9f);
+            // 3 pieces of the broken winch chain, somewhere between the shelter and the ice mine
+            foreach (var xz in Pick(ChainSpots, 3))
+                ChainPieces.Add(Collectible("ChainPiece", "a piece of the WINCH CHAIN", xz, new Color(0.75f, 0.85f, 1f), t =>
+                {
+                    for (int k = 0; k < 6; k++)
+                        ProcMesh.Prim(PrimitiveType.Cylinder, "Link", t, new Vector3(k * 0.13f - 0.32f, 0.05f, Mathf.Sin(k) * 0.05f), new Vector3(0.11f, 0.008f, 0.17f), steel, new Vector3(0, k % 2 == 0 ? 0 : 90, k % 2 == 0 ? 0 : 90), false);
+                }));
+            // 4 rolls of power cable, scattered on the map
+            var cableMat = R.Lit(new Color(0.1f, 0.1f, 0.11f), 0.3f);
+            var rollXZ = Pick(RollSpots, 4); rollXZ.Sort((a, b) => Vector2.Distance(a, BunkerXZ).CompareTo(Vector2.Distance(b, BunkerXZ))); // nearest first: mission 2 uses the 2 nearest
+            foreach (var xz in rollXZ)
+                CableRolls.Add(Collectible("CableRoll", "a roll of POWER CABLE", xz, new Color(1f, 0.6f, 0.2f), t =>
+                {
+                    ProcMesh.Prim(PrimitiveType.Cylinder, "Drum", t, new Vector3(0, 0.35f, 0), new Vector3(0.7f, 0.25f, 0.7f), cableMat, new Vector3(90, 0, 0), false);
+                    foreach (int sd in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cylinder, "Flange", t, new Vector3(0, 0.35f, sd * 0.27f), new Vector3(0.85f, 0.02f, 0.85f), R.Orange, new Vector3(90, 0, 0), false);
+                }));
+            // the JUNCTION BOX at the solar field: every cable starts here
+            if (SolarField.Count > 0)
+            {
+                var b = Util.Bounds(SolarField[0]); foreach (var p in SolarField) if (p) b.Encapsulate(Util.Bounds(p));
+                var toShelter = new Vector3(BunkerXZ.x - b.center.x, 0, BunkerXZ.y - b.center.z).normalized;
+                var at = b.center + toShelter * (Mathf.Max(b.extents.x, b.extents.z) + 2.5f); at = G(at.x, at.z);
+                var box = new GameObject("JunctionBox").transform; box.SetParent(Root.transform, false); box.position = at; box.rotation = Quaternion.LookRotation(toShelter);
+                ProcMesh.Prim(PrimitiveType.Cube, "Box", box, new Vector3(0, 0.6f, 0), new Vector3(0.9f, 1.2f, 0.5f), R.Panel);
+                ProcMesh.Prim(PrimitiveType.Cube, "Stripe", box, new Vector3(0, 1.0f, 0.26f), new Vector3(0.9f, 0.1f, 0.02f), R.Orange, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Bolt", box, new Vector3(0, 0.65f, 0.26f), new Vector3(0.25f, 0.3f, 0.02f), R.Emissive(Color.black, new Color(2.5f, 1.8f, 0.2f)), null, false);
+                JunctionPoint = box.TransformPoint(new Vector3(0, 0.2f, 0.4f));
+                Junction = Interactable.Add(box.gameObject, "Connect a cable to", "the SOLAR JUNCTION BOX", null); Junction.Range = 3.5f;
+                Label(Root.transform, at + Vector3.up * 3.2f, "JUNCTION BOX", "cables start here", new Color(1f, 0.8f, 0.3f));
+            }
+            // POWER SOCKETS: on the shelter's airlock and next to the plantation door
+            Interactable Socket(Vector3 pos, Quaternion rot, string label, out Vector3 point)
+            {
+                var s = new GameObject("PowerSocket").transform; s.SetParent(Root.transform, false); s.position = pos; s.rotation = rot;
+                ProcMesh.Prim(PrimitiveType.Cube, "Plate", s, new Vector3(0, 0.75f, 0), new Vector3(0.5f, 0.6f, 0.15f), R.Panel);
+                ProcMesh.Prim(PrimitiveType.Cylinder, "Plug", s, new Vector3(0, 0.75f, 0.09f), new Vector3(0.22f, 0.03f, 0.22f), R.Orange, new Vector3(90, 0, 0), false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Post", s, new Vector3(0, 0.35f, -0.05f), new Vector3(0.12f, 0.7f, 0.12f), R.HullDark, null, false);
+                var lamp = ProcMesh.Prim(PrimitiveType.Sphere, "Lamp", s, new Vector3(0, 1.15f, 0), Vector3.one * 0.12f, R.Emissive(Color.black, new Color(3f, 0.4f, 0.2f)), null, false);
+                lamp.name = "SocketLamp";
+                point = s.TransformPoint(new Vector3(0, 0.75f, 0.15f));
+                var it = Interactable.Add(s.gameObject, "Plug the cable into", label, null); it.Range = 3.5f;
+                return it;
+            }
+            var lockT = Bunker.Find("Airlock");
+            var sp = lockT.TransformPoint(new Vector3(2.6f, 0, 4.4f)); sp = G(sp.x, sp.z);
+            ShelterSocket = Socket(sp, Quaternion.LookRotation(lockT.forward), "the SHELTER POWER SOCKET", out ShelterSocketPoint);
+            // the ICE MINE socket, next to the winch: it powers the automatic ice drill down below
+            if (MineEntrance)
+            {
+                var mp = MineEntrance.TransformPoint(new Vector3(4.3f, 0, 1.8f)); mp = G(mp.x, mp.z);
+                MineSocket = Socket(mp, Quaternion.LookRotation(MineEntrance.forward), "the ICE MINE SOCKET (power for the auto drill)", out MineSocketPoint);
+                var ml = World3DText(MineSocket.transform, new Vector3(0, 1.55f, 0), "AUTO DRILL POWER", 1.4f, new Color(1f, 0.8f, 0.35f)); ml.gameObject.AddComponent<Billboard>();
+            }
+
+        }
+
+        /// <summary>A plugged socket shows a green lamp.</summary>
+        public static void SocketOn(Interactable socket)
+        {
+            if (!socket) return;
+            var lamp = socket.transform.Find("SocketLamp"); if (lamp) lamp.GetComponent<Renderer>().sharedMaterial = R.Emissive(Color.black, new Color(0.3f, 3f, 0.6f));
+        }
+        /// <summary>Red Mars dust on the solar panels (true), or brushed clean (false).</summary>
+        static readonly Dictionary<Renderer, Material[]> cleanPanels = new Dictionary<Renderer, Material[]>();
+        static Material dustMat;
+        public static void DustPanels(bool dusty)
+        {
+            if (!dustMat) dustMat = R.LitTex("red_sand_diff", "red_sand_nor", new Color(0.9f, 0.6f, 0.42f), 2, 0.05f, 0);
+            foreach (var g in SolarField)
+                if (g) foreach (var r in g.GetComponentsInChildren<Renderer>())
+                    {
+                        if (dusty)
+                        {   // a coat of red dust over the cells
+                            if (!cleanPanels.ContainsKey(r)) cleanPanels[r] = r.sharedMaterials;
+                            var m = new Material[r.sharedMaterials.Length]; for (int i = 0; i < m.Length; i++) m[i] = dustMat; r.sharedMaterials = m;
+                        }
+                        else if (cleanPanels.TryGetValue(r, out var orig)) r.sharedMaterials = orig;
+                    }
+        }
         static void SolarInfo(GameObject panel)
         {
             if (!panel) return;
@@ -835,7 +1121,7 @@ namespace MissionMars
         {
             Interior = new GameObject("BunkerInterior");
             var t = Interior.transform; t.position = InteriorOrigin;
-            float W = 11, D = 9, Hh = 3.6f;
+            float W = 15, D = 10, Hh = 3.6f; // bigger: the shelter is the whole home now (beds, kitchen, weather, radio)
             var shell = ModelRoom.Place("09_Storm_Shelter_Interior", t, Vector3.zero);
             shell.transform.localScale = new Vector3(W / 8f, Hh / 2f, D / 5f);
             ModelRoom.Part(shell, "Centered short-wall").gameObject.SetActive(false);
@@ -858,14 +1144,16 @@ namespace MissionMars
 
             var bunk = Equipment("Double bunk -", t, new Vector3(-W / 2 + 0.7f, 0, 2.2f), 90);
             Equipment("Double bunk 1", t, new Vector3(-W / 2 + 0.7f, 0, 0), 90);
-            Equipment("Emergency provisions", t, new Vector3(W / 2 - 0.45f, 0, 0));
+            var prov = Equipment("Emergency provisions", t, new Vector3(-W / 2 + 0.3f, 0, -3.1f));
+            if (!Game.ExploreBase) { Provisions = Interactable.Add(prov, "Take a food pouch from", "the EARTH FOOD SHELF", null); Provisions.Range = 3f; }
             // Leave a real opening behind the cabin hatch, with a lit view of the pressure lock.
             ModelRoom.Part(shell,"Starboard | removable").gameObject.SetActive(false);
             void CabinPanel(string name,float x,float y,float z,float w,float h,float d,Material m) =>
                 ProcMesh.Prim(PrimitiveType.Cube,name,t,new Vector3(x,y,z),new Vector3(w,h,d),m);
             float end=-D/2;
-            CabinPanel("Port bulkhead",-4.75f,Hh/2,end,1.5f,Hh,.14f,R.Panel);
-            CabinPanel("Service bulkhead",1.55f,Hh/2,end,7.9f,Hh,.14f,R.Panel);
+            // the end wall, with the doorway at x -4.05 .. -2.35
+            CabinPanel("Port bulkhead",(-W/2-4.05f)/2,Hh/2,end,W/2-4.05f,Hh,.14f,R.Panel);
+            CabinPanel("Service bulkhead",(W/2-2.35f)/2,Hh/2,end,W/2+2.35f,Hh,.14f,R.Panel);
             CabinPanel("Hatch lintel",-3.2f,2.98f,end,1.65f,1.24f,.14f,R.Panel);
             CabinPanel("Return passage deck",-3.2f,-.07f,end-1.25f,1.8f,.14f,2.5f,R.Floor);
             CabinPanel("Return passage roof",-3.2f,2.55f,end-1.25f,1.8f,.14f,2.5f,R.Panel);
@@ -878,11 +1166,10 @@ namespace MissionMars
             foreach (var prefix in new[] { "Deck", "Port | removable", "Near |", "Door end" })
                 ModelRoom.AddColliders(ModelRoom.Part(shell, prefix).gameObject);
             ProcMesh.Prim(PrimitiveType.Cube, "Ceiling", t, new Vector3(0, Hh + 0.1f, 0), new Vector3(W, 0.2f, D), R.Panel);
-            for (int i = -2; i <= 2; i++)
+            for (int i = -3; i <= 3; i++)
             {
-                ProcMesh.Prim(PrimitiveType.Cube, "Rib", t, new Vector3(i * 2.2f, Hh - 0.05f, 0), new Vector3(0.25f, 0.18f, D), R.HullDark, null, false);
-                ProcMesh.Prim(PrimitiveType.Cube, "RibN", t, new Vector3(i * 2.2f, Hh / 2, D / 2 - 0.12f), new Vector3(0.25f, Hh, 0.08f), R.HullDark, null, false);
-                ProcMesh.Prim(PrimitiveType.Cube, "RibS", t, new Vector3(i * 2.2f, Hh / 2, -D / 2 + 0.12f), new Vector3(0.25f, Hh, 0.08f), R.HullDark, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Rib", t, new Vector3(i * 2.3f, Hh - 0.05f, 0), new Vector3(0.25f, 0.18f, D), R.HullDark, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "RibN", t, new Vector3(i * 2.3f, Hh / 2, D / 2 - 0.12f), new Vector3(0.25f, Hh, 0.08f), R.HullDark, null, false);
             }
             ProcMesh.Prim(PrimitiveType.Cube, "FloorStripe", t, new Vector3(0, 0.005f, 0), new Vector3(W - 1, 0.01f, 0.25f), R.Orange, null, false);
 
@@ -893,10 +1180,10 @@ namespace MissionMars
             {
                 ProcMesh.Prim(PrimitiveType.Cube, "Strip", t, new Vector3(i * 1.1f, Hh - 0.02f, 0), new Vector3(0.12f, 0.03f, D - 1), strip, null, false);
             }
-            for (int i = -1; i <= 1; i += 2)
+            for (int i = -1; i <= 1; i++)
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.localPosition = new Vector3(i * 2.6f, Hh - 0.5f, k * 1.9f);
+                    var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.localPosition = new Vector3(i * 4.6f, Hh - 0.5f, k * 2.4f);
                     l.type = LightType.Point; l.range = 11; l.intensity = 3.2f; l.color = new Color(1f, 0.96f, 0.9f); l.shadows = LightShadows.None;
                     InteriorLights.Add(l); powerLights.Add((l, l.intensity));
                 }
@@ -955,7 +1242,7 @@ namespace MissionMars
             WaterSlot = Interactable.Add(WaterGhost, "Install", "Water machine here", null); WaterSlot.enabled = false;
             Tap = Interactable.Add(tap, "Drink", "Fresh Water", null);
 
-            Bed = Interactable.Add(bunk, "Sleep", "Skip ahead 30 days", null); Bed.enabled = false;
+            Bed = Interactable.Add(bunk, "Lie down in", "your bunk bed (1 sol passes)", null); Bunk = Bed; Bunk.Range = 2.4f;
 
             // data console with countdown
             var desk = new GameObject("DataConsole").transform; desk.SetParent(t, false); desk.localPosition = new Vector3(0.8f, 0, D / 2 - 0.8f);
@@ -969,7 +1256,87 @@ namespace MissionMars
             Util.PlaceModel("Helmet", desk.TransformPoint(new Vector3(-0.9f, 0.8f, 0)), 0.42f, 160, t);
             Util.PlaceModel("Wrench", desk.TransformPoint(new Vector3(0.9f, 0.8f, 0.1f)), 0.35f, 70, t);
             Util.PlaceModel("Crew_Lock_Bag", t.TransformPoint(new Vector3(-W / 2 + 1.0f, 0, -1.6f)), 0.9f, 20, t);
+            if (!Game.ExploreBase) HomeFurniture(t, W, D);
             Interior.SetActive(false);
+        }
+
+        public static Interactable Plate, EatTable, O2Panel, FoodMachine, Provisions; public static Renderer FoodWindow;
+        /// <summary>The habitat and the weather lab moved INTO the shelter: a kitchen with a plate next to it, a table to eat at,
+        /// the navigation computer, the weather computer, the radio to Earth and the oxygen controller.
+        /// The furniture comes from the team's habitat and weather lab models (Assets/Paid).</summary>
+        static void HomeFurniture(Transform t, float W, float D)
+        {
+            var hab = ModelRoom.Place("06_Habitat_Interior", t, Vector3.zero);
+            var lab = ModelRoom.Place("07_Weather_Lab_Interior", t, Vector3.zero);
+            GameObject Borrow(GameObject src, string prefix, Vector3 floor, float yaw, float sx = 1)
+            {
+                var part = ModelRoom.Part(src, prefix); float half = part.localPosition.y;
+                part.SetParent(t, false); part.localRotation = Quaternion.Euler(0, yaw, 0); part.localScale = new Vector3(sx, 1, 1);
+                part.localPosition = floor + Vector3.up * half;
+                ModelRoom.AddColliders(part.gameObject);
+                return part.gameObject;
+            }
+            TextMeshPro Sign(string s, Vector3 lp, float yaw, Color c)
+            {
+                var tx = World3DText(t, lp, s, 2.2f, c); tx.rectTransform.sizeDelta = new Vector2(4, 0.6f); tx.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+                tx.outlineWidth = 0.2f; tx.outlineColor = new Color32(0, 0, 0, 200); return tx;
+            }
+            // south wall (faces the room = +z): the MARS KITCHEN, the navigation computer and the radio
+            var galley = Borrow(hab, "Galley", new Vector3(5.2f, 0, -D / 2 + 0.45f), 0);
+            Kitchen = Interactable.Add(galley, "HOLD E: wash potatoes at", "the SINK (washes off the Mars salt)", null, 1.2f); Kitchen.Range = 3.2f;
+            Sign("SINK", new Vector3(5.2f, 2.35f, -D / 2 + 0.2f), 180, new Color(0.5f, 0.85f, 1f));
+            // the FOOD MACHINE next to the sink: washed potatoes in -> cooked -> mashed into puree -> sealed in space food pouches
+            var fm = new GameObject("FoodMachine").transform; fm.SetParent(t, false); fm.localPosition = new Vector3(W / 2 - 0.55f, 0, -3.4f); fm.localRotation = Quaternion.Euler(0, -90, 0);
+            var steelM = R.Lit(new Color(0.78f, 0.8f, 0.83f), 0.75f, 0.6f);
+            ProcMesh.Prim(PrimitiveType.Cube, "Body", fm, new Vector3(0, 0.75f, 0), new Vector3(1.1f, 1.5f, 0.75f), steelM);
+            ProcMesh.Prim(PrimitiveType.Cube, "Hopper", fm, new Vector3(-0.25f, 1.62f, 0), new Vector3(0.45f, 0.25f, 0.45f), R.Panel, null, false);
+            FoodWindow = ProcMesh.Prim(PrimitiveType.Cube, "Window", fm, new Vector3(0.2f, 1.05f, 0.38f), new Vector3(0.45f, 0.35f, 0.02f), R.Emissive(new Color(0.05f, 0.08f, 0.1f), new Color(0.1f, 0.25f, 0.35f)), null, false).GetComponent<Renderer>();
+            ProcMesh.Prim(PrimitiveType.Cube, "Stripe", fm, new Vector3(0, 1.38f, 0.38f), new Vector3(1.1f, 0.06f, 0.02f), R.Orange, null, false);
+            var tray = new GameObject("Tray"); tray.transform.SetParent(fm, false); tray.transform.localPosition = new Vector3(0, 0.55f, 0.5f);
+            ProcMesh.Prim(PrimitiveType.Cube, "TrayPlate", tray.transform, Vector3.zero, new Vector3(0.8f, 0.03f, 0.3f), R.HullDark, null, false);
+            var food = new GameObject("Food"); food.transform.SetParent(tray.transform, false);
+            var pouchMat = R.Lit(new Color(0.85f, 0.86f, 0.88f), 0.8f, 0.6f); var label = R.Lit(new Color(0.95f, 0.8f, 0.45f), 0.3f);
+            for (int i = 0; i < 4; i++)
+            {
+                var pouch = ProcMesh.Prim(PrimitiveType.Cube, "Pouch", food.transform, new Vector3(-0.27f + i * 0.18f, 0.05f, 0), new Vector3(0.14f, 0.06f, 0.2f), pouchMat, new Vector3(0, i * 8 - 12, 0), false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Label", pouch.transform, new Vector3(0, 0.52f, 0), new Vector3(0.7f, 0.05f, 0.5f), label, null, false);
+            }
+            food.SetActive(false);
+            Plate = Interactable.Add(tray, "Take", "your POTATO PUREE", null, 0, false);
+            var pc = tray.AddComponent<BoxCollider>(); pc.center = new Vector3(0, 0.05f, 0); pc.size = new Vector3(0.9f, 0.3f, 0.5f); pc.isTrigger = true;
+            Plate.Range = 3f; Plate.enabled = false;
+            FoodMachine = Interactable.Add(fm.gameObject, "Use", "the FOOD MACHINE (potatoes in, puree out)", null); FoodMachine.Range = 3.2f;
+            Sign("FOOD MACHINE", new Vector3(W / 2 - 0.2f, 2.0f, -3.4f), 90, new Color(1f, 0.8f, 0.4f));
+            // a table with chairs to eat at
+            var mess = Borrow(hab, "Mess table", new Vector3(2.4f, 0, -2.0f), 0);
+            EatTable = Interactable.Add(mess, "Eat at", "the TABLE", null); EatTable.Range = 3f;
+            var work = Borrow(hab, "Crew workstation", new Vector3(-0.4f, 0, -D / 2 + 0.62f), 180);
+            NavComputer = Interactable.Add(work, "Use", "NAVIGATION COMPUTER (Earth & Mars)", null);
+            Sign("NAVIGATION", new Vector3(-0.4f, 2.35f, -D / 2 + 0.2f), 180, new Color(0.5f, 0.9f, 1f));
+            var radio = Borrow(lab, "Instrumentation rack 2", new Vector3(-5.4f, 0, -D / 2 + 0.42f), 180);
+            EarthLink(radio);
+            Sign("RADIO TO EARTH", new Vector3(-5.4f, 2.35f, -D / 2 + 0.2f), 180, new Color(0.5f, 0.9f, 1f));
+            // north wall: the WEATHER STATION (real NASA weather), next to the data console
+            var bench = Borrow(lab, "Forecast bench", new Vector3(5.0f, 0, D / 2 - 0.62f), 180, 0.8f);
+            WeatherComputer = Interactable.Add(bench, "Use", "WEATHER COMPUTER (real NASA data)", null);
+            Sign("WEATHER STATION", new Vector3(5.0f, 2.45f, D / 2 - 0.2f), 0, new Color(1f, 0.75f, 0.35f));
+            Object.Destroy(hab); Object.Destroy(lab);
+            // east wall, between MOXIE and the water machine: the OXYGEN CONTROLLER
+            O2Panel = OxygenController(t, new Vector3(W / 2 - 0.1f, 1.5f, 0), -90, true);
+        }
+
+        /// <summary>A wall panel that shows the air: oxygen, pressure and whether MOXIE is running. Press E to read what it means.</summary>
+        public static Interactable OxygenController(Transform parent, Vector3 lp, float yaw, bool shelter)
+        {
+            var g = new GameObject("OxygenController").transform; g.SetParent(parent, false); g.localPosition = lp; g.localRotation = Quaternion.Euler(0, yaw, 0);
+            ProcMesh.Prim(PrimitiveType.Cube, "Box", g, Vector3.zero, new Vector3(1.3f, 0.95f, 0.12f), R.Panel);
+            ProcMesh.Prim(PrimitiveType.Cube, "Screen", g, new Vector3(0, 0.05f, 0.065f), new Vector3(1.15f, 0.7f, 0.02f), R.Emissive(new Color(0.01f, 0.03f, 0.03f), new Color(0.02f, 0.12f, 0.1f)), null, false);
+            var head = World3DText(g, new Vector3(0, 0.36f, 0.08f), "OXYGEN CONTROLLER", 0.9f, new Color(0.5f, 1f, 0.75f)); head.rectTransform.sizeDelta = new Vector2(1.2f, 0.2f);
+            var txt = World3DText(g, new Vector3(0, 0.0f, 0.08f), "", 1.0f, Color.white); txt.rectTransform.sizeDelta = new Vector2(1.1f, 0.6f); txt.enableWordWrapping = true;
+            head.transform.localRotation = txt.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            var op = g.gameObject.AddComponent<OxygenPanel>(); op.Text = txt; op.Shelter = shelter;
+            var it = Interactable.Add(g.gameObject, "Read", "the OXYGEN CONTROLLER", null); it.Range = 3.2f;
+            return it;
         }
 
         // ------------------------------------------------------------------ props, power, doors
@@ -1018,8 +1385,9 @@ namespace MissionMars
         static void SkyBodies()
         {
             var em = new Material(R.Template("Planet")); em.SetTexture("_MainTex", (R.Tex("Earth_HD") ? R.Tex("Earth_HD") : R.Tex("Earth__A_")));
-            em.SetColor("_AtmoColor", new Color(0.4f, 0.65f, 1f)); em.SetFloat("_AtmoStrength", 1.4f);
-            Earth = ProcMesh.Prim(PrimitiveType.Sphere, "SkyEarth", null, Vector3.zero, Vector3.one * 150f, em, null, false).transform;
+            // from Mars, Earth is only a small bright blue STAR, softened by the dusty air (not a big ball)
+            em.SetColor("_AtmoColor", new Color(0.45f, 0.62f, 0.9f)); em.SetFloat("_AtmoStrength", 0.8f); em.SetColor("_Tint", new Color(0.78f, 0.74f, 0.72f));
+            Earth = ProcMesh.Prim(PrimitiveType.Sphere, "SkyEarth", null, Vector3.zero, Vector3.one * 26f, em, null, false).transform;
             Earth.GetComponent<MeshFilter>().sharedMesh = ProcMesh.HiSphere;
             var mm = new Material(R.Template("Planet")); mm.SetTexture("_MainTex", R.Tex("Mars___Phobos")); mm.SetColor("_Tint", new Color(0.8f, 0.78f, 0.76f)); mm.SetFloat("_AtmoStrength", 0);
             Phobos = ProcMesh.Prim(PrimitiveType.Sphere, "SkyPhobos", null, Vector3.zero, new Vector3(110, 85, 95), mm, null, false).transform;
@@ -1088,6 +1456,60 @@ namespace MissionMars
         void LateUpdate() { var c = Game.Cam; if (!c) return; var d = transform.position - c.transform.position; d.y = 0; if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d); }
     }
     public class Spin : MonoBehaviour { public float Speed = 30; void Update() => transform.Rotate(0, Speed * Time.deltaTime, 0, Space.World); }
+    /// <summary>A small rock the rover drives over (it does not stop the rover).</summary>
+    public class Bumpable : MonoBehaviour { }
+
+    /// <summary>The moving parts of the ice drill: the auger spins and goes down, the beacon turns green, the hose fills with water.</summary>
+    public class IceDrillAnim : MonoBehaviour
+    {
+        Transform carriage, auger, water, beaconOff, beaconOn; Vector3 carriage0, water0; float t, spin;
+        public bool Working => t > 0;
+        /// <summary>The AUTOMATIC drill: once switched on it never stops (it works day and night).</summary>
+        public bool Always;
+        public void Find(Transform model)
+        {
+            foreach (var x in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (x.name.StartsWith("Feed carriage")) carriage = x;
+                else if (x.name.StartsWith("Auger spindle")) auger = x;
+                else if (x.name.StartsWith("Water column")) water = x;
+                else if (x.name == "Status beacon - working") beaconOn = x;
+                else if (x.name.StartsWith("Status beacon")) beaconOff = x;
+            }
+            if (carriage) carriage0 = carriage.localPosition;
+            if (water) { water0 = water.localScale; water.localScale = new Vector3(water0.x, 0.001f, water0.z); }
+            if (beaconOn) beaconOn.localScale = Vector3.zero;
+        }
+        /// <summary>Run the drill for a few seconds.</summary>
+        public void Run(float seconds = 3f) { t = seconds; }
+        void Update()
+        {
+            if (Always) t = Mathf.Max(t, 2f);
+            if (t <= 0) return;
+            t -= Time.deltaTime; float k = Mathf.Clamp01(t);  // 1 while working, fades out at the end
+            spin += Time.deltaTime * 900f * k;
+            if (auger) auger.localRotation = Quaternion.Euler(0, spin, 0);
+            if (carriage) carriage.localPosition = carriage0 - Vector3.up * 0.35f * Mathf.Min(1, (3f - t) * 0.8f) * k;
+            if (water) water.localScale = new Vector3(water0.x, Mathf.Lerp(water.localScale.y, Mathf.Max(water0.y, 1f) * k, Time.deltaTime * 2f), water0.z);
+            if (beaconOn) beaconOn.localScale = t > 0.05f ? Vector3.one : Vector3.zero;
+            if (beaconOff) beaconOff.localScale = t > 0.05f ? Vector3.zero : Vector3.one;
+            if (t <= 0 && carriage) carriage.localPosition = carriage0;
+        }
+    }
+    /// <summary>Live numbers on the oxygen controller: the air in the room (like the Space Station: 21% oxygen, 101 kPa).</summary>
+    public class OxygenPanel : MonoBehaviour
+    {
+        public TextMeshPro Text; public bool Shelter; float next;
+        void Update()
+        {
+            if (Time.time < next || !Text) return; next = Time.time + 0.5f;
+            var s = Game.Suit; bool moxie = s && s.MoxieOn; bool power = MarsWorld.PowerOn;
+            string o2 = moxie && power ? "<color=#7FE07F>21 %</color>" : "<color=#FF6A60>LOW</color>";
+            string src = Shelter ? (moxie ? (power ? "MOXIE: <color=#7FE07F>ON</color>" : "MOXIE: <color=#FFB347>NO POWER</color>") : "MOXIE: <color=#FF6A60>MISSING</color>")
+                                 : "PLANTS: <color=#7FE07F>MAKE O2</color>";
+            Text.text = $"O2  {o2}\nPRESSURE  101 kPa\n{src}";
+        }
+    }
     public class Bob : MonoBehaviour
     {
         Vector3 basePos; float ph;

@@ -45,26 +45,30 @@ namespace MissionMars
             Current = null;
             if (UIState.Modal || UIState.Cinematic || P.Frozen) { hold = 0; return; }
             var cam = P.Cam.transform;
-            var hits = Physics.SphereCastAll(cam.position, 0.3f, cam.forward, 4.2f, ~0, QueryTriggerInteraction.Collide);
+            // look from the eyes (in the back view the camera is behind the astronaut)
+            var hits = Physics.SphereCastAll(P.Head.position, 0.3f, cam.forward, 4.2f, ~0, QueryTriggerInteraction.Collide);
             float best = 999;
             foreach (var h in hits)
             {
                 var it = h.collider.GetComponentInParent<Interactable>();
                 if (!it || !it.enabled || !it.gameObject.activeInHierarchy) continue;
-                if (h.distance > it.Range || h.distance >= best) continue;
-                best = h.distance; Current = it;
+                // a big zone you are standing INSIDE (like the mine shaft) reports distance 0: give it low priority,
+                // so the thing you are really looking at (a socket, a button) wins
+                float d = h.distance <= 0f ? 3.0f : h.distance;
+                if (d > it.Range || d >= best) continue;
+                best = d; Current = it;
             }
             if (!Current) { hold = 0; return; }
             if (Current.HoldTime <= 0)
             {
-                if (Input.GetKeyDown(KeyCode.E) && Time.frameCount > Computers.ClosedFrame + 1) { var c = Current; Sfx.Play("click"); c.Use(); }
+                if (Input.GetKeyDown(KeyCode.E) && Time.frameCount > Computers.ClosedFrame + 1) { var c = Current; Sfx.Play("click"); c.Use(); Quiz.Used(c); }
             }
             else
             {
-                if (Input.GetKey(KeyCode.E))
+                if (Input.GetKey(KeyCode.E) && Time.frameCount > Computers.ClosedFrame + 1)
                 {
                     hold += Time.deltaTime;
-                    if (hold >= Current.HoldTime) { hold = 0; var c = Current; Sfx.Play("click"); c.Use(); }
+                    if (hold >= Current.HoldTime) { hold = 0; var c = Current; Sfx.Play("click"); c.Use(); Quiz.Used(c); }
                 }
                 else hold = Mathf.Max(0, hold - Time.deltaTime * 2);
             }

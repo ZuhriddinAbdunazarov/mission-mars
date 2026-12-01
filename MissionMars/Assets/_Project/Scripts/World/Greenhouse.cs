@@ -11,6 +11,8 @@ namespace MissionMars
     public class Greenhouse : MonoBehaviour
     {
         public static Greenhouse I;
+        /// <summary>The LED grow lights need electricity: true when a power cable reaches the plantation socket.</summary>
+        public static System.Func<bool> HasPower = () => true;
         public static readonly Vector3 Origin = new Vector3(0, -180, 0);
         public GameObject Room; public Vector3 Spawn; public float SpawnYaw;
         public Interactable ExitDoor; public Transform ExitPanel;
@@ -25,14 +27,43 @@ namespace MissionMars
         public int State => state;
         public bool ModelMode => modelMode;
         public static event System.Action Ate, Harvested;
-        bool PotatoesToBag(Hud hud)
+        // ---- harvest in parts, like a farm game: each bed is picked in 3 goes (3 x E), 2 beds = 6 goes, 2 potatoes each time
+        public const int PicksPerBed = 3; public const int PerPick = 2;
+        readonly int[] picked = new int[2];
+        public int Picks => picked[0] + picked[1];
+        public int PicksTotal => PicksPerBed * picked.Length;
+        public Interactable LedSwitch => ledSwitch;
+        bool PotatoesToBag(Hud hud, int n)
         {
             var suit = Game.Suit;
-            if (suit && !suit.Add(new Item("POTATO", "Raw Mars potatoes", "food", new Color(0.85f, 0.65f, 0.38f))))
+            if (suit && !suit.Add(new Item("POTATO", "Raw Mars potatoes", "food", new Color(0.85f, 0.65f, 0.38f), false, n, true)))
             { hud.Say("Your bag is full! Use or drop something first (keys 1-6).", 4); return false; }
-            hud.Toast("POTATOES IN YOUR BAG", "Raw potatoes! Cook them in the HABITAT kitchen.", "food", HC.Green);
-            hud.Say("Potatoes in your bag! Raw potatoes are not tasty. Take them to the HABITAT kitchen and COOK them.", 5);
+            int have = suit ? suit.CountOf("POTATO") : n;
+            hud.Toast($"+{n} POTATOES  ·  {have} IN YOUR BAG", Picks < PicksTotal ? $"Harvest {Picks} of {PicksTotal}. Keep picking!" : "All picked! Cook them in the MARS KITCHEN in the shelter.", "food", HC.Green);
             Harvested?.Invoke(); return true;
+        }
+        /// <summary>One go of picking on a bed: a third of the plants come out, potatoes go into the bag.</summary>
+        void Pick(int bed)
+        {
+            var hud = Game.Hud;
+            if (state != 3 || bed < 0 || bed >= picked.Length) return;
+            if (picked[bed] >= PicksPerBed) { hud.Say("This bed is empty now. Pick the OTHER bed!", 3); return; }
+            picked[bed]++;
+            if (!PotatoesToBag(hud, PerPick)) { picked[bed]--; return; }
+            Sfx.Play("pickup", 0.8f, 0.9f + picked[bed] * 0.1f);
+            var crop = potatoes[bed].transform; float left = 1f - picked[bed] / (float)PicksPerBed;
+            // the plants get shorter (they stay standing in the soil, they do not float)
+            var mf = crop.GetComponent<MeshFilter>(); float half = mf && mf.sharedMesh ? mf.sharedMesh.bounds.extents.y : 0.4f;
+            crop.localScale = new Vector3(1, Mathf.Max(0.05f, left), 1);
+            if (bed < bedTops.Count) crop.localPosition = bedTops[bed] - Vector3.up * (1 - left) * half;
+            if (left <= 0) potatoes[bed].SetActive(false);
+            FX.BurstSparks(beds[bed].transform.position + Vector3.up * 0.8f, new Color(0.75f, 0.55f, 0.3f), 18);
+            beds[bed].Verb = picked[bed] < PicksPerBed ? $"Harvest ({picked[bed] + 1} of {PicksPerBed})" : "Empty bed:";
+            if (Picks >= PicksTotal)
+            {   // everything picked: the lights stay on, water again to grow more
+                state = 1; foreach (var b in beds) b.enabled = false; pump.enabled = true;
+                hud.Say($"All picked: {Game.Suit.CountOf("POTATO")} potatoes! Raw potatoes are not tasty. Take them to the MARS KITCHEN in the shelter and COOK them.", 5);
+            }
         }
         public Vector3 TargetPos()
         {
@@ -49,6 +80,7 @@ namespace MissionMars
         bool modelMode; Interactable ledSwitch; readonly List<Light> growLights = new List<Light>(); readonly List<Material> growMats = new List<Material>();
         readonly List<Vector3> bedTops = new List<Vector3>();
         public Collider BedsCollider;
+        public Interactable O2Panel;
 
         public void SetExpeditionCrop(bool ripe,bool lighting)
         {
@@ -65,9 +97,11 @@ namespace MissionMars
             ExitDoor = module.ExitDoor;
             modelMode = true;
 
+            int bi = 0;
             foreach (var side in new[] { "Port", "Starboard" })
             {
-                var bed = module.UsePart(side + " | planting trough", "Harvest", "potatoes", Use);
+                int myBed = bi++;
+                var bed = module.UsePart(side + " | planting trough", "Harvest (1 of 3)", "potatoes", () => Pick(myBed));
                 bed.enabled = false;
                 beds.Add(bed);
                 var crop = ModelRoom.Part(Room, side + " | potato stems");
@@ -90,6 +124,20 @@ namespace MissionMars
             cratePile = crate.gameObject;
             crate.enabled = false;
             cratePile.SetActive(false);
+            // the plantation is buried under soil: solid walls all around, no windows (light comes only from the LED lamps)
+            {
+                var db = Util.Bounds(ModelRoom.Part(Room, "Deck").gameObject); float h = 2.75f, y = db.max.y + h / 2;
+                var wall = R.Lit(new Color(0.6f, 0.63f, 0.66f), 0.2f);
+                foreach (var (pos, size) in new[] {
+                    (new Vector3(db.center.x, y, db.min.z - 0.04f), new Vector3(db.size.x + 0.2f, h, 0.08f)), (new Vector3(db.center.x, y, db.max.z + 0.04f), new Vector3(db.size.x + 0.2f, h, 0.08f)),
+                    (new Vector3(db.min.x - 0.04f, y, db.center.z), new Vector3(0.08f, h, db.size.z + 0.2f)), (new Vector3(db.max.x + 0.04f, y, db.center.z), new Vector3(0.08f, h, db.size.z + 0.2f)) })
+                {
+                    var w = ProcMesh.Prim(PrimitiveType.Cube, "SolidWall", Room.transform, Vector3.zero, size, wall);
+                    w.transform.position = pos;
+                }
+            }
+            // the oxygen controller: here the PLANTS make oxygen too
+            O2Panel = MarsWorld.OxygenController(Room.transform, new Vector3(-5.85f, 1.55f, -1.2f), 90, false);
             Room.SetActive(false);
         }
 
@@ -200,7 +248,7 @@ namespace MissionMars
             if (told) yield break;
             told = true;
             yield return hud.SayWait("Welcome to the PLANTATION! Plants need LIGHT, WATER and good SOIL. On Mars all three are hard to get!", 4);
-            yield return hud.SayWait("LIGHT: Mars gets only about half of Earth's sunlight, and dust storms block it. So we add pink LED GROW LIGHTS.", 5);
+            yield return hud.SayWait("LIGHT: this room is under 2 metres of Mars soil to block radiation, so no sunlight comes in. Pink LED GROW LIGHTS give the plants light.", 5);
             yield return hud.SayWait("SOIL: Mars dirt has a salt called perchlorate that is bad for plants and people, so astronauts WASH it first.", 5);
             yield return hud.SayWait("WATER: we melt Mars ice. And the plants give back FOOD and OXYGEN. Let's grow potatoes!", 4);
         }
@@ -251,8 +299,8 @@ namespace MissionMars
                     Objective(hud);
                     hud.Say("The potatoes are ready! Press E on a bed to HARVEST them.", 4);
                     break;
-                case 3: // harvest: the potatoes go into your bag, to cook in the habitat kitchen
-                    if (!PotatoesToBag(hud)) break;
+                case 3: // harvest: the potatoes go into your bag, to cook in the shelter kitchen
+                    if (!PotatoesToBag(hud, 12)) break;
                     state = 0; Sfx.Play("pickup", 0.8f);
                     foreach (var pot in potatoes) pot.SetActive(false);
                     foreach (var p in plants) StartCoroutine(Grow(p, 0f, 0.6f));
@@ -261,7 +309,7 @@ namespace MissionMars
                 case 4: // eat
                     state = 0; crate.enabled = false; cratePile.SetActive(false);
                     foreach (var b in beds) { b.enabled = true; b.Verb = "Plant"; }
-                    if (Game.Suit) Game.Suit.Drink(40);
+                    if (Game.Suit) Game.Suit.Eat(40);
                     Sfx.Play("success", 0.7f);
                     hud.Toast("YUM! FRESH MARS POTATOES", "Food gives you energy. Life support +40", "food", HC.Green);
                     AstroPass.Award("farm", "Grew your own food", 3); Ate?.Invoke();
@@ -298,6 +346,7 @@ namespace MissionMars
             switch (state)
             {
                 case 0: // LED grow lights on
+                    if (!HasPower()) { hud.Say("No power! The LED lamps need electricity. Lay a CABLE from the solar JUNCTION BOX to the PLANTATION socket outside.", 5); Sfx.Play("error", 0.5f); yield break; }
                     state = 1; ledSwitch.enabled = false; pump.enabled = true; Sfx.Play("powerup", 0.6f);
                     foreach (var gm in growMats) gm.SetColor("_EmissionColor", new Color(2.8f, 0.7f, 3f));
                     foreach (var gl in growLights) gl.intensity = 2.2f;
@@ -315,21 +364,17 @@ namespace MissionMars
                         for (int n = 0; n < 12 && bedTops.Count > 0; n++) FX.BurstSparks(Room.transform.TransformPoint(bedTops[Random.Range(0, bedTops.Count)]) + Vector3.up * 0.5f, new Color(0.5f, 1f, 0.4f), 6);
                         hud.Toast($"GROWING… {g * 33 + 1}%", "In real life potatoes need about 3 months. Here it is fast!", "food", HC.Green);
                     }
-                    foreach (var pot in potatoes) pot.SetActive(true);
-                    state = 3; foreach (var b in beds) b.enabled = true;
+                    for (int pi = 0; pi < potatoes.Count; pi++) { potatoes[pi].SetActive(true); potatoes[pi].transform.localScale = Vector3.one; if (pi < bedTops.Count) potatoes[pi].transform.localPosition = bedTops[pi]; }
+                    picked[0] = picked[1] = 0;
+                    state = 3; foreach (var b in beds) { b.enabled = true; b.Verb = $"Harvest (1 of {PicksPerBed})"; }
                     Objective(hud);
-                    hud.Say("The potatoes are ready! Walk to a soil bed and press E to HARVEST.", 4);
+                    hud.Say("The potatoes are ready! Press E on a bed 3 times to pick it, then the other bed 3 times.", 5);
                     break;
-                case 3: // harvest: the potatoes go into your bag, to cook in the habitat kitchen
-                    if (!PotatoesToBag(hud)) break;
-                    state = 1; Sfx.Play("pickup", 0.8f); // lights stay on: water again to grow more
-                    foreach (var pot in potatoes) pot.SetActive(false);
-                    foreach (var b in beds) b.enabled = false;
-                    pump.enabled = true;
+                case 3: // harvest happens bed by bed (Pick)
                     break;
                 case 4: // eat
                     state = 1; crate.enabled = false; cratePile.SetActive(false); pump.enabled = true; // lights stay on: water again to grow more
-                    if (Game.Suit) Game.Suit.Drink(40);
+                    if (Game.Suit) Game.Suit.Eat(40);
                     Sfx.Play("success", 0.7f);
                     hud.Toast("YUM! FRESH MARS POTATOES", "Food gives you energy. Life support +40", "food", HC.Green);
                     AstroPass.Award("farm", "Grew your own food", 3); Ate?.Invoke();

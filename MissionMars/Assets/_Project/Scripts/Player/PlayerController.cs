@@ -55,7 +55,7 @@ namespace MissionMars
         public void Teleport(Vector3 pos, float yawDeg, float pitchDeg = 0)
         {
             cc.enabled = false; transform.position = pos; cc.enabled = true;
-            yaw = yawDeg; pitch = pitchDeg; vy = 0; vel = Vector3.zero;
+            yaw = yawDeg; pitch = pitchDeg; vy = 0; vel = Vector3.zero; airTime = 0;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             Head.localRotation = Quaternion.Euler(pitch, 0, 0);
         }
@@ -74,8 +74,14 @@ namespace MissionMars
             bool canControl = !Frozen && !UIState.Modal;
             float dt = Time.deltaTime;
 
+            // in the browser the mouse can come loose (after a pop-up, or ESC): then it stops at the screen edge and you
+            // cannot turn all the way round. One click on the game locks it again. The LEFT/RIGHT arrow keys always turn too.
+            if (canControl && !UIState.Cinematic && !Game.InMenu && !Game.Paused && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0))
+            { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             if (canControl)
             {
+                float turn = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+                yaw += turn * 140f * dt;
                 yaw += Input.GetAxisRaw("Mouse X") * Sensitivity;
                 pitch -= Input.GetAxisRaw("Mouse Y") * Sensitivity;
                 pitch = Mathf.Clamp(pitch, -85, 85);
@@ -86,8 +92,8 @@ namespace MissionMars
             {
                 if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) input.z += 1;
                 if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) input.z -= 1;
-                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) input.x += 1;
-                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1;
+                if (Input.GetKey(KeyCode.D)) input.x += 1;
+                if (Input.GetKey(KeyCode.A)) input.x -= 1;
             }
             input = Vector3.ClampMagnitude(input, 1);
             bool sprint = canControl && Input.GetKey(KeyCode.LeftShift) && input.z > 0;
@@ -120,6 +126,21 @@ namespace MissionMars
             }
             var flags = cc.Move((vel + Vector3.up * vy) * dt);
             if ((flags & CollisionFlags.Above) != 0 && vy > 0) vy = 0;
+            // a slow Mars jump ends with a soft landing: the knees bend, the camera dips and a little dust puffs up
+            if (!cc.isGrounded) airTime += dt;
+            else
+            {
+                if (airTime > 0.35f)
+                {
+                    landDip = Mathf.Clamp(airTime * 0.12f, 0.05f, 0.16f);
+                    if (bodyRig) bodyRig.Land = 1;
+                    var su = Game.Suit; // sand puffs up only outside, on Mars soil (never on a floor indoors or in the mine)
+                    if (!(su && (su.Inside || su.Underground))) FX.DustBlast(transform.position, 0.3f);
+                    Sfx.Play("step", 0.55f, 0.75f);
+                }
+                airTime = 0;
+            }
+            landDip = Mathf.MoveTowards(landDip, 0, dt * 0.6f);
             float dip = 0, tilt = 0;
             if (stumble > 0) { stumble -= dt; float k = Mathf.Sin(Mathf.Clamp01(1 - stumble / 0.7f) * Mathf.PI); dip = k * 0.28f; tilt = k * 9f; }
 
@@ -145,11 +166,55 @@ namespace MissionMars
             Vector3 sh = Vector3.zero;
             if (shakeT > 0) { shakeT -= dt; sh = Random.insideUnitSphere * ShakeAmt; if (shakeT <= 0) ShakeAmt = 0; }
 
-            Head.localPosition = new Vector3(bobX, HeadHeight + bobY - dip, 0) + sh * 0.1f;
+            Head.localPosition = new Vector3(bobX, HeadHeight + bobY - dip - landDip, 0) + sh * 0.1f;
             Head.localRotation = Quaternion.Euler(pitch + ExtraPitch + swayP + sh.x * 4 + tilt * 0.6f, sh.y * 4, swayR + ExtraRoll + sh.z * 3 + tilt);
         }
 
-        Vector3 groundN = Vector3.up; float groundT, stumble, steepSaid = -99;
+        // ------------------------------------------------------------------ back view (press V), like Minecraft
+        /// <summary>True: the camera is behind the astronaut and you see your own body. The mouse wheel zooms.</summary>
+        public static bool ThirdPerson;
+        static float zoom = 3.2f;
+        GameObject body; AstroRig bodyRig; bool camMoved;
+
+        void LateUpdate()
+        {
+            bool roverDriving = MarsWorld.TheRover && MarsWorld.TheRover.Driving;
+            if (!UIState.Modal && !UIState.Cinematic && !Game.InMenu && !Game.Paused && !roverDriving && Input.GetKeyDown(KeyCode.V))
+            {
+                ThirdPerson = !ThirdPerson; Sfx.Play("click", 0.5f, ThirdPerson ? 1.2f : 0.9f);
+            }
+            bool tp = ThirdPerson && !UIState.Cinematic && !Resting && !roverDriving && HeadHeight > 1.2f;
+            if (tp && !UIState.Modal && !Game.Paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 0.5f, 1.6f, 7f);
+            if (tp && !body)
+            {
+                body = AstroRig.Spawn(transform.position, yaw, 1.8f, transform);
+                bodyRig = body.GetComponent<AstroRig>();
+                foreach (var c in body.GetComponentsInChildren<Collider>()) Destroy(c);
+            }
+            if (body && body.activeSelf != tp) body.SetActive(tp);
+            if (tp)
+            {
+                body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity;
+                if (bodyRig)
+                {
+                    bodyRig.Walk = Mathf.MoveTowards(bodyRig.Walk, Speed01 > 0.05f ? Mathf.Clamp01(Speed01 * 1.6f) : 0f, Time.deltaTime * 4f);
+                    bodyRig.Air = Mathf.MoveTowards(bodyRig.Air, airTime > 0.12f ? 1f : 0f, Time.deltaTime * 4f);
+                }
+                // behind and a little above the right shoulder; walls and the ground push the camera closer
+                var from = Head.position; var want = Head.TransformPoint(new Vector3(0.45f, 0.3f, -zoom));
+                var dir = want - from; float d = dir.magnitude; dir /= Mathf.Max(0.001f, d);
+                foreach (var h in Physics.SphereCastAll(from, 0.22f, dir, d, ~0, QueryTriggerInteraction.Ignore))
+                    if (!h.collider.transform.IsChildOf(transform) && h.distance > 0) d = Mathf.Min(d, Mathf.Max(0.3f, h.distance - 0.05f));
+                Cam.transform.position = from + dir * d; Cam.transform.rotation = Head.rotation;
+                camMoved = true;
+            }
+            else if (camMoved && !roverDriving)
+            {
+                Cam.transform.localPosition = Vector3.zero; Cam.transform.localRotation = Quaternion.identity; camMoved = false;
+            }
+        }
+
+        Vector3 groundN = Vector3.up; float groundT, stumble, steepSaid = -99, airTime, landDip;
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             // what we stand on: only Mars hills count as "too steep" (stairs and step edges inside buildings never do)

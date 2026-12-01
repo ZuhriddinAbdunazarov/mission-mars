@@ -91,13 +91,36 @@ namespace MissionMars
             Place(position, true);
         }
 
+        Quaternion groundRot = Quaternion.identity; float lift, pitch, roll; bool onBump;
         void Place(Vector3 p, bool snap)
         {
             p.y = MarsTerrain.H(p.x, p.z);
-            transform.position = p;
             var n = MarsTerrain.Normal(p.x, p.z);
             var q = Quaternion.FromToRotation(Vector3.up, Vector3.Lerp(Vector3.up, n, 0.8f)) * Quaternion.Euler(0, yaw, 0);
-            transform.rotation = snap ? q : Quaternion.Slerp(transform.rotation, q, Time.deltaTime * 8);
+            groundRot = snap ? q : Quaternion.Slerp(groundRot, q, Time.deltaTime * 8);
+            // small rocks: the wheels roll UP over the rock and DOWN again (the rover lifts and tilts)
+            float fl = 0, fr = 0, rl = 0, rrr = 0;
+            if (!snap)
+            {
+                var f = groundRot * Vector3.forward; var r = groundRot * Vector3.right;
+                Vector3 FL = p + f * 1.45f - r * 1.2f, FR = p + f * 1.45f + r * 1.2f, RL = p - f * 1.45f - r * 1.2f, RR = p - f * 1.45f + r * 1.2f;
+                foreach (var b in MarsWorld.Bumps)
+                {
+                    if (Mathf.Abs(b.x - p.x) > 4f || Mathf.Abs(b.y - p.z) > 4f) continue;
+                    float H(Vector3 w) { float d = Vector2.Distance(new Vector2(w.x, w.z), new Vector2(b.x, b.y)) / (b.z + tireRadius); return d < 1 ? b.w * Mathf.Sqrt(1 - d * d) : 0; }
+                    fl = Mathf.Max(fl, H(FL)); fr = Mathf.Max(fr, H(FR)); rl = Mathf.Max(rl, H(RL)); rrr = Mathf.Max(rrr, H(RR));
+                }
+            }
+            float tLift = (fl + fr + rl + rrr) / 4f;
+            float tPitch = Mathf.Atan2(((fl + fr) - (rl + rrr)) / 2f, 2.9f) * Mathf.Rad2Deg;
+            float tRoll = Mathf.Atan2(((fl + rl) - (fr + rrr)) / 2f, 2.4f) * Mathf.Rad2Deg;
+            float k = snap ? 1 : 1 - Mathf.Exp(-Time.deltaTime * 14);
+            lift = Mathf.Lerp(lift, tLift, k); pitch = Mathf.Lerp(pitch, tPitch, k); roll = Mathf.Lerp(roll, tRoll, k);
+            bool bump = tLift > 0.12f;
+            if (bump && !onBump && Driving) { Sfx.Play("thud", 0.35f, 1.3f); if (Game.Player) Game.Player.Shake(0.08f, 0.2f); }
+            onBump = bump;
+            transform.position = p + Vector3.up * lift;
+            transform.rotation = groundRot * Quaternion.Euler(-pitch, 0, roll);
         }
 
         public void Enter()
@@ -142,7 +165,9 @@ namespace MissionMars
                 if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) st += 1;
                 if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) st -= 1;
             }
-            float max = MaxSpeed * (Turbo && Input.GetKey(KeyCode.LeftShift) ? 1.6f : 1f);
+            // in a dust storm you cannot see far, so you drive slowly (the thin air itself cannot push the rover)
+            float dust = Game.Sky ? Game.Sky.DustStorm : 0;
+            float max = MaxSpeed * (Turbo && Input.GetKey(KeyCode.LeftShift) ? 1.6f : 1f) * Mathf.Lerp(1f, 0.55f, dust);
             float target = th > 0 ? max : th < 0 ? -max * 0.45f : 0;
             float rate = Mathf.Abs(target) > Mathf.Abs(speed) ? 6f : 11f;
             speed = Mathf.MoveTowards(speed, target, rate * dt);
@@ -159,6 +184,7 @@ namespace MissionMars
                 {
                     if (h.collider.transform.IsChildOf(transform) || h.collider.transform.IsChildOf(p.transform)) continue;
                     if (h.collider is TerrainCollider || h.distance <= 0) continue;                     // the ground itself
+                    if (h.collider.GetComponent<Bumpable>()) continue;                                  // a small rock: drive over it
                     if (h.normal.y > 0.85f && h.point.y < pos.y + 0.6f) continue;                       // a low flat deck or pad
                     if (Mathf.Abs(speed) > 5) { Sfx.Play("thud", 0.6f, 0.8f); p.Shake(0.25f, 0.25f); }
                     speed = -speed * 0.3f; step = Vector3.zero; break;                                 // rocks, buildings, the shelter mound

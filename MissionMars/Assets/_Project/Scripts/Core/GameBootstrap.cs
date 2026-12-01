@@ -77,7 +77,8 @@ namespace MissionMars
             if (rtest != null)
             {   // CONTINUE test: a saved game at mission N (default 6), the story picks CONTINUE by itself
                 Application.runInBackground = true;
-                int cp = int.TryParse(Arg("-resumecp"), out var c) ? c : 6;
+                int cp = int.TryParse(Arg("-resumecp"), out var c) ? c : 3;
+                Guide.AutoClose = true; Quiz.AutoAnswer = true;
                 SaveGame.Write(new SaveData { cp = cp, sol = 20, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 12, done = new[] { "storm", "power", "code", "moxie", "water", "ice", "base" }, o2 = 80, health = 90 });
                 Story.AutoContinue = true;
                 StartCoroutine(ResumeTest(rtest));
@@ -104,33 +105,44 @@ namespace MissionMars
                 L($"NOVA distance {Vector3.Distance(Game.Bot.transform.position, Game.Player.transform.position):0.0} m");
                 yield return Shot(dir, "r2_nova" + i, 0.3f);
             }
-            if (MarsWorld.HabitatDoor) { MarsWorld.HabitatDoor.OnUse?.Invoke(); yield return Idle(2); yield return Free(); }
-            if (MarsWorld.Locker)
-            {
-                var lk = Util.Bounds(MarsWorld.Locker.gameObject).center; var away = MarsWorld.HabitatRoom.Room.transform.position - lk; away.y = 0;
-                var stand = lk + away.normalized * 2.4f; stand.y = MarsWorld.HabitatRoom.Spawn.y;
-                Game.Player.Teleport(stand, 0); Game.Player.LookAt(lk + Vector3.up * 0.2f); yield return Idle(0.5f);
-                yield return Shot(dir, "r3_cabinet", 0.3f);
-                yield return MarsWorld.CabinetOpen(true); Game.Player.LookAt(lk + Vector3.up * 0.4f);
-                yield return Shot(dir, "r4_doors_open", 0.3f);
-            }
-            if (MarsWorld.Cave)
-            {   // the ICE CAVE: from outside, at the entrance, at the ice
-                MarsWorld.Locker?.OnUse?.Invoke(); yield return Idle(3); yield return Free(); // suit on, or the habitat will not let you out
-                MarsWorld.HabitatRoom?.ExitDoor.OnUse?.Invoke(); yield return Idle(2); yield return Free();
-                L($"outside={!Game.Suit.Inside}");
-                var c = MarsWorld.Cave; var mouth = c.TransformPoint(new Vector3(0.065f, 0.06f, 0.45f)); var ice = MarsWorld.CaveIce.transform.position;
-                MarsWorld.CaveIce.SetActive(true);
-                foreach (var (from, at, n) in new[] { (mouth + c.forward * 22f, mouth + Vector3.up * 6f, "c1_cave_outside"), (mouth + c.forward * 3f, ice + Vector3.up, "c2_entrance"), (ice + (mouth - ice).normalized * 4.5f, ice + Vector3.up * 0.8f, "c3_ice") })
+            // the back view (V): the astronaut from behind
+            PlayerController.ThirdPerson = true; yield return Idle(1); yield return Shot(dir, "r3_backview", 0.3f); PlayerController.ThirdPerson = false;
+            {   // NASA robots that move around the base: Perseverance drives, Ingenuity hops
+                var percy = FindFirstObjectByType<RoverNPC>(); var heli = FindFirstObjectByType<HeliNPC>();
+                Vector3 p0 = percy ? percy.transform.position : Vector3.zero, h0 = heli ? heli.transform.position : Vector3.zero;
+                L($"robots start: Perseverance at {p0}, Ingenuity at {h0}, base centre {BaseLoop.Centre}, loop {BaseLoop.Get().Count} points");
+                if (percy) { var pp = percy.transform.position + percy.transform.right * 7f + percy.transform.forward * 4f; pp.y = MarsTerrain.H(pp.x, pp.z) + 0.2f; Game.Player.Teleport(pp, 0); Game.Player.LookAt(percy.transform.position + Vector3.up * 1.2f); }
+                yield return Shot(dir, "r4_percy_a", 0.5f);
+                float pm = 0, hm = 0, hy = 0; bool shotH = false;
+                for (float tt = 0; tt < 45; tt += Time.unscaledDeltaTime)
                 {
-                    var p = from; p.y = Mathf.Max(MarsTerrain.H(p.x, p.z), from.y - 3f) + 0.1f;
-                    for (int f = 0; f < 20; f++) { Game.Player.Teleport(p, 0); Game.Player.LookAt(at); yield return null; }
-                    yield return Shot(dir, n, 0.6f);
+                    if (percy) pm = Mathf.Max(pm, Vector3.Distance(p0, percy.transform.position));
+                    if (heli) { hm = Mathf.Max(hm, Vector3.Distance(h0, heli.transform.position)); float hh = heli.transform.position.y - MarsTerrain.H(heli.transform.position.x, heli.transform.position.z); hy = Mathf.Max(hy, hh);
+                        if (!shotH && hh > 6f) { shotH = true; PlayerController.ThirdPerson = false; var hp = heli.transform.position + new Vector3(16, 0, 16); hp.y = MarsTerrain.H(hp.x, hp.z) + 0.2f; Game.Player.Teleport(hp, 0); Game.Player.LookAt(heli.transform.position); yield return Shot(dir, "r4_heli_flying", 0.05f); } }
+                    yield return null;
                 }
+                if (percy) { var pp = percy.transform.position + percy.transform.right * 7f + percy.transform.forward * 4f; pp.y = MarsTerrain.H(pp.x, pp.z) + 0.2f; Game.Player.Teleport(pp, 0); Game.Player.LookAt(percy.transform.position + Vector3.up * 1.2f); }
+                yield return Shot(dir, "r4_percy_b", 0.3f);
+                L($"robots in 45 s: Perseverance drove up to {pm:0.0} m, Ingenuity moved up to {hm:0.0} m and flew {hy:0.0} m high");
+            }
+            if (MarsWorld.Mine && MarsWorld.MineDoor && MarsWorld.MineDoor.OnUse != null)
+            {   // the ICE MINE: the shaft on the surface, then under the ground
+                var mo = MarsWorld.MineOutside; Game.Player.Teleport(mo, MarsWorld.MineOutsideYaw); Game.Player.LookAt(MarsWorld.MineDoor.transform.position + Vector3.up);
+                yield return Shot(dir, "c1_mine_shaft", 0.8f);
+                Game.Suit.Add(new Item("CHAIN", "Winch chain pieces", "power", Color.white, false, 3, true)); Game.Suit.Add(new Item("HANDDRILL", "Hand ice drill", "drill", Color.white));
+                MarsWorld.MineDoor.OnUse(); yield return Idle(2.5f); yield return Free(); yield return Shot(dir, "c1b_chain_fixed", 0.5f);
+                MarsWorld.MineDoor.OnUse(); yield return Idle(2); yield return Free();
+                L($"in the mine: underground={Game.Suit.Underground}  lit={MarsWorld.MineLit}");
+                yield return Shot(dir, "c2_mine_dark", 0.6f);
+                Game.Player.LookAt(MarsWorld.MineExit.transform.position + Vector3.up); yield return Shot(dir, "c2c_exit_lit", 0.5f);
+                var ice = MarsWorld.CaveIce.transform.position; Game.Player.LookAt(ice + Vector3.up * 0.8f); yield return Shot(dir, "c3_mine_ice", 0.5f);
+                DigTool.DemoUntil = Time.time + 3f; yield return Shot(dir, "c4_digging", 0.6f);
                 int wired = 0; foreach (var w in MarsWorld.WallIce) if (w && w.GetComponent<Interactable>()) wired++;
                 var wi = MarsWorld.WallIce.Find(x => x && x.activeSelf && x.GetComponent<Interactable>());
-                int before = Game.Suit.Items.Count; if (wi) wi.GetComponent<Interactable>().OnUse();
-                L($"wall ice: {MarsWorld.WallIce.Count} crystals, {wired} diggable; dug one: bag {before} -> {Game.Suit.Items.Count}, crystal gone={(wi ? !wi.activeSelf : false)}");
+                int before = Game.Suit.CountOf("ICEBLOCK"); if (wi) wi.GetComponent<Interactable>().OnUse();
+                L($"wall ice: {MarsWorld.WallIce.Count} pieces, {wired} diggable; dug one: ice {before} -> {Game.Suit.CountOf("ICEBLOCK")}, gone={(wi ? !wi.activeSelf : false)}");
+                MarsWorld.MineExit.OnUse(); yield return Idle(2); yield return Free();
+                L($"out of the mine: underground={Game.Suit.Underground}");
             }
             L("DONE"); Application.Quit();
         }
@@ -166,11 +178,12 @@ namespace MissionMars
             }
             IEnumerator Idle(float s) { float t = 0; while (t < s) { t += Time.unscaledDeltaTime; yield return null; } }
             IEnumerator Free(float max = 40) { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Modal || UIState.Cinematic) && t < max) { t += Time.unscaledDeltaTime; yield return null; } }
-            void Use(Interactable i, string what) { if (i && i.OnUse != null) { i.OnUse(); L("press E: " + what); } else L("FAIL nothing to press: " + what); }
+            void Use(Interactable i, string what) { if (i && i.OnUse != null) { i.OnUse(); Quiz.Used(i); L("press E: " + what); } else L("FAIL nothing to press: " + what); }
             IEnumerator Pic(string n) { Time.timeScale = 1; yield return Shot(dir, n, 1.0f); L("picture " + n + "   hint: " + (Guide.I ? Guide.I.Hint : "")); }
 
             IEnumerator KeepAlive() { while (true) { if (Game.Suit) { Game.Suit.O2 = Mathf.Max(Game.Suit.O2, 80); Game.Suit.Health = Mathf.Max(Game.Suit.Health, 80); } yield return null; } }
             StartCoroutine(KeepAlive()); // the test runs 4x faster, so the suit would run out of air
+            Guide.AutoClose = true; Quiz.AutoAnswer = true; // the cards and quizzes answer themselves
             Time.timeScale = 4;
             yield return Free(300); L("player can move");
             yield return Pic("00_look");
@@ -180,61 +193,113 @@ namespace MissionMars
             Game.Player.Teleport(MarsWorld.BunkerOutside, 0); Game.Player.LookAt(MarsWorld.BunkerDoorPanel.position + Vector3.up); yield return Pic("01b_door");
             Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1.5f); yield return Pic("01c_keypad");
             { var kp = FindFirstObjectByType<Keypad>(); if (kp) { foreach (var c in "1122") { if (!kp) break; kp.SendMessage("Press", c.ToString()); yield return Idle(0.2f); } L("typed door code 1122"); } else L("FAIL no keypad"); }
-            Time.timeScale = 4; yield return WaitKey("power"); yield return Free(); yield return Pic("02_power");
-            Use(MarsWorld.BatteryPlug, "battery"); yield return Idle(1); yield return Pic("02b_switch");
-            Use(MarsWorld.PowerSwitch, "main switch");
-            Time.timeScale = 4; yield return WaitKey("machines"); { float t = 0; while (MarsWorld.ExitDoor.OnUse == null && t < 60) { t += Time.unscaledDeltaTime; yield return null; } } yield return Free();
+            yield return Free(); L("inside the shelter: " + Game.Suit.Inside);
+            IEnumerator Near(Vector3 at, float back = 3f) { var p = at + new Vector3(back, 0, back); p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); Game.Player.LookAt(at); yield return Idle(0.3f); }
+            IEnumerator TakeRoll(int i) { var r = MarsWorld.CableRolls[i]; yield return Near(r.transform.position); Use(r, "cable roll " + (i + 1)); }
+            IEnumerator LayCable(Interactable sock, string pic)
+            {
+                var jp = MarsWorld.Junction.transform.position + MarsWorld.Junction.transform.forward * 2f; jp.y = MarsTerrain.H(jp.x, jp.z) + 0.2f; Game.Player.Teleport(jp, 0); yield return Idle(0.3f);
+                Use(MarsWorld.Junction, "junction box");
+                var a = jp; var b = sock.transform.position + sock.transform.forward * 1.8f;
+                for (float k = 0; k <= 1; k += 0.05f) { var q = Vector3.Lerp(a, b, k); q.y = MarsTerrain.H(q.x, q.z) + 0.2f; Game.Player.Teleport(q, 0); yield return null; yield return null; }
+                Game.Player.LookAt(sock.transform.position + Vector3.up * 0.7f); yield return Idle(0.3f);
+                if (pic != null) yield return Pic(pic);
+                Use(sock, "plug the cable in");
+            }
+            // ---- MISSION 2: power up (panels, cable, battery, switch)
+            Time.timeScale = 4; yield return WaitKey("power"); { float t = 0; while (MarsWorld.ExitDoor.OnUse == null && t < 60) { t += Time.unscaledDeltaTime; yield return null; } } yield return Free();
+            yield return Pic("02_dark_shelter");
+            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free();
+            { var sp = MarsWorld.SolarPanel.position; var p = sp + (MarsWorld.BunkerOutside - sp).normalized * 5f; p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); Game.Player.LookAt(sp); yield return Idle(0.5f); yield return Pic("02a_dusty_panels"); }
+            for (int i = 0; i < MarsWorld.SolarField.Count; i++) { Use(MarsWorld.SolarField[i].GetComponent<Interactable>(), "clean panel " + (i + 1)); yield return Idle(0.25f); }
+            yield return Free(); yield return Pic("02b_clean");
+            yield return TakeRoll(0); yield return Pic("02c_roll"); yield return TakeRoll(1);
+            L("cable rolls: " + Game.Suit.CountOf("CABLE"));
+            yield return LayCable(MarsWorld.ShelterSocket, "02d_cable");
+            yield return Idle(1); yield return Free();
+            Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
+            { float t = 0; while (!MarsWorld.BatteryPlug.enabled && t < 30) { t += Time.unscaledDeltaTime; yield return null; } L(MarsWorld.BatteryPlug.enabled ? "OK   mission 2: battery step" : "FAIL no battery step"); }
+            yield return Pic("02e_battery");
+            Use(MarsWorld.BatteryPlug, "battery"); yield return Idle(1); yield return Free(); yield return Pic("02f_switch");
+            Use(MarsWorld.PowerSwitch, "main switch"); yield return Idle(2.5f); yield return Pic("02g_power_on");
+            // ---- MISSION 3: air and water machines
+            Time.timeScale = 4; yield return WaitKey("machines"); yield return Free();
             Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("03_rover");
             Game.Suit.Add(new Item("MOXIE", "MOXIE Oxygen Maker", "air", HC.Cyan, true)); MarsWorld.MoxieCrate.gameObject.SetActive(false);
-            yield return Idle(0.5f); yield return Pic("03b_water");
             Game.Suit.Add(new Item("ICE", "Ice-to-Water Machine", "water", HC.Cyan, true)); MarsWorld.WaterCrate.gameObject.SetActive(false);
             yield return Idle(0.5f); yield return Pic("03c_back");
             Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
             { float t = 0; while (MarsWorld.MoxieSlot.OnUse == null && t < 60) { t += Time.unscaledDeltaTime; yield return null; } }
             yield return Free(); yield return Pic("03d_slots");
             Use(MarsWorld.MoxieSlot, "MOXIE spot"); yield return Idle(1); Use(MarsWorld.WaterSlot, "water spot");
-            Time.timeScale = 4; yield return WaitKey("ice"); yield return Free(); yield return Pic("04_ice_exit");
-            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("04b_ice_arrow");
-            { GameObject site = null; float bd = 1e9f; foreach (var g in MarsWorld.IceBlocks) { float d = Vector3.Distance(g.transform.position, MarsWorld.BunkerOutside); if (d < bd) { bd = d; site = g; } }
-              var sp = site.transform.position + Vector3.forward * 4f; sp.y = MarsTerrain.H(sp.x, sp.z) + 0.2f; Game.Player.Teleport(sp, 0); Game.Player.LookAt(site.transform.position + Vector3.up);
-              yield return Idle(0.5f); yield return Pic("04c_dig"); var dig = site.GetComponent<Interactable>(); Use(dig, "dig ice"); yield return Idle(0.5f); Use(dig, "dig ice"); yield return Idle(0.5f); yield return Pic("04d_back"); }
-            Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free(); yield return Pic("04e_machine");
-            Use(MarsWorld.Tap, "water machine: put ice in"); yield return Idle(1); yield return Pic("04f_melting"); yield return Idle(6); yield return Pic("04g_drink");
+            // ---- MISSION 4: ice mine
+            Time.timeScale = 4; yield return WaitKey("ice"); yield return Free(); yield return Pic("04_ice_card");
+            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free();
+            for (int i = 0; i < MarsWorld.ChainPieces.Count; i++)
+            {
+                var c = MarsWorld.ChainPieces[i]; yield return Near(c.transform.position);
+                if (i == 0) yield return Pic("04a_chain_piece");
+                Use(c, "pick up a chain piece");
+            }
+            L("chain pieces: " + Game.Suit.CountOf("CHAIN"));
+            Game.Player.Teleport(MarsWorld.MineOutside, MarsWorld.MineOutsideYaw); Game.Player.LookAt(MarsWorld.MineDoor.transform.position + Vector3.up);
+            yield return Idle(0.5f); yield return Pic("04b_mine_broken");
+            Use(MarsWorld.MineDoor, "fix the winch"); yield return Idle(2.5f); yield return Free();
+            yield return Idle(0.5f); yield return Pic("04c_cable_hint");
+            yield return TakeRoll(2);
+            yield return LayCable(MarsWorld.MineSocket, "04d_mine_socket");
+            Game.Player.Teleport(MarsWorld.MineOutside, MarsWorld.MineOutsideYaw); yield return Idle(0.3f);
+            Use(MarsWorld.MineDoor, "go down into the ice mine"); yield return Idle(1.5f); yield return Free(); yield return Pic("04e_mine_inside");
+            if (MarsWorld.HandDrillRack) { Game.Player.LookAt(MarsWorld.HandDrillRack.transform.position + Vector3.up * 1.1f); yield return Pic("04f_tool_rack"); Use(MarsWorld.HandDrillRack, "take the hand drill"); }
+            else L("FAIL no tool rack");
+            L("hand drill in the bag: " + Game.Suit.Has("HANDDRILL"));
+            if (MarsWorld.DrillUse)
+            {
+                var dp = MarsWorld.DrillUse.transform.position; var bp = MarsWorld.IceBin ? MarsWorld.IceBin.transform.position : dp;
+                var stand = (dp + bp) * 0.5f - MarsWorld.IceDrillParts.transform.forward * 3f; stand.y = MarsWorld.IceDrillParts.transform.position.y + 0.1f;
+                Game.Player.Teleport(stand, 0); Game.Player.LookAt((dp + bp) * 0.5f + Vector3.up * 0.5f); yield return Idle(0.3f);
+                Use(MarsWorld.DrillUse, "switch on the automatic ice drill"); yield return Idle(1); yield return Pic("04g_auto_drill");
+                Time.timeScale = 4; yield return Idle(9f); L($"ice bin after ~36 s: {(MarsWorld.IceBin ? "ok" : "none")}"); yield return Pic("04h_ice_bin");
+                if (MarsWorld.IceBin) Use(MarsWorld.IceBin, "take ice from the bin");
+                L("ice in the bag from the bin: " + Game.Suit.CountOf("ICEBLOCK"));
+            }
+            { var wi = MarsWorld.WallIce.Find(x => x && x.activeSelf && x.GetComponent<Interactable>()); if (wi) { Game.Player.LookAt(Util.Bounds(wi).center); DigTool.DemoUntil = Time.time + 3f; yield return Pic("04i_digging"); Use(wi.GetComponent<Interactable>(), "dig wall ice"); } }
+            L("ice in the bag: " + Game.Suit.CountOf("ICEBLOCK"));
+            Use(MarsWorld.MineExit, "ride up in the winch cage"); yield return Idle(1.5f); yield return Free();
+            Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
+            Use(MarsWorld.Tap, "water machine: put ice in"); yield return Idle(6); yield return Free();
             Use(MarsWorld.Tap, "water machine: drink");
-            Time.timeScale = 4; yield return WaitKey("base"); yield return Free(); yield return Pic("05_exit_arrow");
-            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("04b_base_arrow");
-            { var b = MarsWorld.MarsBase; var p = b.position + (MarsWorld.BunkerOutside - b.position).normalized * 25f; p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); }
-            Time.timeScale = 4; yield return WaitKey("food", 150); yield return Free(); yield return Pic("05_food_arrow");
+            // ---- MISSION 5: plantation power, food, night
+            Time.timeScale = 4; yield return WaitKey("food", 150); yield return Free(); yield return Pic("05_food_card");
+            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free();
+            yield return TakeRoll(3);
+            yield return LayCable(MarsWorld.FarmSocket, "05a_farm_socket");
             Use(MarsWorld.GreenhouseDoor, "plantation door"); yield return Idle(1); yield return Free(); yield return Pic("05b_inside");
             var gh = Greenhouse.I;
-            gh.SendMessage("Use"); L("press E: grow lights"); yield return Idle(1.5f); yield return Pic("05c_pump");
+            gh.SendMessage("Use"); L("press E: grow lights"); yield return Idle(1.5f); yield return Free();
             gh.SendMessage("Use"); L("press E: pump"); Time.timeScale = 4;
             { float t = 0; while (gh.State != 3 && t < 60) { t += Time.unscaledDeltaTime; yield return null; } }
-            yield return Pic("05d_harvest"); gh.SendMessage("Use"); L("press E: harvest -> bag has POTATO: " + Game.Suit.Has("POTATO")); yield return Idle(1); yield return Pic("05e_cook_arrow");
+            yield return Free();
+            for (int bed = 0; bed < 2; bed++) for (int k = 0; k < 3; k++) { gh.SendMessage("Pick", bed); yield return Idle(0.3f); }
+            L($"harvest: {gh.Picks} of {gh.PicksTotal} picks, potatoes in the bag: {Game.Suit.CountOf("POTATO")}");
             Use(gh.ExitDoor, "exit plantation"); yield return Idle(1); yield return Free();
-            Use(MarsWorld.HabitatDoor, "habitat door"); yield return Idle(1); yield return Free(); yield return Pic("05f_kitchen");
-            Use(MarsWorld.Kitchen, "kitchen: cook"); yield return Idle(1); yield return Pic("05g_cooking"); yield return Idle(6); yield return Pic("05h_eat");
-            Use(MarsWorld.Kitchen, "kitchen: eat");
-            Time.timeScale = 4; yield return WaitKey("night", 120); yield return Free();
-            { var lk = MarsWorld.Locker.transform.position; Game.Player.LookAt(lk + Vector3.up * 0.5f); yield return Idle(0.3f); yield return Pic("x_suits"); }
-            if (MarsWorld.HabitatRoom != null) Use(MarsWorld.HabitatRoom.ExitDoor, "exit habitat (no suit: must refuse)"); yield return Idle(1); yield return Pic("x_nosuit");
-            Use(MarsWorld.Locker, "put on spacesuit"); yield return Idle(3);
-            if (MarsWorld.HabitatRoom != null) Use(MarsWorld.HabitatRoom.ExitDoor, "exit habitat"); yield return Idle(1); yield return Free(); yield return Pic("06_night");
+            Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
+            Use(MarsWorld.Kitchen, "sink: wash the potatoes"); yield return Idle(0.5f); L("washed potatoes: " + Game.Suit.CountOf("WASHED"));
+            Use(MarsWorld.FoodMachine, "food machine"); yield return Idle(1.5f); yield return Idle(7); yield return Free();
+            Use(MarsWorld.Plate, "take the pouches"); yield return Idle(0.5f); L("potato puree in the bag: " + Game.Suit.CountOf("PUREE"));
+            Game.Story.SendMessage("TryEat"); L("press F: eat"); yield return Idle(2); yield return Pic("05i_eat");
+            { float t = 0; while (t < 60 && !(Guide.I && Guide.I.Hint != null && Guide.I.Hint.Contains("battery powers"))) { t += Time.unscaledDeltaTime; yield return null; } L(Guide.I.Hint != null && Guide.I.Hint.Contains("battery powers") ? "OK   night planner step" : "FAIL no night step: " + Guide.I.Hint); }
+            yield return Idle(0.5f); yield return Pic("06_night");
             { var f = typeof(Computers).GetField("PowerPlanOk", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static); (f?.GetValue(null) as System.Action)?.Invoke(); L("night power planned"); }
-            yield return Idle(1); yield return Pic("06b_bunk_arrow");
-            Use(MarsWorld.HabitatDoor, "habitat door"); yield return Idle(1); yield return Free(); yield return Pic("06c_habitat");
-            Use(MarsWorld.Bunk, "bunk bed"); yield return Idle(3); yield return Pic("06d_lying"); yield return Idle(1.5f); yield return Pic("06e_eyes");
+            yield return Idle(1); yield return Free();
+            Use(MarsWorld.Bunk, "bunk bed"); yield return Idle(3); yield return Pic("06d_lying"); yield return Idle(2);
             Time.timeScale = 4; yield return WaitKey("rocket", 120); yield return Free();
-            { var lk = MarsWorld.Locker.transform.position; Game.Player.LookAt(lk + Vector3.up * 0.5f); yield return Idle(0.3f); yield return Pic("x_suits"); }
-            if (MarsWorld.HabitatRoom != null) Use(MarsWorld.HabitatRoom.ExitDoor, "exit habitat (no suit: must refuse)"); yield return Idle(1); yield return Pic("x_nosuit");
-            Use(MarsWorld.Locker, "put on spacesuit"); yield return Idle(3);
-            if (MarsWorld.HabitatRoom != null) Use(MarsWorld.HabitatRoom.ExitDoor, "exit habitat");
-            yield return Idle(1); yield return Free(); yield return Pic("07_rocket");
+            Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("07_rocket");
             foreach (var p in MarsWorld.Parts) { p.Found = true; p.Go.SetActive(false); Game.Suit.Add(new Item(p.Id, p.Name, p.Icon, p.Color)); }
             yield return Idle(1); yield return Pic("07b_pad");
             Use(MarsWorld.RocketUse, "launch pad");
-            Time.timeScale = 4; yield return WaitKey("home", 90); yield return Pic("08_home");
-            { float w = 0; while (!(MarsWorld.LaunchConsole.enabled && MarsWorld.LaunchConsole.OnUse != null) && w < 60) { w += Time.unscaledDeltaTime; yield return null; } }
+            Time.timeScale = 4;
+            { float w = 0; while (!(MarsWorld.LaunchConsole.enabled && MarsWorld.LaunchConsole.OnUse != null) && w < 90) { w += Time.unscaledDeltaTime; yield return null; } L(MarsWorld.LaunchConsole.enabled ? "OK   launch window open" : "FAIL launch console never ready"); }
             yield return Free(); yield return Pic("08b_console");
             Use(MarsWorld.LaunchConsole, "launch console");
             Time.timeScale = 1;
