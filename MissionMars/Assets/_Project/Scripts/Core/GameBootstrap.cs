@@ -213,9 +213,12 @@ namespace MissionMars
             { var sp = MarsWorld.SolarPanel.position; var p = sp + (MarsWorld.BunkerOutside - sp).normalized * 5f; p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); Game.Player.LookAt(sp); yield return Idle(0.5f); yield return Pic("02a_dusty_panels"); }
             for (int i = 0; i < MarsWorld.SolarField.Count; i++) { Use(MarsWorld.SolarField[i].GetComponent<Interactable>(), "clean panel " + (i + 1)); yield return Idle(0.25f); }
             yield return Free(); yield return Pic("02b_clean");
-            yield return TakeRoll(0); yield return Pic("02c_roll"); yield return TakeRoll(1);
+            yield return TakeRoll(0); yield return Pic("02c_roll"); yield return TakeRoll(1); yield return TakeRoll(2); yield return TakeRoll(3);
             L("cable rolls: " + Game.Suit.CountOf("CABLE"));
             yield return LayCable(MarsWorld.ShelterSocket, "02d_cable");
+            yield return LayCable(MarsWorld.FarmSocket, "02d2_farm_socket");
+            yield return LayCable(MarsWorld.MineSocket, "02d3_mine_socket");
+            L("cables: rolls left " + Game.Suit.CountOf("CABLE"));
             yield return Idle(1); yield return Free();
             Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
             { float t = 0; while (!MarsWorld.BatteryPlug.enabled && t < 30) { t += Time.unscaledDeltaTime; yield return null; } L(MarsWorld.BatteryPlug.enabled ? "OK   mission 2: battery step" : "FAIL no battery step"); }
@@ -245,9 +248,6 @@ namespace MissionMars
             Game.Player.Teleport(MarsWorld.MineOutside, MarsWorld.MineOutsideYaw); Game.Player.LookAt(MarsWorld.MineDoor.transform.position + Vector3.up);
             yield return Idle(0.5f); yield return Pic("04b_mine_broken");
             Use(MarsWorld.MineDoor, "fix the winch"); yield return Idle(2.5f); yield return Free();
-            yield return Idle(0.5f); yield return Pic("04c_cable_hint");
-            yield return TakeRoll(2);
-            yield return LayCable(MarsWorld.MineSocket, "04d_mine_socket");
             Game.Player.Teleport(MarsWorld.MineOutside, MarsWorld.MineOutsideYaw); yield return Idle(0.3f);
             Use(MarsWorld.MineDoor, "go down into the ice mine"); yield return Idle(1.5f); yield return Free(); yield return Pic("04e_mine_inside");
             if (MarsWorld.HandDrillRack) { Game.Player.LookAt(MarsWorld.HandDrillRack.transform.position + Vector3.up * 1.1f); yield return Pic("04f_tool_rack"); Use(MarsWorld.HandDrillRack, "take the hand drill"); }
@@ -272,8 +272,7 @@ namespace MissionMars
             // ---- MISSION 5: plantation power, food, night
             Time.timeScale = 4; yield return WaitKey("food", 150); yield return Free(); yield return Pic("05_food_card");
             Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free();
-            yield return TakeRoll(3);
-            yield return LayCable(MarsWorld.FarmSocket, "05a_farm_socket");
+            { var go = MarsWorld.GreenhouseOutside; Game.Player.Teleport(go, MarsWorld.GreenhouseOutsideYaw); yield return Idle(0.3f); }
             Use(MarsWorld.GreenhouseDoor, "plantation door"); yield return Idle(1); yield return Free(); yield return Pic("05b_inside");
             var gh = Greenhouse.I;
             gh.SendMessage("Use"); L("press E: grow lights"); yield return Idle(1.5f); yield return Free();

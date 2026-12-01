@@ -46,20 +46,39 @@ namespace MissionMars
             lidBot = UIX.Img(root, "LidBot", Color.black).rectTransform; lidBot.Set(new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(0.5f, 1), Vector2.zero, Vector2.zero);
             lidTop.gameObject.SetActive(false); lidBot.gameObject.SetActive(false);
             black = UIX.Img(root, "Black", new Color(0, 0, 0, 0)); black.rectTransform.Fill();
-            skipHint = UIX.Text(root, "HOLD SPACE TO SKIP", 17, new Color(0.85f, 0.9f, 0.95f, 0.75f), R.Bold, TextAlignmentOptions.BottomRight); skipHint.characterSpacing = 4;
-            skipHint.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-40, 30), new Vector2(400, 26)); skipHint.gameObject.SetActive(false);
+            // SKIP: hold H (or SPACE) and the circle in the top-right corner fills up; when it is full the film is skipped
+            skipRoot = UIX.Go("Skip", root).RT(); skipRoot.At(new Vector2(1, 1), new Vector2(-90, -84), new Vector2(84, 84));
+            var sbg = UIX.Img(skipRoot, "Bg", new Color(0.02f, 0.04f, 0.06f, 0.75f), UISprites.Circle); sbg.rectTransform.Fill();
+            var strack = UIX.Img(skipRoot, "Track", new Color(1, 1, 1, 0.18f), UISprites.Ring); strack.rectTransform.Fill(4);
+            skipRing = UIX.Img(skipRoot, "Ring", new Color(0.45f, 0.9f, 1f), UISprites.Ring); skipRing.rectTransform.Fill(4);
+            skipRing.type = Image.Type.Filled; skipRing.fillMethod = Image.FillMethod.Radial360; skipRing.fillOrigin = 2; skipRing.fillAmount = 0;
+            var sk = UIX.Text(skipRoot, "H", 30, Color.white, R.Bold, TextAlignmentOptions.Center); sk.rectTransform.Fill();
+            var sl = UIX.Text(skipRoot, "HOLD TO SKIP", 15, new Color(0.85f, 0.9f, 0.95f, 0.85f), R.Bold, TextAlignmentOptions.Center); sl.characterSpacing = 3;
+            sl.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(200, 22));
+            skipRoot.gameObject.SetActive(false);
             white = UIX.Img(root, "White", new Color(1, 1, 1, 0)); white.rectTransform.Fill();
         }
 
-        TextMeshProUGUI skipHint; bool fastForward;
-        /// <summary>Films can be skipped: while SPACE is held in a film, time runs 8 times faster.</summary>
+        RectTransform skipRoot; Image skipRing; bool fastForward; float skipHold;
+        /// <summary>True once the player held H long enough: the story jumps over the intro film (other films run very fast to their end).</summary>
+        public static bool SkipFilm;
+        const float SkipHoldTime = 1.2f;
         void Update()
         {
             bool film = UIState.Cinematic && !Game.InMenu && !Game.Paused;
-            if (skipHint.gameObject.activeSelf != film) skipHint.gameObject.SetActive(film);
-            bool hold = film && Input.GetKey(KeyCode.Space);
-            if (hold) { Time.timeScale = 8f; fastForward = true; }
-            else if (fastForward) { Time.timeScale = 1f; fastForward = false; }
+            if (!film)
+            {
+                SkipFilm = false; skipHold = 0;
+                if (fastForward) { Time.timeScale = 1f; fastForward = false; }
+                if (skipRoot.gameObject.activeSelf) skipRoot.gameObject.SetActive(false);
+                return;
+            }
+            if (skipRoot.gameObject.activeSelf == SkipFilm) skipRoot.gameObject.SetActive(!SkipFilm);
+            if (SkipFilm) { Time.timeScale = 12f; fastForward = true; return; }
+            bool key = Input.GetKey(KeyCode.H) || Input.GetKey(KeyCode.Space);
+            skipHold = key ? skipHold + Time.unscaledDeltaTime : Mathf.Max(0, skipHold - Time.unscaledDeltaTime * 2f);
+            skipRing.fillAmount = skipHold / SkipHoldTime;
+            if (skipHold >= SkipHoldTime) { SkipFilm = true; Sfx.Play("click", 0.7f, 1.2f); }
         }
         RectTransform lidTop, lidBot;
         /// <summary>Eyelids: 0 = closed, 1 = open.</summary>

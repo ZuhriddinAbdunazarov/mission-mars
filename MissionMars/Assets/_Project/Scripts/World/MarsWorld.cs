@@ -1078,7 +1078,13 @@ namespace MissionMars
             {
                 var mp = MineEntrance.TransformPoint(new Vector3(4.3f, 0, 1.8f)); mp = G(mp.x, mp.z);
                 MineSocket = Socket(mp, Quaternion.LookRotation(MineEntrance.forward), "the ICE MINE SOCKET (power for the auto drill)", out MineSocketPoint);
-                var ml = World3DText(MineSocket.transform, new Vector3(0, 1.55f, 0), "AUTO DRILL POWER", 1.4f, new Color(1f, 0.8f, 0.35f)); ml.gameObject.AddComponent<Billboard>();
+            }
+            // a big sign over every socket, so kids can see from far away where each cable goes
+            foreach (var (sock, name) in new[] { (ShelterSocket, "SHELTER POWER"), (FarmSocket, "PLANTATION POWER"), (MineSocket, "ICE MINE POWER") })
+            {
+                if (!sock) continue;
+                var sign = World3DText(Root.transform, sock.transform.position + Vector3.up * 2.3f, name + "\n<size=60%>plug the cable in here</size>", 3.2f, new Color(1f, 0.78f, 0.3f));
+                sign.gameObject.AddComponent<Billboard>();
             }
 
         }

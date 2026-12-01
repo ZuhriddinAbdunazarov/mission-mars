@@ -207,7 +207,16 @@ namespace MissionMars
         // ------------------------------------------------------------------ intro
         static bool Skip => Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Escape);
 
-        Coroutine siren;
+        Coroutine siren; AudioSource roar;
+        /// <summary>The player skipped the intro film: stop its sounds and effects at once.</summary>
+        public void StopIntro()
+        {
+            if (siren != null) { StopCoroutine(siren); siren = null; }
+            if (roar) { Destroy(roar.gameObject); roar = null; }
+            if (plasma) plasma.Stop(); if (exhaust) exhaust.Stop(); if (engLight) engLight.enabled = false;
+            if (Ship) Ship.gameObject.SetActive(false);
+            ResetEarth();
+        }
         /// <summary>The worried part: a two-tone warning siren (like a "trevoga" alarm) until the crash.</summary>
         IEnumerator Siren()
         {
@@ -221,7 +230,7 @@ namespace MissionMars
             var cam = Cam.transform;
             AudioManager.I.StopMusic(1f); // no music while the rocket flies: only the engines
             // no music and no engine drone: just the AIR RUSHING past (the Mars wind recording, played faster = a whoosh)
-            var roar = AudioManager.I.Loop("wind", 0f); roar.pitch = 1.55f; AudioManager.I.FadeSource(roar, 0.5f, 1.2f);
+            roar = AudioManager.I.Loop("wind", 0f); roar.pitch = 1.55f; AudioManager.I.FadeSource(roar, 0.5f, 1.2f);
             Sfx.Play("whoosh", 0.8f, 0.7f);
 
             // SHOT 1 — leaving Earth: huge blue planet below, rocket climbs past the camera
@@ -288,7 +297,7 @@ namespace MissionMars
             Vector3 boom = Ship.position;
             FX.Explosion(boom, 4f, transform);
             plasma.Stop(); exhaust.Stop(); Ship.gameObject.SetActive(false);
-            AudioManager.I.FadeSource(roar, 0, 0.6f); Destroy(roar.gameObject, 1f);
+            AudioManager.I.FadeSource(roar, 0, 0.6f); Destroy(roar.gameObject, 1f); roar = null;
             Sfx.Play("explosion", 1f, 0.9f); Sfx.Play("thud", 1f, 0.6f); // the crash: a big BOOM (real CC0 explosion recording)
             Cinema.I.ClearCaption();
             { float tt = 0; var cp = cam.position; var away = (cp - boom).normalized;

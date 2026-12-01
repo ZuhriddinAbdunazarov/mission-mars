@@ -12,6 +12,8 @@ namespace MissionMars
         public float MaxSpeed = 9f; // about 32 km/h: real Mars rovers drive slowly and carefully
         public Interactable Use;
         public System.Action OnFirstDrive;
+        /// <summary>The player has driven the rover at least once.</summary>
+        public bool EverDriven => everDriven;
         readonly List<Transform> wheels = new List<Transform>();
         float tireRadius = 0.48f;
         float speed, yaw, camYaw, steepSaid = -99; Vector3 camPos; int enterFrame; bool everDriven;

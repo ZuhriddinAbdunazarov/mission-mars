@@ -358,9 +358,8 @@ namespace MissionMars
             MarsWorld.Tap.Verb = "Use"; MarsWorld.Tap.Label = "WATER MACHINE (put ice in / drink)";
             WireMine(); WireCables();
             foreach (var c in MarsWorld.ChainPieces) if (c) c.gameObject.SetActive(true);
-            ShowRolls(2, 3); cableGoal = MarsWorld.MineSocket;
             if (site.GetComponent<Interactable>()) Quiz.Attach(site.GetComponent<Interactable>(), "ice", "Mars ice", Quiz.Ice);
-            guide.Mission(4, "ice", "ICE UNDER THE GROUND", "Find 3 CHAIN PIECES on the map", "Fix the WINCH at the ice mine", "Lay a power CABLE to the mine", "Ride down, take the HAND DRILL",
+            guide.Mission(4, "ice", "ICE UNDER THE GROUND", "Find 3 CHAIN PIECES on the map", "Fix the WINCH at the ice mine", "Ride down, take the HAND DRILL",
                 "Start the AUTO DRILL, get 2 ice", "Melt the ice at the SHELTER", "DRINK the clean water");
             yield return hud.SayWait("On Mars, water is FROZEN and hides UNDER the ground: the air is so thin that ice in the open turns into gas. Our ICE MINE can help, but its winch chain broke in the crash!", 6);
             System.Func<Vector3> mineDoor = () => MarsWorld.MineOutside;
@@ -370,32 +369,30 @@ namespace MissionMars
                 Interactable nearestChain = null; float cd = 1e9f;
                 foreach (var c in MarsWorld.ChainPieces) if (c && c.gameObject.activeSelf) { float d = Dist(c.transform.position); if (d < cd) { cd = d; nearestChain = c; } }
                 if (waterReady > 0)
-                    guide.Focus(6, "The water is clean! Press E on the WATER MACHINE to DRINK it.", () => MarsWorld.Tap.transform.position, "WATER MACHINE", () => MarsWorld.BunkerOutside);
+                    guide.Focus(5, "The water is clean! Press E on the WATER MACHINE to DRINK it.", () => MarsWorld.Tap.transform.position, "WATER MACHINE", () => MarsWorld.BunkerOutside);
                 else if (melting)
-                    guide.Focus(5, "Wait a few seconds: the machine melts the ice, then filters take out the dust.");
+                    guide.Focus(4, "Wait a few seconds: the machine melts the ice, then filters take out the dust.");
                 else if (have >= 2)
                 {
-                    if (!(inside && !inGreenhouse)) guide.Focus(5, inMine ? "You have the ice! Ride up in the WINCH CAGE, then bring the ice to the SHELTER." : "You have the ice! Bring it to the SHELTER and go inside.", () => MarsWorld.BunkerOutside, "SHELTER");
-                    else guide.Focus(5, "Press E on the WATER MACHINE to put the ice in.", () => MarsWorld.Tap.transform.position, "WATER MACHINE");
+                    if (!(inside && !inGreenhouse)) guide.Focus(4, inMine ? "You have the ice! Ride up in the WINCH CAGE, then bring the ice to the SHELTER." : "You have the ice! Bring it to the SHELTER and go inside.", () => MarsWorld.BunkerOutside, "SHELTER");
+                    else guide.Focus(4, "Press E on the WATER MACHINE to put the ice in.", () => MarsWorld.Tap.transform.position, "WATER MACHINE");
                 }
                 else if (!chainFixed && suit.CountOf("CHAIN") < 3 && nearestChain)
                 { var nc = nearestChain; guide.Focus(0, $"The winch chain is broken. Find its pieces: follow the blue light beams. You have {suit.CountOf("CHAIN")} of 3.", () => nc.transform.position, "CHAIN PIECE"); }
                 else if (!chainFixed)
                     guide.Focus(1, "You have all 3 chain pieces! Go to the ICE MINE and press E at the shaft to fix the winch.", () => MarsWorld.MineDoor.transform.position, "ICE MINE");
-                else if (!mineWired && MarsWorld.MineSocket && !inMine)
-                    CableFocus(2, 2, MarsWorld.MineSocket);
                 else if (!inMine)
-                    guide.Focus(3, "The winch works and the mine has power! Press E at the ICE MINE shaft to ride down.", () => MarsWorld.MineDoor.transform.position, "ICE MINE", mineDoor);
+                    guide.Focus(2, "The winch works and the mine has power! Press E at the ICE MINE shaft to ride down.", () => MarsWorld.MineDoor.transform.position, "ICE MINE", mineDoor);
                 else if (!HasHandDrill && MarsWorld.HandDrillRack)
-                    guide.Focus(3, "Take the HAND ICE DRILL from the TOOL RACK next to the cage (press E).", () => MarsWorld.HandDrillRack.transform.position, "TOOL RACK");
+                    guide.Focus(2, "Take the HAND ICE DRILL from the TOOL RACK next to the cage (press E).", () => MarsWorld.HandDrillRack.transform.position, "TOOL RACK");
                 else if (!mineWired)
-                    guide.Focus(4, $"HOLD E on the dusty ice in the walls to drill it out. (The AUTO DRILL needs a power cable first.) You have {have} of 2.", () => NearestWallIce(site), "ICE");
+                    guide.Focus(3, $"HOLD E on the dusty ice in the walls to drill it out. (The AUTO DRILL needs a power cable first.) You have {have} of 2.", () => NearestWallIce(site), "ICE");
                 else if (!drillOn && MarsWorld.DrillUse)
-                    guide.Focus(4, "Walk to the AUTOMATIC ICE DRILL at the end of the tunnel and press E to switch it on.", () => MarsWorld.DrillUse.transform.position, "AUTO DRILL");
+                    guide.Focus(3, "Walk to the AUTOMATIC ICE DRILL at the end of the tunnel and press E to switch it on.", () => MarsWorld.DrillUse.transform.position, "AUTO DRILL");
                 else if (iceBin > 0 && MarsWorld.IceBin)
-                    guide.Focus(4, $"There is ice in the ICE BIN! Press E on the bin to take it. You have {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE BIN");
+                    guide.Focus(3, $"There is ice in the ICE BIN! Press E on the bin to take it. You have {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE BIN");
                 else
-                    guide.Focus(4, $"The drill drops a block into the ICE BIN every 30 seconds. Or HOLD E on the dusty ice in the walls with your hand drill. You have {have} of 2.", () => MarsWorld.IceBin ? MarsWorld.IceBin.transform.position : site.transform.position, "ICE BIN");
+                    guide.Focus(3, $"The drill drops a block into the ICE BIN every 30 seconds. Or HOLD E on the dusty ice in the walls with your hand drill. You have {have} of 2.", () => MarsWorld.IceBin ? MarsWorld.IceBin.transform.position : site.transform.position, "ICE BIN");
                 yield return null;
             }
             guide.Complete();
@@ -497,35 +494,33 @@ namespace MissionMars
         IEnumerator FarmAndNight()
         {
             var gh = Greenhouse.I; if (!gh || !MarsWorld.GreenhouseDoor) yield break;
-            WireCables(); ShowRolls(3, 4); cableGoal = MarsWorld.FarmSocket;
-            guide.Mission(5, "food", "FOOD AND THE NIGHT", "Lay a CABLE to the PLANTATION", "Grow potatoes: LIGHTS and WATER", "HARVEST: 3 times on each bed",
+            WireCables();
+            guide.Mission(5, "food", "FOOD AND THE NIGHT", "Grow potatoes: LIGHTS and WATER", "HARVEST: 3 times on each bed",
                 "WASH them at the SINK", "FOOD MACHINE: make puree", "EAT it: press F or right mouse", "Plan the night power, then SLEEP");
-            yield return hud.SayWait("Astronauts can't bring food for years. They must GROW it! Our PLANTATION is buried under Mars soil, safe from radiation. First it needs POWER for its lamps.", 5);
+            yield return hud.SayWait("Astronauts can't bring food for years. They must GROW it! Our PLANTATION is buried under Mars soil, safe from radiation, and it has power now. Let's grow potatoes!", 5);
             ateMeal = false;
             System.Func<Vector3> shelter = () => MarsWorld.BunkerOutside;
             while (!ateMeal)
             {
                 if (suit.Has("PUREE"))
-                    guide.Focus(5, "Your potato puree is in your bag! Choose it (keys 1-6), then press F or the RIGHT mouse button to EAT. You can eat anywhere!");
+                    guide.Focus(4, "Your potato puree is in your bag! Choose it (keys 1-6), then press F or the RIGHT mouse button to EAT. You can eat anywhere!");
                 else if (plateReady)
-                    guide.Focus(4, "Ding! The POTATO PUREE is on the tray of the food machine. Press E on the tray to take it.", () => MarsWorld.Plate.transform.position, "PUREE", shelter);
+                    guide.Focus(3, "Ding! The POTATO PUREE is on the tray of the food machine. Press E on the tray to take it.", () => MarsWorld.Plate.transform.position, "PUREE", shelter);
                 else if (cooking)
-                    guide.Focus(4, "The FOOD MACHINE cooks the potatoes, mashes them into puree and fills pouches. Wait a few seconds!");
+                    guide.Focus(3, "The FOOD MACHINE cooks the potatoes, mashes them into puree and fills pouches. Wait a few seconds!");
                 else if (suit.Has("WASHED"))
-                    guide.Focus(4, "Clean potatoes! Press E on the FOOD MACHINE next to the sink.", () => MarsWorld.FoodMachine.transform.position, "FOOD MACHINE", shelter);
+                    guide.Focus(3, "Clean potatoes! Press E on the FOOD MACHINE next to the sink.", () => MarsWorld.FoodMachine.transform.position, "FOOD MACHINE", shelter);
                 else if (suit.Has("POTATO") && (gh.State != 3 || gh.Picks >= gh.PicksTotal))
-                    guide.Focus(3, $"{suit.CountOf("POTATO")} potatoes in your bag! Go into the SHELTER and HOLD E at the SINK: Mars soil has a harmful salt that must be washed off.", () => MarsWorld.Kitchen.transform.position, "SINK", shelter);
-                else if (!farmWired && MarsWorld.FarmSocket)
-                { if (inside) guide.Focus(0, "The plantation needs power. Go outside to lay a cable.", () => MarsWorld.BunkerOutside, "EXIT"); else CableFocus(0, 0, MarsWorld.FarmSocket); }
+                    guide.Focus(2, $"{suit.CountOf("POTATO")} potatoes in your bag! Go into the SHELTER and HOLD E at the SINK: Mars soil has a harmful salt that must be washed off.", () => MarsWorld.Kitchen.transform.position, "SINK", shelter);
                 else if (!(inGreenhouse && curRoom == null))
-                    guide.Focus(1, "Power is on! Go to the PLANTATION (the long soil hill) and press E at its door.", () => MarsWorld.GreenhouseOutside, "PLANTATION");
+                    guide.Focus(0, "Go to the PLANTATION (the long soil hill) and press E at its door.", () => MarsWorld.GreenhouseOutside, "PLANTATION");
                 else switch (gh.State)
                 {
-                    case 0: guide.Focus(1, gh.ModelMode ? "Press E on the glowing LED switch. No sunlight comes through 2 metres of soil, so LED lamps give the light." : "Press E on a soil bed to plant the seeds.", gh.TargetPos, gh.ModelMode ? "LED SWITCH" : "SOIL BED"); break;
-                    case 1: guide.Focus(1, "Press E on the WATER PUMP. The water comes from melted Mars ice!", gh.TargetPos, "WATER PUMP"); break;
-                    case 2: guide.Focus(1, "Wait a few seconds. The potatoes are growing!"); break;
-                    case 3: guide.Focus(2, $"HARVEST! Press E on a bed 3 times, then the other bed 3 times. Picked: {gh.Picks} of {gh.PicksTotal}.", gh.TargetPos, "SOIL BED"); break;
-                    default: guide.Focus(2, "Harvest the potatoes on the soil beds.", gh.TargetPos, "SOIL BED"); break;
+                    case 0: guide.Focus(0, gh.ModelMode ? "Press E on the glowing LED switch. No sunlight comes through 2 metres of soil, so LED lamps give the light." : "Press E on a soil bed to plant the seeds.", gh.TargetPos, gh.ModelMode ? "LED SWITCH" : "SOIL BED"); break;
+                    case 1: guide.Focus(0, "Press E on the WATER PUMP. The water comes from melted Mars ice!", gh.TargetPos, "WATER PUMP"); break;
+                    case 2: guide.Focus(0, "Wait a few seconds. The potatoes are growing!"); break;
+                    case 3: guide.Focus(1, $"HARVEST! Press E on a bed 3 times, then the other bed 3 times. Picked: {gh.Picks} of {gh.PicksTotal}.", gh.TargetPos, "SOIL BED"); break;
+                    default: guide.Focus(1, "Harvest the potatoes on the soil beds.", gh.TargetPos, "SOIL BED"); break;
                 }
                 yield return null;
             }
@@ -539,14 +534,14 @@ namespace MissionMars
             Computers.PowerPlanOk += done;
             while (!ok)
             {
-                guide.Focus(6, "Press E on a solar panel. Choose what the battery powers tonight. AIR and HEAT come first!", () => MarsWorld.SolarPanel.position, "SOLAR PANELS", () => MarsWorld.BunkerOutside);
+                guide.Focus(5, "Press E on a solar panel. Choose what the battery powers tonight. AIR and HEAT come first!", () => MarsWorld.SolarPanel.position, "SOLAR PANELS", () => MarsWorld.BunkerOutside);
                 yield return null;
             }
             Computers.PowerPlanOk -= done;
             while (UIState.Modal) yield return null; // wait until the planner is closed
             slept = false;
             var bunk = MarsWorld.Bunk;
-            if (bunk) guide.Focus(6, "Great plan! Now go into the SHELTER and press E on your bunk bed to sleep until morning.", () => bunk.transform.position, "BUNK BED", () => MarsWorld.BunkerOutside);
+            if (bunk) guide.Focus(5, "Great plan! Now go into the SHELTER and press E on your bunk bed to sleep until morning.", () => bunk.transform.position, "BUNK BED", () => MarsWorld.BunkerOutside);
             else { slept = true; }
             while (!slept) yield return null;
             guide.Complete();
@@ -660,7 +655,13 @@ namespace MissionMars
 
             // ---- INTRO ----
             Cinema.I.Letterbox(true, 0.01f);
-            if (!Game.ExploreBase && resume == null) yield return space.Intro();
+            if (!Game.ExploreBase && resume == null)
+            {   // the intro film; holding H fills the skip circle and jumps over it
+                bool filmDone = false;
+                var film = StartCoroutine(RunThen(space.Intro(), () => filmDone = true));
+                while (!filmDone && !Cinema.SkipFilm) yield return null;
+                if (!filmDone) { StopCoroutine(film); space.StopIntro(); Cinema.I.ClearCaption(); Cinema.I.SetBlack(1); yield return Cinema.I.WhiteIn(0.01f); AudioManager.I.StopMusic(0.2f); }
+            }
             Cinema.I.Letterbox(false, 0.01f);
             space.Exit(cineCam);
             cineCam.enabled = false;
@@ -724,7 +725,7 @@ namespace MissionMars
             if (s.cp == 3) { MarsWorld.AlarmLight.intensity = 3; MarsWorld.AlarmLight.GetComponent<Blink>().SetBase(3); }
             if (s.cp >= 3)
             {   // mission 2: clean panels, the shelter cable, the battery
-                panelsClean = true; shelterWired = true; MarsWorld.SocketOn(MarsWorld.ShelterSocket);
+                panelsClean = true; shelterWired = farmWired = mineWired = true; MarsWorld.SocketOn(MarsWorld.ShelterSocket); MarsWorld.SocketOn(MarsWorld.FarmSocket); MarsWorld.SocketOn(MarsWorld.MineSocket);
                 if (MarsWorld.Cable) MarsWorld.Cable.SetActive(true);
                 WireDoors();
             }
@@ -821,7 +822,11 @@ namespace MissionMars
             hud = Game.Hud; hud.Interactor = inter;
             AstroPass.Create(hud);
             MarsWorld.SetPower(0); // the crash knocked out the shelter's power: the first job inside is to turn it back on
-            if (MarsWorld.TheRover) MarsWorld.TheRover.Use.enabled = false; // the rover is unlocked after the storm
+            if (MarsWorld.TheRover)
+            {   // the rover can be driven from the very beginning
+                MarsWorld.TheRover.Use.enabled = true;
+                MarsWorld.TheRover.OnFirstDrive = () => { hud.Say("Vroom! W and S to drive, A and D to steer, E to get out. Real astronauts drove a rover on the Moon in 1971!", 6); AstroPass.Award("rover", "First rover drive", 1); };
+            }
             bot = Robot.Create(spawn + new Vector3(30, 20, 30));
             // the game always starts in the MORNING; then the Sun moves and night comes (1 sol = 14 minutes of play)
             Game.Sky.TimeOfDay = 0.3f; Game.Sky.Apply();
@@ -839,22 +844,22 @@ namespace MissionMars
             Cinema.I.Eyes(0); Cinema.I.SetBlack(0);
             PostFX.Dof.active = true; PostFX.Dof.gaussianStart.Override(0.1f); PostFX.Dof.gaussianEnd.Override(1f); PostFX.Dof.gaussianMaxRadius.Override(1.5f);
             Sfx.Play("heartbeat", 0.9f);
-            yield return new WaitForSeconds(1.6f);
+            yield return FilmWait(1.6f);
             Sfx.Play("breath", 0.8f);
             // blink open, close, open
             yield return Lids(0, 0.35f, 0.7f); yield return Lids(0.35f, 0, 0.35f);
-            yield return new WaitForSeconds(0.6f);
+            yield return FilmWait(0.6f);
             Sfx.Play("heartbeat", 0.7f);
             yield return Lids(0, 0.7f, 0.9f); yield return Lids(0.7f, 0.25f, 0.4f); yield return Lids(0.25f, 1f, 1.2f);
             Tween.Run(3f, t => { PostFX.Dof.gaussianMaxRadius.Override(Mathf.Lerp(1.5f, 0f, t)); }, () => PostFX.Dof.active = false);
             Cinema.I.Caption("Ugh... where am I?", 3);
-            yield return new WaitForSeconds(2.2f);
+            yield return FilmWait(2.2f);
             // sit up and stand, turning toward the burning wreck
             float t0 = 0, d = 2.6f; float fromYaw = player.YawDeg, fromPitch = player.PitchDeg;
             var toDir = crash - (spawn + Vector3.up * 1.6f);
             float toYaw = Mathf.Atan2(toDir.x, toDir.z) * Mathf.Rad2Deg, toPitch = 4;
             Sfx.Play("step", 0.6f);
-            while (t0 < d)
+            while (t0 < d && !Cinema.SkipFilm)
             {
                 t0 += Time.deltaTime; float k = Tween.EaseInOut(t0 / d);
                 player.HeadHeight = Mathf.Lerp(0.35f, 1.62f, k);
@@ -863,8 +868,9 @@ namespace MissionMars
                 yield return null;
             }
             player.ExtraRoll = 0;
+            if (Cinema.SkipFilm) { player.HeadHeight = 1.62f; player.Teleport(spawn, toYaw, toPitch); Cinema.I.Eyes(1); Cinema.I.SetBlack(0); PostFX.Dof.active = false; Cinema.I.ClearCaption(); }
             Cinema.I.Caption("The ship... it's destroyed.", 3);
-            yield return new WaitForSeconds(2.5f);
+            yield return FilmWait(2.5f);
             UIState.Cinematic = false; UIState.Refresh();
             player.Frozen = false;
             hud.Show(true, 1.2f);
@@ -891,9 +897,12 @@ namespace MissionMars
             hud.Toast("PRESS  V", "See your astronaut from behind, like in a game camera. The mouse wheel zooms.", "play", HC.Cyan);
         }
 
+        static IEnumerator RunThen(IEnumerator co, System.Action then) { yield return co; then(); }
+        /// <summary>A pause in a film that ends at once when the player skips the film.</summary>
+        static IEnumerator FilmWait(float s) { float t = 0; while (t < s && !Cinema.SkipFilm) { t += Time.deltaTime; yield return null; } }
         IEnumerator Lids(float a, float b, float d)
         {
-            float t = 0; while (t < d) { t += Time.deltaTime; Cinema.I.Eyes(Mathf.Lerp(a, b, Mathf.SmoothStep(0, 1, t / d))); yield return null; }
+            float t = 0; while (t < d && !Cinema.SkipFilm) { t += Time.deltaTime; Cinema.I.Eyes(Mathf.Lerp(a, b, Mathf.SmoothStep(0, 1, t / d))); yield return null; }
             Cinema.I.Eyes(b);
         }
 
@@ -965,8 +974,8 @@ namespace MissionMars
         IEnumerator PowerUp()
         {
             WireDoors(); WireCables();
-            guide.Mission(2, "power", "POWER UP THE BASE", "Clean the SOLAR PANELS one by one", "Find 2 CABLE ROLLS on the map", "Lay a cable to the SHELTER socket", "Plug in the BATTERY (inside)", "HOLD E on the MAIN SWITCH");
-            yield return hud.SayWait("Phew, the storm is over! But it's so DARK in here. The crash broke our power cable, and red DUST covers the solar panels. Dust ended NASA's Opportunity and InSight missions!", 6);
+            guide.Mission(2, "power", "CONNECT THE POWER CABLES", "Clean the SOLAR PANELS one by one", "Find the 4 CABLE ROLLS on the map", "Cable to the SHELTER", "Cable to the PLANTATION", "Cable to the ICE MINE", "Plug in the BATTERY (inside)", "HOLD E on the MAIN SWITCH");
+            yield return hud.SayWait("Phew, the storm is over! But it's so DARK in here. The crash broke all our power cables, and red DUST covers the solar panels. Clean the panels, then lay new cables to the SHELTER, the PLANTATION and the ICE MINE!", 6);
             // every panel is dusty: clean them one by one (HOLD E on each)
             foreach (var p in MarsWorld.SolarField)
             {
@@ -974,10 +983,13 @@ namespace MissionMars
                 MarsWorld.DustPanel(p, true);
                 var it = Interactable.Add(p, "HOLD E: brush the dust off", "this SOLAR PANEL", () => CleanPanel(pp), 1.2f); it.Range = 4f; it.enabled = true;
             }
-            ShowRolls(0, 2); cableGoal = MarsWorld.ShelterSocket;
+            ShowRolls(0, 4);
             int all = MarsWorld.SolarField.Count;
-            while (!panelsClean || (MarsWorld.ShelterSocket && !shelterWired))
+            bool AllWired() => shelterWired && (farmWired || !MarsWorld.FarmSocket) && (mineWired || !MarsWorld.MineSocket);
+            while (!panelsClean || !AllWired())
             {
+                // the cables go one after the other: shelter, then plantation, then ice mine
+                if (!cableActive) cableGoal = !shelterWired ? MarsWorld.ShelterSocket : (MarsWorld.FarmSocket && !farmWired) ? MarsWorld.FarmSocket : MarsWorld.MineSocket;
                 if (inside && !inGreenhouse)
                     guide.Focus(panelsClean ? 1 : 0, "First we need power from the Sun. Go OUTSIDE: press E at the exit door.", () => MarsWorld.ExitDoorPanel ? MarsWorld.ExitDoorPanel.position : MarsWorld.InteriorSpawn, "EXIT");
                 else if (!panelsClean)
@@ -986,7 +998,7 @@ namespace MissionMars
                     var bp = best ? best.transform : MarsWorld.SolarPanel;
                     guide.Focus(0, $"HOLD E on each dusty SOLAR PANEL to brush it clean, one by one. Clean: {panelsDone} of {all}.", () => bp.position, "DUSTY PANEL", () => MarsWorld.BunkerOutside);
                 }
-                else CableFocus(1, 2, MarsWorld.ShelterSocket);
+                else { var g = cableActive ? cableTarget : cableGoal; CableFocus(1, g == MarsWorld.ShelterSocket ? 2 : g == MarsWorld.FarmSocket ? 3 : 4, g); }
                 yield return null;
             }
             // now the battery inside
@@ -994,15 +1006,15 @@ namespace MissionMars
             bool plugged = false, on = false;
             MarsWorld.BatteryPlug.enabled = true;
             MarsWorld.BatteryPlug.OnUse = () => { if (plugged) return; plugged = true; MarsWorld.BatteryPlug.enabled = false; MarsWorld.Cable.SetActive(true); Sfx.Play("build", 0.7f); };
-            hud.Say("The Sun's power reaches the shelter now! Go inside and plug in the BATTERY.", 4);
+            hud.Say("All 3 cables carry power from the Sun now! Go into the shelter and plug in the BATTERY.", 4);
             while (!plugged)
             {
-                if (!inside) guide.Focus(3, "Go back into the SHELTER (press E at its door).", () => MarsWorld.BunkerOutside, "SHELTER");
-                else guide.Focus(3, "Press E on the BATTERY to plug in the cable. The battery keeps energy from the solar panels for the night.", () => MarsWorld.BatteryPlug.transform.position, "BATTERY");
+                if (!inside) guide.Focus(5, "All 3 cables are in! Go back into the SHELTER (press E at its door).", () => MarsWorld.BunkerOutside, "SHELTER");
+                else guide.Focus(5, "Press E on the BATTERY to plug in the cable. The battery keeps energy from the solar panels for the night.", () => MarsWorld.BatteryPlug.transform.position, "BATTERY");
                 yield return null;
             }
             hud.Say("Cable in! Now hold E on the MAIN SWITCH!", 4);
-            guide.Focus(4, "Now HOLD E on the MAIN SWITCH until the ring is full. It sends power to the lights and machines.", () => MarsWorld.PowerSwitch.transform.position, "MAIN SWITCH");
+            guide.Focus(6, "Now HOLD E on the MAIN SWITCH until the ring is full. It sends power to the lights and machines.", () => MarsWorld.PowerSwitch.transform.position, "MAIN SWITCH");
             MarsWorld.PowerSwitch.enabled = true; MarsWorld.PowerSwitch.OnUse = () => on = true;
             while (!on) yield return null;
             MarsWorld.PowerSwitch.enabled = false;
@@ -1381,7 +1393,7 @@ namespace MissionMars
             guide.Mission(3, "machines", "MAKE AIR AND WATER", "Get in the ROVER", "Pick up MOXIE (air maker)", "Pick up the WATER MAKER", "Drive back to the SHELTER", "Put both machines in their spots");
             if (MarsWorld.TheRover) guide.Focus(0, "The machines are HEAVY. Take the ROVER! Go outside, walk to it and press E.", () => MarsWorld.TheRover.transform.position, "ROVER");
             // the rover works as soon as the mission shows (not only after NOVA finishes talking)
-            var rover = MarsWorld.TheRover; Waypoint wpRover = null; bool drove = false;
+            var rover = MarsWorld.TheRover; Waypoint wpRover = null; bool drove = rover && rover.EverDriven;
             if (rover)
             {
                 rover.Use.enabled = true;
@@ -1410,6 +1422,7 @@ namespace MissionMars
             while (!(moxieHome && waterHome))
             {
                 bool haveM = moxieHome || suit.Has("MOXIE"), haveW = waterHome || suit.Has("ICE");
+                if (rover && rover.EverDriven) drove = true;
                 if (!drove && !haveM && !haveW && rover)
                     guide.Focus(0, "The machines are HEAVY. Take the ROVER! Walk to it and press E. Then W and S to drive, A and D to steer.", () => rover.transform.position, "ROVER");
                 else if (!haveM)
