@@ -85,6 +85,7 @@
   .pass div { background:#fff; border-radius:4mm; padding:3mm; text-align:center; box-shadow:0 .8mm 3mm rgba(0,0,0,.08); color:var(--ink); }
   .pass b { display:block; font-family:"Baloo"; font-size:15pt; color:var(--mars); }
   .bar { height:5mm; border-radius:2.5mm; background:var(--mars2); display:inline-block; vertical-align:middle; }
+.ctl td{padding:.6mm 2.5mm;font-size:.9em}.ctl .key{padding:0 1.4mm;line-height:1.3}
 </style>
 </head>
 <body>
@@ -121,7 +122,7 @@
     <div>
       <img class="pic" src="img/excrim/img_03_1200x896.jpg" style="height:105mm">
       <div class="cap">A spaceship and a Mars base: solar panels for power, a dome to live in, plants for food, and ice under the ground for water.</div>
-      <div class="card" style="margin-top:4mm"><p><b class="t">Your mission in the game:</b> your spaceship crashes on Mars. In <b>9 missions</b> you hide from a space storm, turn on the power, make <b>air</b>, dig <b>ice</b> for water, visit a real-looking <b>Mars base</b>, grow and cook <b>potatoes</b>, plan the <b>night power</b>, build a <b>new rocket</b> and fly home!</p></div>
+      <div class="card" style="margin-top:4mm"><p><b class="t">Your mission in the game:</b> your spaceship crashes on Mars. In <b>6 missions</b> you hide from a space storm, connect the <b>power cables</b>, make <b>air</b>, drill <b>ice</b> for water, grow <b>potatoes</b>, survive the <b>night</b>, build a <b>new rocket</b> and fly home! On the way you collect <b>8 NASA fact cards</b>.</p></div>
     </div>
   </div>
   <div class="pageno"></div>
@@ -630,46 +631,46 @@
       <h2>How to Play</h2>
       <p>You will never get lost. The game always shows you <b>what to do</b> and <b>where to go</b>:</p>
       <div class="card"><p><b class="t">⬆️ The big green ARROW</b> at the top of the screen points to the next place, with the distance in metres. When you get there it says <b>HERE! Press E</b>.</p></div>
-      <div class="card"><p><b class="t">✅ The MISSION card</b> (top right) shows <b>MISSION 3 OF 9</b> and short steps. Done steps get a green tick.</p></div>
+      <div class="card"><p><b class="t">✅ The MISSION card</b> (top right) shows <b>MISSION 3 OF 6</b> and short steps. Done steps get a green tick.</p></div>
       <div class="card"><p><b class="t">🟢 The light BEAM</b> shines up into the sky over the place you need to go.</p></div>
       <div class="card"><p><b class="t">🤖 NOVA</b> tells you what to do and WHY. Stuck? Press <span class="key">H</span> and NOVA says it again.</p></div>
       <div class="card" style="border-left-color:var(--mars)"><p><b class="t">🔴 DANGER cards</b> pop up red when a storm or an air leak happens. Do that first!</p></div>
     </div>
     <div>
-      <img class="pic" src="img/game_guide.jpg" style="height:84mm">
+      <img class="pic" src="img/game_guide.jpg" style="height:58mm;object-position:top">
       <div class="cap">The arrow, the mission card and NOVA in the game.</div>
-      <h3 style="margin-top:3mm">Controls</h3>
-      <table class="data">
+      <h3 style="margin-top:2mm">Controls</h3>
+      <table class="data ctl">
         <tr><td><span class="key">W</span> <span class="key">A</span> <span class="key">S</span> <span class="key">D</span></td><td>walk (and drive the rover)</td></tr>
-        <tr><td>🖱️ Mouse</td><td>look around</td></tr>
-        <tr><td><span class="key">SHIFT</span></td><td>run</td></tr>
+        <tr><td>🖱️ Mouse</td><td>look around (arrow keys turn too)</td></tr>
+        <tr><td><span class="key">SHIFT</span></td><td>run (rover: TURBO, after 2 gold cards)</td></tr>
+        <tr><td><span class="key">SPACE</span></td><td>jump: Mars gravity is only 38%!</td></tr>
         <tr><td><span class="key">E</span></td><td>use, open doors, pick up (hold E when you see a ring)</td></tr>
-        <tr><td><span class="key">H</span></td><td>help from NOVA</td></tr>
+        <tr><td><span class="key">F</span> / right mouse</td><td>eat the food in your bag</td></tr>
+        <tr><td><span class="key">C</span></td><td>open your NASA card album</td></tr>
+        <tr><td><span class="key">H</span></td><td>help from NOVA (hold H: skip a film)</td></tr>
         <tr><td><span class="key">1</span>–<span class="key">6</span></td><td>choose an item in your bag</td></tr>
-        <tr><td><span class="key">ESC</span></td><td>pause</td></tr>
+        <tr><td><span class="key">ESC</span></td><td>pause, controls, language</td></tr>
       </table>
     </div>
   </div>
   <div class="pageno"></div>
 </section>
 
-<!-- NEW: THE 9 MISSIONS -->
+<!-- THE 6 MISSIONS -->
 <section class="page">
   <div class="kicker">Your adventure</div>
-  <h2>The 9 Missions</h2>
+  <h2>The 6 Missions</h2>
   <div class="grid g2" style="gap:0 6mm">
     <div>
-      <div class="mission"><div class="n">1</div><div><h3>Hide from the storm</h3><p>A real solar flare! Run to the SHELTER and press E at the door. <span class="why">Why? 2 m of soil blocks space rays.</span></p></div></div>
-      <div class="mission"><div class="n">2</div><div><h3>Turn on the power</h3><p>Plug in the BATTERY, then HOLD E on the MAIN SWITCH. <span class="why">Why? The crash broke the power.</span></p></div></div>
-      <div class="mission"><div class="n">3</div><div><h3>Make air and water</h3><p>Drive the ROVER to the crash. Bring MOXIE and the WATER MAKER to their glowing spots. <span class="why">Why? You need air to breathe.</span></p></div></div>
-      <div class="mission"><div class="n">4</div><div><h3>Get water from ice</h3><p>Dig 2 pieces of ICE, put them in the WATER MACHINE, wait, drink! <span class="why">Why? Mars water is frozen.</span></p></div></div>
-      <div class="mission"><div class="n">5</div><div><h3>Visit the Mars base</h3><p>Follow the arrow and watch NOVA&#39;s tour. <span class="why">Why? Every building has a job.</span></p></div></div>
+      <div class="mission"><div class="n">1</div><div><h3>Solar storm!</h3><p>A real solar flare is coming. Run to the SHELTER, type the door code and wait inside. <span class="why">Why? 2 m of soil blocks space rays.</span></p></div></div>
+      <div class="mission"><div class="n">2</div><div><h3>Connect the power cables</h3><p>Clean the SOLAR PANELS, find 4 CABLE ROLLS, run cables to the SHELTER, the PLANTATION and the ICE MINE. Plug in the BATTERY, then HOLD E on the MAIN SWITCH. <span class="why">Why? No power, no air, no water, no food.</span></p></div></div>
+      <div class="mission"><div class="n">3</div><div><h3>Make air and water</h3><p>Drive the ROVER to the crash. Bring MOXIE (air maker) and the WATER MAKER back to their spots. <span class="why">Why? Mars air has almost no oxygen.</span></p></div></div>
     </div>
     <div>
-      <div class="mission"><div class="n">6</div><div><h3>Grow and cook food</h3><p>Plantation: lights, water, wait, harvest. Cook the potatoes in the HABITAT kitchen, then eat! <span class="why">Why? You can&#39;t carry food for 2 years.</span></p></div></div>
-      <div class="mission"><div class="n">7</div><div><h3>Survive the night</h3><p>At sunset, plan the battery at the SOLAR PANELS, then lie down in a bunk bed. <span class="why">Why? No sun, no solar power.</span></p></div></div>
-      <div class="mission"><div class="n">8</div><div><h3>Build a new rocket</h3><p>Find 3 rocket parts (follow the coloured beams), solve each puzzle, bring them to the LAUNCH PAD before the REAL launch window!</p></div></div>
-      <div class="mission"><div class="n">9</div><div><h3>Fly home</h3><p>When the window opens, press E at the launch console. 3… 2… 1… 🌍</p></div></div>
+      <div class="mission"><div class="n">4</div><div><h3>Ice under the ground</h3><p>Find 3 CHAIN PIECES, fix the WINCH, ride down the ice mine, start the AUTO DRILL, melt the ice and drink! <span class="why">Why? The thin air turns open ice into gas, so ice hides underground.</span></p></div></div>
+      <div class="mission"><div class="n">5</div><div><h3>Food and the night</h3><p>Grow potatoes (LIGHTS + WATER), harvest, wash, make puree in the FOOD MACHINE and eat (F). Plan the night power, then sleep. <span class="why">Why? No sun at night means no solar power.</span></p></div></div>
+      <div class="mission"><div class="n">6</div><div><h3>Build a rocket and fly home</h3><p>Find 3 rocket parts (follow the coloured beams), bring them to the LAUNCH PAD before the REAL launch window, then 3… 2… 1… 🌍</p></div></div>
     </div>
   </div>
   <div class="grid" style="grid-template-columns:auto 1fr;gap:4mm;margin-top:3mm;align-items:start">
@@ -678,7 +679,7 @@
       <p>🟢 <b>Lost?</b> Follow the big green arrow at the top of the screen.<br>
       💨 <b>Air running low?</b> Go inside a building. Once MOXIE is working (Mission 3), your air refills there.<br>
       ❓ <b>Stuck?</b> Press <span class="key">H</span> and I will tell you what to do.<br>
-      ⭐ <b>Want more stars?</b> Read this book first: the puzzle answers are inside!</p></div>
+      ⭐ <b>Want more stars?</b> Machines ask a quick question before they start. Read this book first: the answers are inside!</p></div>
   </div>
   <div class="pageno"></div>
 </section>
@@ -699,6 +700,33 @@
     <div class="card"><p><b class="t">Star tips:</b> answer puzzles on the first try (read this book!), fix the air leak in under 25 seconds, and dodge every meteor.</p></div>
     <div class="nova"><div class="bot"></div><div class="say"><b>NOVA</b>At the end of the game you see your rank, your stars, how many sols you survived and your radiation dose. Can you become COMMANDER?</div></div>
   </div>
+  <div class="pageno"></div>
+</section>
+
+<!-- NASA FACT CARDS -->
+<section class="page">
+  <div class="kicker">Collect them all</div>
+  <h2>8 NASA Fact Cards</h2>
+  <p>Glowing cards float on Mars. Walk to one and press <span class="key">E</span>. Answer its question right and you get a <b style="color:var(--gold)">GOLD card</b>. Wrong? You get a silver card and can try again later. Press <span class="key">C</span> to see your album.</p>
+  <div class="grid g2" style="gap:2mm 6mm;margin-top:3mm">
+    <div class="card" style="margin:0"><p><b class="t">🌑 PHOBOS, THE MOON</b> <span style="opacity:.7">· where you woke up</span><br>Mars has <b>2 moons</b>: Phobos and Deimos.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">☀️ A DAY ON MARS</b> <span style="opacity:.7">· next to the shelter</span><br>A Mars day (a <b>sol</b>) is 24 h 40 min. A Mars year is <b>687 Earth days</b>.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">💨 THIN AIR</b> <span style="opacity:.7">· at the crash site</span><br>The air is very thin and has almost <b>no oxygen</b>: you need a spacesuit.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">🌪️ DUST STORMS</b> <span style="opacity:.7">· by the solar panels</span><br>Dust <b>covers solar panels</b>, so they make less power.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">🚁 INGENUITY</b> <span style="opacity:.7">· where the helicopter flies</span><br>Thin air means <b>big, very fast blades</b> to push enough air.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">🤖 PERSEVERANCE</b> <span style="opacity:.7">· on the rover road</span><br>It keeps <b>pieces of rock</b> in sample tubes for scientists.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">☢️ SPACE RADIATION</b> <span style="opacity:.7">· near the ice mine</span><br>A <b>thick layer of soil or rock</b> protects astronauts.</p></div>
+    <div class="card" style="margin:0"><p><b class="t">🌍 EARTH IS FAR AWAY</b> <span style="opacity:.7">· by the launch pad</span><br>A trip from Earth to Mars takes <b>about 7 months</b>.</p></div>
+  </div>
+  <h3 style="margin-top:4mm">The Upgrade Road: gold cards unlock real upgrades</h3>
+  <table class="data">
+    <tr><td><b>2</b> gold</td><td><b>ROVER TURBO</b>: hold SHIFT while you drive</td></tr>
+    <tr><td><b>3</b> gold</td><td><b>BIGGER AIR TANK</b>: your suit air lasts a quarter longer</td></tr>
+    <tr><td><b>4</b> gold</td><td><b>CARD FINDER</b>: a gold marker shows the nearest card</td></tr>
+    <tr><td><b>6</b> gold</td><td><b>FASTER ICE DRILL</b>: a block of ice every 20 seconds, not 30</td></tr>
+    <tr><td><b>8</b> gold</td><td><b>NASA EXPERT</b>: the expert badge and NOVA&#39;s rainbow light</td></tr>
+  </table>
+  <p style="margin-top:3mm;opacity:.8">🇷🇺 Tip: the whole game also speaks <b>Russian</b>. Press ESC and choose LANGUAGE.</p>
   <div class="pageno"></div>
 </section>
 

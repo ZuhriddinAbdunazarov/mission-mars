@@ -6,6 +6,8 @@ A Junior Astronaut Mission Trainer built in Unity 6 for the **NASA Space Apps Ch
 
 **📖 Read the Handbook online: [spacefrontier01.netlify.app/book](https://spacefrontier01.netlify.app/book/)** · [open the PDF](https://spacefrontier01.netlify.app/book/Junior_Astronaut_Handbook.pdf) (GitHub cannot preview this PDF, so these links open it in your browser)
 
+**🎤 Pitch deck:** [`Presentation/`](Presentation/) (PowerPoint and PDF)
+
 **How to use it:** kids read the *Junior Astronaut Handbook* (`Book/`) first, then practise in the game. The puzzles in the game use the same questions as the quiz in the book.
 
 ## The story
@@ -27,6 +29,7 @@ The data sources are listed in [`DATA_SOURCES.md`](DATA_SOURCES.md) and on the i
 ## Project layout
 - `MissionMars/`: the Unity 6000.0 project (URP). Everything is built at runtime by `Assets/_Project/Scripts`.
 - `Book/`: the handbook as HTML and PDF.
+- `Presentation/`: the pitch deck (PowerPoint and PDF).
 
 ## Third-party assets
 Some assets used in the demo build are **not included in this repository**, because their licences don't allow sharing the original files:
