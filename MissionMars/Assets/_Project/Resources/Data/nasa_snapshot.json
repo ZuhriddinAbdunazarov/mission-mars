@@ -1,21 +1,21 @@
 {
- "retrievedAt": "2026-12-01T14:11:32.371Z",
+ "retrievedAt": "2026-12-01T16:06:31.532Z",
  "sources": {
   "cme": {
    "from": "api.nasa.gov DONKI CME",
-   "at": "2026-12-01T14:11:32.371Z"
+   "at": "2026-12-01T16:06:31.532Z"
   },
   "insight": {
    "from": "api.nasa.gov InSight",
-   "at": "2026-12-01T14:11:32.371Z"
+   "at": "2026-12-01T16:06:31.532Z"
   },
   "photos": {
    "from": "images-api.nasa.gov",
-   "at": "2026-12-01T14:11:32.371Z"
+   "at": "2026-12-01T16:06:31.532Z"
   },
   "horizons": {
    "from": "ssd.jpl.nasa.gov Horizons",
-   "at": "2026-12-01T14:11:32.371Z"
+   "at": "2026-12-01T16:06:31.532Z"
   },
   "apod": {
    "from": "api.nasa.gov APOD",
@@ -120,7 +120,7 @@
    "image": "NASA_photo2"
   }
  ],
- "earthMarsKm": 175386316,
+ "earthMarsKm": 175281891,
  "apod": {
   "title": "NASA Science",
   "date": "2026-11-25",

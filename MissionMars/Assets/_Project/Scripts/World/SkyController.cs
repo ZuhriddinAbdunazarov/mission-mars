@@ -23,7 +23,7 @@ namespace MissionMars
 
         Texture pano, stars;
         static readonly Color FogDay = new Color(0.80f, 0.58f, 0.42f);
-        static readonly Color FogNight = new Color(0.075f, 0.07f, 0.1f);
+        static readonly Color FogNight = new Color(0.05f, 0.055f, 0.09f);
 
         public void Init()
         {
@@ -66,14 +66,14 @@ namespace MissionMars
             EarthDir = SunPath(TimeOfDay - 0.095f) ; // Earth trails the Sun: visible as an "evening star" after sunset
             EarthDir = (EarthDir + Vector3.up * 0.04f).normalized;
             float y = SunDir.y;
-            Day = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.1f, 0.18f, y));
+            Day = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.05f, 0.12f, y)); // a short twilight: day and night are the same length
 
             Sun.transform.rotation = Quaternion.LookRotation(-SunDir);
             float low = Mathf.Clamp01(1 - y * 3f);
             Sun.color = Color.Lerp(new Color(1f, 0.94f, 0.84f), new Color(1f, 0.70f, 0.48f), low);
             Sun.intensity = 1.9f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.03f, 0.12f, y));
             Sun.enabled = Sun.intensity > 0.01f;
-            NightFill.intensity = Mathf.Lerp(0.6f, 0f, Day); // starlight + the glow of Phobos: dark, but kids can still see the ground
+            NightFill.intensity = Mathf.Lerp(0.48f, 0f, Day); // starlight + the glow of Phobos: dark, but kids can still see the ground
             NightFill.enabled = NightFill.intensity > 0.005f;
 
             bool inside = Mode == SkyMode.Interior;
@@ -89,9 +89,9 @@ namespace MissionMars
             if (!inside && DustStorm > 0)
             {
                 RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, 0.05f, DustStorm);
-                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.52f, 0.31f, 0.19f), DustStorm);
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, Color.Lerp(new Color(0.09f, 0.07f, 0.07f), new Color(0.52f, 0.31f, 0.19f), Day), DustStorm); // dark dust at night, orange in the day
                 Sun.intensity *= 1 - 0.7f * DustStorm;
-                RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, new Color(0.55f, 0.33f, 0.2f), DustStorm);
+                RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, Color.Lerp(new Color(0.12f, 0.1f, 0.12f), new Color(0.55f, 0.33f, 0.2f), Day), DustStorm);
             }
 
             if (stars && SkyMat.GetTexture("_StarTex") != stars) { SkyMat.SetTexture("_StarTex", stars); SkyMat.SetFloat("_StarIntensity", 1.6f); }

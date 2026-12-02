@@ -18,6 +18,7 @@ namespace MissionMars
         public string[] done;       // Astronaut Pass awards already given
         public float o2, health, dose;
         public int windowsMissed;
+        public int cardsGold, cardsSilver; // NASA fact cards (one bit per card)
     }
 
     /// <summary>Auto-save in the browser's own storage on this device (Unity PlayerPrefs = IndexedDB on the web).

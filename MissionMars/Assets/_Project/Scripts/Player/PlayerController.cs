@@ -125,6 +125,13 @@ namespace MissionMars
                 }
             }
             var flags = cc.Move((vel + Vector3.up * vy) * dt);
+            // safety net: if you ever slip through the ground on the Mars surface (stuck inside a building's shape), you are put back on top at once
+            var suitNow = Game.Suit;
+            if (!Frozen && suitNow && !suitNow.Inside && !suitNow.Underground && MarsWorld.Root && MarsWorld.Root.activeInHierarchy && !(MarsWorld.TheRover && MarsWorld.TheRover.Driving))
+            {
+                var pNow = transform.position; float gNow = MarsTerrain.H(pNow.x, pNow.z);
+                if (pNow.y < gNow - 2.5f) { Teleport(new Vector3(pNow.x, gNow + 0.6f, pNow.z), yaw, pitch); Debug.Log("[Player] fell under the ground: put back on top"); }
+            }
             if ((flags & CollisionFlags.Above) != 0 && vy > 0) vy = 0;
             // a slow Mars jump ends with a soft landing: the knees bend, the camera dips and a little dust puffs up
             if (!cc.isGrounded) airTime += dt;

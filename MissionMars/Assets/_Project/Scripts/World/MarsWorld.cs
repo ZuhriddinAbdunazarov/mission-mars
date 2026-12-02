@@ -116,9 +116,9 @@ namespace MissionMars
             {
                 float x = Rnd() * 640 - 320, z = Rnd() * 640 - 320;
                 var xz = new Vector2(x, z);
-                if (Avoid(xz, 1)) continue;
                 float big = Mathf.Pow(Rnd(), 7f);
                 float s = Mathf.Lerp(0.18f, 1.2f, Mathf.Pow(Rnd(), 2.5f)) + big * 5f;
+                if (Avoid(xz, 1 + s * 0.9f)) continue; // a big rock keeps further away (never on top of a chain piece or a cable roll)
                 float density = Mathf.PerlinNoise(x * 0.02f + 3, z * 0.02f + 9);
                 if (density < 0.42f && big < 0.2f) continue;
                 var g = ProcMesh.MeshObj("Rock", meshes[rng.Next(meshes.Length)], Rnd() < 0.3f ? dark : mat, parent);
@@ -147,8 +147,11 @@ namespace MissionMars
                 {
                     float a = i * 2.39f, d = 30 + (i * 37 % 90);
                     var xz = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
-                    if (Avoid(xz, 2)) continue;
-                    var g = Util.PlaceModel("SF_Rocks", G(xz, -0.3f), 3 + (i % 4) * 1.5f, i * 47, parent, false, true);
+                    float size = 3 + (i % 4) * 1.5f;
+                    if (Avoid(xz, 2 + size * 0.6f)) continue;
+                    var g = Util.PlaceModel("SF_Rocks", G(xz, -0.3f), size, i * 47, parent, false, false);
+                    // the real shape of the rock (not a box): you can walk right up to it and around it
+                    foreach (var mf in g.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 }
             }
         }
@@ -315,6 +318,7 @@ namespace MissionMars
             var t = g.AddComponent<TextMeshPro>(); t.font = R.Title; t.fontSize = size; t.color = c; t.alignment = TextAlignmentOptions.Center;
             t.text = s; t.rectTransform.sizeDelta = new Vector2(20, 6); t.enableWordWrapping = false;
             t.fontSharedMaterial.EnableKeyword("GLOW_ON");
+            g.AddComponent<LocText>();
             return t;
         }
 

@@ -18,6 +18,7 @@ namespace MissionMars
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             QualitySettings.vSyncCount = 1;
+            Loc.Init(); // English or Russian (saved choice)
             Time.timeScale = 1; Game.Paused = false; Game.InMenu = true;
             UIState.Reset(); UIState.Cinematic = false;
             var es = new GameObject("EventSystem"); var evs = es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>();
@@ -183,7 +184,7 @@ namespace MissionMars
 
             IEnumerator KeepAlive() { while (true) { if (Game.Suit) { Game.Suit.O2 = Mathf.Max(Game.Suit.O2, 80); Game.Suit.Health = Mathf.Max(Game.Suit.Health, 80); } yield return null; } }
             StartCoroutine(KeepAlive()); // the test runs 4x faster, so the suit would run out of air
-            Guide.AutoClose = true; Quiz.AutoAnswer = true; // the cards and quizzes answer themselves
+            Guide.AutoClose = true; Quiz.AutoAnswer = true; CardView.AutoAnswer = true; // the cards and quizzes answer themselves
             Time.timeScale = 4;
             yield return Free(300); L("player can move");
             yield return Pic("00_look");
@@ -194,7 +195,7 @@ namespace MissionMars
             Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1.5f); yield return Pic("01c_keypad");
             { var kp = FindFirstObjectByType<Keypad>(); if (kp) { foreach (var c in "1122") { if (!kp) break; kp.SendMessage("Press", c.ToString()); yield return Idle(0.2f); } L("typed door code 1122"); } else L("FAIL no keypad"); }
             yield return Free(); L("inside the shelter: " + Game.Suit.Inside);
-            IEnumerator Near(Vector3 at, float back = 3f) { var p = at + new Vector3(back, 0, back); p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); Game.Player.LookAt(at); yield return Idle(0.3f); }
+            IEnumerator Near(Vector3 at, float back = 3f) { var p = at + new Vector3(back, 0, back); p.y = MarsTerrain.H(p.x, p.z) + 0.2f; if (Physics.Raycast(p + Vector3.up * 40f, Vector3.down, out var top, 60f, ~0, QueryTriggerInteraction.Ignore)) p.y = Mathf.Max(p.y, top.point.y + 0.2f); /* stand ON whatever is there, never inside it */ Game.Player.Teleport(p, 0); Game.Player.LookAt(at); yield return Idle(0.3f); }
             IEnumerator TakeRoll(int i) { var r = MarsWorld.CableRolls[i]; yield return Near(r.transform.position); Use(r, "cable roll " + (i + 1)); }
             IEnumerator LayCable(Interactable sock, string pic)
             {
@@ -227,6 +228,19 @@ namespace MissionMars
             Use(MarsWorld.PowerSwitch, "main switch"); yield return Idle(2.5f); yield return Pic("02g_power_on");
             // ---- MISSION 3: air and water machines
             Time.timeScale = 4; yield return WaitKey("machines"); yield return Free();
+            {   // the NASA FACT CARDS: open each one (the test answers right), pictures of the card and the album
+                for (int c = 0; c < FactCards.Count; c++)
+                {
+                    var spot = FactCards.Spots[c]; if (spot) { yield return Near(spot.transform.position, 3f); if (c == 0) yield return Pic("03x_card_in_world"); }
+                    CardView.Open(c); yield return Idle(0.25f); if (c == 0) { Time.timeScale = 1; yield return Idle(0.2f); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "03y_card_flip.png")); yield return Idle(1.6f); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "03z_card_gold.png")); }
+                    { float t = 0; while (CardView.IsOpen && t < 20) { t += Time.unscaledDeltaTime; yield return null; } }
+                    yield return Idle(0.3f);
+                }
+                L($"cards: gold {FactCards.GoldCount} of {FactCards.Count}; upgrades turbo={Upgrades.Has("turbo")} air={Upgrades.Has("air")} finder={Upgrades.Has("finder")} drill={Upgrades.Has("drill")} expert={Upgrades.Has("expert")}");
+                yield return Idle(4); yield return Pic("03z2_upgrade_banner");
+                CardView.I.ShowAlbum(true); yield return Idle(1.2f); yield return Pic("03z3_album"); CardView.I.ShowAlbum(false);
+                Game.Player.Teleport(MarsWorld.BunkerOutside, 0); yield return Idle(0.5f);
+            }
             Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("03_rover");
             Game.Suit.Add(new Item("MOXIE", "MOXIE Oxygen Maker", "air", HC.Cyan, true)); MarsWorld.MoxieCrate.gameObject.SetActive(false);
             Game.Suit.Add(new Item("ICE", "Ice-to-Water Machine", "water", HC.Cyan, true)); MarsWorld.WaterCrate.gameObject.SetActive(false);

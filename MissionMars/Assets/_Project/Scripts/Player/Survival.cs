@@ -106,7 +106,7 @@ namespace MissionMars
             if (!Inside)
             {
                 // the SUIT: a real one holds air for about 8 hours and only about 1 litre of water (in the game the clock runs fast)
-                O2 = Mathf.Max(0, O2 - O2Drain * work * dt);
+                O2 = Mathf.Max(0, O2 - O2Drain * work * dt * (Upgrades.Has("air") ? 0.75f : 1f)); // BIGGER AIR TANK upgrade
                 Water = Mathf.Max(0, Water - SuitWaterDrain * dt);
                 Energy = Mathf.Max(0, Energy - EnergyDrain * work * dt);
                 if (!Underground) Health = Mathf.Max(0, Health - Storm * 2.6f * dt - SunGlare * Storm * 3f * dt);

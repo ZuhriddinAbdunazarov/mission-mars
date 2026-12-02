@@ -112,7 +112,7 @@ namespace MissionMars
             var tp = UIX.Go("Panel", title.transform).RT(); tp.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(130, 30), new Vector2(900, 700));
             var pill = UIX.Text(tp, "NASA SPACE APPS 2026  ·  JUNIOR ASTRONAUT MISSION TRAINER", 17, HC.Amber, R.Bold); pill.characterSpacing = 6;
             pill.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(0, 26));
-            var t1 = UIX.Text(tp, "MISSION MARS", 96, HC.Text, R.Title); t1.characterSpacing = 6; t1.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-4, -40), new Vector2(0, 110));
+            var t1 = UIX.Text(tp, "MISSION MARS", 96, HC.Text, R.Title); t1.characterSpacing = 6; t1.enableWordWrapping = false; t1.enableAutoSizing = true; t1.fontSizeMin = 40; t1.fontSizeMax = 96; // one line in every language t1.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-4, -40), new Vector2(0, 110));
             var t2 = UIX.Text(tp, "THE 2-YEAR WINDOW", 34, HC.Cyan, R.Bold); t2.characterSpacing = 22; t2.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(4, -152), new Vector2(0, 44));
             var t3 = UIX.Text(tp, "Your rocket crashed on Mars! Find air, water and a safe place to hide. Then fix your rocket and fly home.", 26, HC.Text, R.Body);
             t3.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -214), new Vector2(680, 80));
@@ -123,7 +123,8 @@ namespace MissionMars
             Btn(tp, "HOW TO PLAY", () => Show(controls, true), new Vector2(0, -500), 380, 58, HC.Cyan, new Vector2(0, 1));
             Btn(tp, "HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(0, -568), 186, 58, HC.Green, new Vector2(0, 1));
             Btn(tp, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(194, -568), 186, 58, HC.Green, new Vector2(0, 1));
-            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(tp, "QUIT", () => { if (OnQuit != null) OnQuit(); else Application.Quit(); }, new Vector2(0, -636), 380, 58, HC.Cyan, new Vector2(0, 1));
+            Btn(tp, "LANGUAGE: ENGLISH", () => Loc.Set(!Loc.RU), new Vector2(0, -636), 380, 58, HC.Cyan, new Vector2(0, 1)); // English / Russian
+            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(tp, "QUIT", () => { if (OnQuit != null) OnQuit(); else Application.Quit(); }, new Vector2(0, -704), 380, 58, HC.Cyan, new Vector2(0, 1));
             // speech bubble from the astronaut on the right
             var bub = UIX.Img(title.transform, "HelloBubble", new Color(1f, 1f, 1f, 0.94f), UISprites.Round);
             bub.rectTransform.Set(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-760, 395), new Vector2(420, 80));
@@ -156,7 +157,8 @@ namespace MissionMars
             // read the book, or see the project, from the pause menu too
             Btn(pause.transform, "HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(-102, -212), 196, 60, HC.Green);
             Btn(pause.transform, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(102, -212), 196, 60, HC.Green);
-            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(pause.transform, "QUIT GAME", () => Application.Quit(), new Vector2(0, -286), 400, 60);
+            Btn(pause.transform, "LANGUAGE: ENGLISH", () => Loc.Set(!Loc.RU), new Vector2(0, -286), 400, 60);
+            if (Application.platform != RuntimePlatform.WebGLPlayer) Btn(pause.transform, "QUIT GAME", () => Application.Quit(), new Vector2(0, -360), 400, 60);
 
             // ---------------- PUZZLE ----------------
             puzzle = Layer("Puzzle", true);
@@ -369,9 +371,9 @@ namespace MissionMars
             {
                 var pz = set[qi]; curPz = pz;
                 pzCounter.text = $"LOCK {qi + 1} / {set.Count}";
-                pzQ.text = pz.Q;
+                pzQ.text = Loc.T(pz.Q);
                 pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
-                for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + pz.A[i]; pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
+                for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
                 bool first = true;
                 while (true)
                 {
@@ -383,7 +385,7 @@ namespace MissionMars
                         Total++; if (first) FirstTry++;
                         var good = new Color(0.1f, 0.4f, 0.2f, 0.95f); btn.bg.color = good; btn.bg.GetComponent<UIButtonFx>().SetBase(good);
                         foreach (var b in pzBtns) { b.b.interactable = false; b.bg.GetComponent<UIButtonFx>().Locked = true; }
-                        pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {pz.Explain}";
+                        pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {Loc.T(pz.Explain)}";
                         Sfx.Play("success", 0.8f);
                         pzNext.gameObject.SetActive(true); pzContinue = false;
                         while (!pzContinue) yield return null;
@@ -394,7 +396,7 @@ namespace MissionMars
                         first = false;
                         var bad = new Color(0.45f, 0.08f, 0.06f, 0.95f); btn.bg.color = bad; btn.bg.GetComponent<UIButtonFx>().SetBase(bad);
                         btn.b.interactable = false; btn.bg.GetComponent<UIButtonFx>().Locked = true;
-                        pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {pz.Hint}";
+                        pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {Loc.T(pz.Hint)}";
                         Sfx.Play("error", 0.6f);
                     }
                 }
@@ -403,14 +405,14 @@ namespace MissionMars
             done?.Invoke(true);
         }
         /// <summary>A one-question HANDBOOK QUIZ that pops up when you touch something in the world. done(true) = right on the first try.</summary>
-        public IEnumerator RunQuiz(string topic, Puzzle pz, Action<bool> done)
+        public IEnumerator RunQuiz(string topic, Puzzle pz, Action<bool> done, string header = null)
         {
             UIState.Push(); Show(puzzle, true);
-            pzHeader.text = "HANDBOOK QUIZ  ·  RIGHT FIRST TIME = BONUS STAR";
-            pzTitle.text = topic.ToUpper(); pzTitle.color = HC.Amber;
+            pzHeader.text = header ?? "HANDBOOK QUIZ  ·  RIGHT FIRST TIME = BONUS STAR";
+            pzTitle.text = Loc.T(topic).ToUpper(); pzTitle.color = HC.Amber;
             pzCounter.text = "QUIZ"; curPz = pz;
-            pzQ.text = pz.Q; pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
-            for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + pz.A[i]; pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
+            pzQ.text = Loc.T(pz.Q); pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
+            for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
             bool first = true;
             while (true)
             {
@@ -421,7 +423,7 @@ namespace MissionMars
                 {
                     var good = new Color(0.1f, 0.4f, 0.2f, 0.95f); btn.bg.color = good; btn.bg.GetComponent<UIButtonFx>().SetBase(good);
                     foreach (var b in pzBtns) { b.b.interactable = false; b.bg.GetComponent<UIButtonFx>().Locked = true; }
-                    pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {pz.Explain}";
+                    pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {Loc.T(pz.Explain)}";
                     Sfx.Play("success", 0.8f);
                     pzNext.gameObject.SetActive(true); pzContinue = false;
                     while (!pzContinue) { if (Input.GetKeyDown(KeyCode.E)) pzContinue = true; yield return null; }
@@ -430,7 +432,7 @@ namespace MissionMars
                 first = false;
                 var bad = new Color(0.45f, 0.08f, 0.06f, 0.95f); btn.bg.color = bad; btn.bg.GetComponent<UIButtonFx>().SetBase(bad);
                 btn.b.interactable = false; btn.bg.GetComponent<UIButtonFx>().Locked = true;
-                pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {pz.Hint}";
+                pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {Loc.T(pz.Hint)}";
                 Sfx.Play("error", 0.6f);
             }
             Show(puzzle, false); UIState.Pop(); Computers.ClosedFrame = Time.frameCount;

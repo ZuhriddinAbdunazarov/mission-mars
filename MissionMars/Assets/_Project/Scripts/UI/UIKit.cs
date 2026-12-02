@@ -307,6 +307,7 @@ namespace MissionMars
             t.text = text; t.fontSize = size; t.color = color; t.alignment = align;
             t.raycastTarget = false; t.enableWordWrapping = true;
             t.overflowMode = TextOverflowModes.Overflow;
+            g.AddComponent<LocText>(); // shows the text in the chosen language
             return t;
         }
 

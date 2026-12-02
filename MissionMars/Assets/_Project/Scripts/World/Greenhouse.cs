@@ -11,8 +11,11 @@ namespace MissionMars
     public class Greenhouse : MonoBehaviour
     {
         public static Greenhouse I;
+        bool calibrating, lightsCalibrated;
         /// <summary>The LED grow lights need electricity: true when a power cable reaches the plantation socket.</summary>
         public static System.Func<bool> HasPower = () => true;
+        /// <summary>The LED lights ask their calibration question before they switch on.</summary>
+        public static System.Func<IEnumerator> BeforeLights;
         public static readonly Vector3 Origin = new Vector3(0, -180, 0);
         public GameObject Room; public Vector3 Spawn; public float SpawnYaw;
         public Interactable ExitDoor; public Transform ExitPanel;
@@ -347,6 +350,8 @@ namespace MissionMars
             {
                 case 0: // LED grow lights on
                     if (!HasPower()) { hud.Say("No power! The LED lamps need electricity. Lay a CABLE from the solar JUNCTION BOX to the PLANTATION socket outside.", 5); Sfx.Play("error", 0.5f); yield break; }
+                    if (calibrating) yield break;
+                    if (BeforeLights != null && !lightsCalibrated) { calibrating = true; yield return BeforeLights(); calibrating = false; lightsCalibrated = true; }
                     state = 1; ledSwitch.enabled = false; pump.enabled = true; Sfx.Play("powerup", 0.6f);
                     foreach (var gm in growMats) gm.SetColor("_EmissionColor", new Color(2.8f, 0.7f, 3f));
                     foreach (var gl in growLights) gl.intensity = 2.2f;

@@ -221,7 +221,7 @@ namespace MissionMars
         IEnumerator ObjCo(string title, string body)
         {
             if (objGroup.alpha > 0) { Tween.Fade(objGroup, 0, 0.25f); yield return new WaitForSecondsRealtime(0.3f); }
-            objTitle.text = title; objBody.text = body;
+            objTitle.text = Loc.T(title); objBody.text = Loc.T(body);
             objTitle.ForceMeshUpdate(); objBody.ForceMeshUpdate();
             float h = 100 + objBody.preferredHeight; objRt.sizeDelta = new Vector2(560, Mathf.Max(140, h));
             objBody.rectTransform.sizeDelta = new Vector2(objBody.rectTransform.sizeDelta.x, objBody.preferredHeight + 6);
@@ -247,6 +247,7 @@ namespace MissionMars
             Tween.Fade(botGroup, 1, 0.25f);
             Sfx.Play("beep", 0.35f, 1.4f);
             if (Game.Bot) Game.Bot.Talk(Mathf.Min(hold, 2.5f + text.Length * 0.02f));
+            text = Loc.T(text); // translate first: the typing effect counts the letters
             botText.text = text; botText.maxVisibleCharacters = 0;
             int n = text.Length; float t = 0;
             while (botText.maxVisibleCharacters < n)
@@ -410,7 +411,7 @@ namespace MissionMars
             bool forced = cur == null && !string.IsNullOrEmpty(ForcedPrompt);
             bool showPrompt = (cur || forced) && !UIState.Modal && !UIState.Cinematic;
             promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, showPrompt ? 1 : 0, dt * 8);
-            if (showPrompt) prompt.text = forced ? ForcedPrompt : $"{cur.Verb.ToUpper()}  <color={HC.Hex(HC.Cyan)}>{cur.Label}</color>";
+            if (showPrompt) prompt.text = forced ? Loc.T(ForcedPrompt) : $"{Loc.T(cur.Verb).ToUpper()}  <color={HC.Hex(HC.Cyan)}>{Loc.T(cur.Label)}</color>";
             holdRing.fillAmount = Interactor ? Interactor.HoldProgress : 0;
             crosshair.color = showPrompt ? HC.Cyan : new Color(1, 1, 1, 0.7f);
             lookHint.gameObject.SetActive(Cursor.lockState != CursorLockMode.Locked && !UIState.Modal && !UIState.Cinematic && !Game.InMenu && !Game.Paused && p && !p.Frozen && Visible);

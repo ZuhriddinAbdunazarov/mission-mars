@@ -22,9 +22,24 @@ namespace MissionMars
         /// <summary>Ask this question the first time the player uses this thing.</summary>
         public static void Attach(Interactable it, string id, string topic, Puzzle pz)
         {
+            return; // (Plan 5) no more pop-up questions: machines ask one question when you switch them on, and the NASA fact cards ask the rest
+#pragma warning disable CS0162
             if (!it || pz == null) return;
             if (!I) { var g = new GameObject("Quiz"); I = g.AddComponent<Quiz>(); }
             spots[it] = (id, topic, pz);
+#pragma warning restore CS0162
+        }
+
+        /// <summary>MACHINE CALIBRATION: a machine asks one easy question when you switch it on. A wrong answer only gives a hint;
+        /// right the first time = a bonus star. The machine switches on after the right answer.</summary>
+        public static IEnumerator Calibrate(string machine, Puzzle pz, string id)
+        {
+            if (!Screens.I || pz == null) yield break;
+            while (UIState.Modal) yield return null;
+            bool firstTry = false;
+            if (AutoAnswer && Game.Runner) Game.Runner.StartCoroutine(Answer());
+            yield return Screens.I.RunQuiz(machine, pz, ok => firstTry = ok, "MACHINE CALIBRATION  ·  RIGHT FIRST TIME = BONUS STAR");
+            if (firstTry) AstroPass.Award("calib_" + id, "Calibrated: " + machine, 1);
         }
 
         /// <summary>Called by the Interactor after the player used something.</summary>

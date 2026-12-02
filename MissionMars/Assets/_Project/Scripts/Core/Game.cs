@@ -115,15 +115,15 @@ namespace MissionMars
             inst.transform.localScale = Vector3.one * (size / Mathf.Max(0.0001f, dim));
             b = Bounds(inst);
             inst.transform.position += new Vector3(groundPos.x - b.center.x, groundPos.y - b.min.y, groundPos.z - b.center.z);
-            root.transform.rotation = Quaternion.Euler(0, yaw, 0);
             if (collider)
-            {
+            {   // a box that fits the model (measured BEFORE it is turned, so a turned model never gets a too-big box)
                 b = Bounds(inst);
                 var bc = root.AddComponent<BoxCollider>();
                 bc.center = root.transform.InverseTransformPoint(b.center);
                 var ls = root.transform.lossyScale;
                 bc.size = new Vector3(b.size.x / ls.x, b.size.y / ls.y, b.size.z / ls.z) * 0.92f;
             }
+            root.transform.rotation = Quaternion.Euler(0, yaw, 0);
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             return root;
         }

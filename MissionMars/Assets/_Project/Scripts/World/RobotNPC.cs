@@ -31,6 +31,8 @@ namespace MissionMars
     {
         static List<Vector3> loop;
         public static Vector2 Centre => MarsWorld.BaseXZ; // round the MARS BASE itself
+        /// <summary>Free ground: flat, no building, no rock (small rocks are fine).</summary>
+        public static bool IsClear(Vector3 p, float r) => Clear(p, r);
         static bool Clear(Vector3 p, float r)
         {
             if (MarsTerrain.Normal(p.x, p.z).y < 0.93f) return false;           // too steep

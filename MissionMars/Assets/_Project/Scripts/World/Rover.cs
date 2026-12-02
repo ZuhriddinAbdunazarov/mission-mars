@@ -113,7 +113,8 @@ namespace MissionMars
                     fl = Mathf.Max(fl, H(FL)); fr = Mathf.Max(fr, H(FR)); rl = Mathf.Max(rl, H(RL)); rrr = Mathf.Max(rrr, H(RR));
                 }
             }
-            float tLift = (fl + fr + rl + rrr) / 4f;
+            // lift so the wheel that is on the rock stays ON the rock (the tilt below takes care of the others)
+            float tLift = (fl + fr + rl + rrr) / 4f + Mathf.Max(Mathf.Max(fl, fr), Mathf.Max(rl, rrr)) * 0.3f;
             float tPitch = Mathf.Atan2(((fl + fr) - (rl + rrr)) / 2f, 2.9f) * Mathf.Rad2Deg;
             float tRoll = Mathf.Atan2(((fl + rl) - (fr + rrr)) / 2f, 2.4f) * Mathf.Rad2Deg;
             float k = snap ? 1 : 1 - Mathf.Exp(-Time.deltaTime * 14);

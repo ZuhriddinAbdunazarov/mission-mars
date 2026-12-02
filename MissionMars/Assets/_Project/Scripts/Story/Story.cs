@@ -250,8 +250,8 @@ namespace MissionMars
         }
 
         // ---- the HAND ICE DRILL (on the tool rack by the cage) and the AUTOMATIC ICE DRILL with its ICE BIN ----
-        bool drillOn; int iceBin; float binT;
-        const float BinSeconds = 30f; const int BinMax = 6;
+        bool drillOn, drillCalibrated, drillCalibrating; int iceBin; float binT;
+        float BinSeconds => Upgrades.Has("drill") ? 20f : 30f; const int BinMax = 6; // FASTER ICE DRILL upgrade: 20 s
         bool HasHandDrill => suit && suit.Has("HANDDRILL");
         void TakeHandDrill()
         {
@@ -266,6 +266,7 @@ namespace MissionMars
         {
             if (!mineWired) { hud.Say("The AUTOMATIC ICE DRILL has no power! Lay a CABLE from the solar JUNCTION BOX to the ICE MINE socket, up at the winch.", 5); Sfx.Play("error", 0.5f); return; }
             if (drillOn) { hud.Say(iceBin > 0 ? $"The drill is working. {iceBin} ice blocks are in the ICE BIN next to it: take them!" : "The drill is working day and night. Every 30 seconds it drops a block of ice into the ICE BIN.", 4); return; }
+            if (!drillCalibrated) { if (!drillCalibrating) { drillCalibrating = true; StartCoroutine(CalibrateThen("THE AUTOMATIC ICE DRILL", Quiz.Ice, "drill", () => { drillCalibrating = false; drillCalibrated = true; UseAutoDrill(); })); } return; }
             drillOn = true; binT = 0;
             if (MarsWorld.IceDrillParts) MarsWorld.IceDrillParts.Always = true;
             Sfx.Play("powerup", 0.8f); Sfx.Play("hum", 0.6f, 1.2f);
@@ -697,8 +698,14 @@ namespace MissionMars
 
         // ================================================================== save / continue
         SaveData resume;
-        void Checkpoint(int nextMission)
+        int curCp = 2;
+        /// <summary>A new gold or silver card: save at once (same mission), so leaving the website keeps the album.</summary>
+        void SaveCards() { if (curCp > 0) Checkpoint(curCp, false); }
+        void Checkpoint(int nextMission) => Checkpoint(nextMission, true);
+        void Checkpoint(int nextMission, bool missionDone)
         {
+            curCp = nextMission;
+            if (missionDone && !QuickStart && !Game.ExploreBase) StartCoroutine(CardTip());
             if (QuickStart || Game.ExploreBase) return;
             SaveGame.Write(new SaveData
             {
@@ -706,6 +713,7 @@ namespace MissionMars
                 stars = AstroPass.I ? AstroPass.I.Stars : 0, done = AstroPass.DoneList(),
                 o2 = suit ? suit.O2 : 100, health = suit ? suit.Health : 100, dose = suit ? suit.DoseMSv : 0,
                 windowsMissed = WindowsMissed,
+                cardsGold = FactCards.Mask(FactCards.Gold), cardsSilver = FactCards.Mask(FactCards.Silver),
             });
         }
 
@@ -717,6 +725,7 @@ namespace MissionMars
             if (System.DateTime.TryParse(s.startDate, out var sd)) StartDate = sd;
             Sol = Mathf.Max(1, s.sol); WindowsMissed = s.windowsMissed;
             AstroPass.Restore(s.stars, s.done);
+            FactCards.Restore(s.cardsGold, s.cardsSilver); curCp = s.cp;
             suit.O2 = Mathf.Max(60, s.o2); suit.Health = Mathf.Max(60, s.health); suit.DoseMSv = s.dose;
             codeOk = true; lookedEarth = true;
             // mission 2 gives the shelter its power
@@ -751,7 +760,7 @@ namespace MissionMars
                 suit.Add(new Item("HANDDRILL", "Hand ice drill", "drill", HC.Cyan));
                 if (MarsWorld.RackDrill) MarsWorld.RackDrill.SetActive(false);
                 if (MarsWorld.HandDrillRack) MarsWorld.HandDrillRack.enabled = false;
-                drillOn = true; if (MarsWorld.IceDrillParts) MarsWorld.IceDrillParts.Always = true;
+                drillOn = true; drillCalibrated = true; if (MarsWorld.IceDrillParts) MarsWorld.IceDrillParts.Always = true;
                 WireMine();
             }
             if (s.cp >= 6) { ateMeal = true; farmWired = true; MarsWorld.SocketOn(MarsWorld.FarmSocket); }
@@ -831,6 +840,9 @@ namespace MissionMars
             // the game always starts in the MORNING; then the Sun moves and night comes (1 sol = 14 minutes of play)
             Game.Sky.TimeOfDay = 0.3f; Game.Sky.Apply();
             Greenhouse.HasPower = () => farmWired;
+            Greenhouse.BeforeLights = () => Quiz.Calibrate("THE LED GROW LIGHTS", Quiz.Plants, "plants");
+            CardView.Create();
+            if (!Game.ExploreBase) { FactCards.Build(); FactCards.Changed = SaveCards; }
             AudioManager.I.Wind = AudioManager.I.Loop("wind", 0.35f);
         }
 
@@ -895,9 +907,27 @@ namespace MissionMars
             if (lookedEarth) yield return new WaitForSeconds(1.5f);
             { var nl = NasaLive.I; if (nl) yield return hud.SayWait($"NASA's JPL says Earth is {nl.DistanceText} away from us TODAY. Even light needs {nl.LightMinutes:0} minutes to get there!", 5); }
             hud.Toast("PRESS  V", "See your astronaut from behind, like in a game camera. The mouse wheel zooms.", "play", HC.Cyan);
+            StartCoroutine(FirstCardTip());
         }
 
         static IEnumerator RunThen(IEnumerator co, System.Action then) { yield return co; then(); }
+        // NOVA tells about the NASA fact cards only at calm moments (never in the middle of action)
+        IEnumerator FirstCardTip()
+        {
+            yield return new WaitForSeconds(6f);
+            while (busy || UIState.Modal || hud.Talking) yield return null;
+            hud.Say("See that golden light? It is a NASA FACT CARD! There are 8 of them. Answer their questions to unlock real UPGRADES. Press C to see your album.", 7);
+        }
+        IEnumerator CardTip()
+        {
+            yield return new WaitForSeconds(4f);
+            while (busy || UIState.Modal || hud.Talking || UIState.Cinematic) yield return new WaitForSeconds(0.5f);
+            if (!player) yield break;
+            var c = FactCards.Nearest(player.transform.position); int i = FactCards.IndexOf(c); if (i < 0) yield break;
+            hud.Say($"Mission done! Want an upgrade? I can see a glowing NASA card {FactCards.All[i].Where}.", 5);
+        }
+        /// <summary>A machine asks its calibration question, then switches on.</summary>
+        IEnumerator CalibrateThen(string machine, Puzzle pz, string id, System.Action then) { yield return Quiz.Calibrate(machine, pz, id); then(); }
         /// <summary>A pause in a film that ends at once when the player skips the film.</summary>
         static IEnumerator FilmWait(float s) { float t = 0; while (t < s && !Cinema.SkipFilm) { t += Time.deltaTime; yield return null; } }
         IEnumerator Lids(float a, float b, float d)
@@ -1002,10 +1032,10 @@ namespace MissionMars
                 yield return null;
             }
             // now the battery inside
-            Quiz.Attach(MarsWorld.BatteryPlug, "battery", "The battery", Quiz.Battery);
             bool plugged = false, on = false;
             MarsWorld.BatteryPlug.enabled = true;
-            MarsWorld.BatteryPlug.OnUse = () => { if (plugged) return; plugged = true; MarsWorld.BatteryPlug.enabled = false; MarsWorld.Cable.SetActive(true); Sfx.Play("build", 0.7f); };
+            bool calibrating = false;
+            MarsWorld.BatteryPlug.OnUse = () => { if (plugged || calibrating) return; calibrating = true; StartCoroutine(CalibrateThen("THE BATTERY", Quiz.Battery, "battery", () => { calibrating = false; plugged = true; MarsWorld.BatteryPlug.enabled = false; MarsWorld.Cable.SetActive(true); Sfx.Play("build", 0.7f); })); };
             hud.Say("All 3 cables carry power from the Sun now! Go into the shelter and plug in the BATTERY.", 4);
             while (!plugged)
             {
@@ -1416,7 +1446,8 @@ namespace MissionMars
             MarsWorld.MoxieCrate.OnUse = () => TryPickMachine("MOXIE", "MOXIE Oxygen Maker", "air", HC.Cyan, MarsWorld.MoxieCrate, wpMoxie);
             MarsWorld.WaterCrate.OnUse = () => TryPickMachine("ICE", "Ice-to-Water Machine", "water", new Color(0.5f, 0.7f, 1f), MarsWorld.WaterCrate, wpWater);
             MarsWorld.MoxieSlot.enabled = true; MarsWorld.WaterSlot.enabled = true;
-            MarsWorld.MoxieSlot.OnUse = () => { if (suit.Has("MOXIE")) { suit.Remove("MOXIE"); moxieHome = true; StartCoroutine(InstallMoxie()); } else hud.Say("We need to bring MOXIE from the crash site first."); };
+            bool moxieCal = false;
+            MarsWorld.MoxieSlot.OnUse = () => { if (moxieCal) return; if (suit.Has("MOXIE")) { moxieCal = true; StartCoroutine(CalibrateThen("MOXIE", Quiz.Moxie, "moxie", () => { moxieCal = false; suit.Remove("MOXIE"); moxieHome = true; StartCoroutine(InstallMoxie()); })); } else hud.Say("We need to bring MOXIE from the crash site first."); };
             MarsWorld.WaterSlot.OnUse = () => { if (suit.Has("ICE")) { suit.Remove("ICE"); waterHome = true; StartCoroutine(InstallWater()); } else hud.Say("We need to bring the Ice-to-Water machine from the crash site first."); };
             float tipT = 0;
             while (!(moxieHome && waterHome))
@@ -1630,7 +1661,7 @@ namespace MissionMars
             var wind = FX.Make("StormWind", player.transform.position, player.transform, FX.Alpha, ps =>
             {
                 var m = ps.main; m.startLifetime = 1.6f; m.startSpeed = 0; m.startSize = new ParticleSystem.MinMaxCurve(2f, 6f); m.maxParticles = 900;
-                m.startColor = new Color(0.75f, 0.45f, 0.28f, 0.5f); m.simulationSpace = ParticleSystemSimulationSpace.World;
+                m.startColor = Color.Lerp(new Color(0.16f, 0.12f, 0.11f, 0.5f), new Color(0.75f, 0.45f, 0.28f, 0.5f), Game.Sky ? Game.Sky.Day : 1f); // dark dust at night m.simulationSpace = ParticleSystemSimulationSpace.World;
                 var e = ps.emission; e.rateOverTime = 360;
                 var s = ps.shape; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(40, 8, 40); s.position = new Vector3(0, 3, 0);
                 var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(18, 30); v.y = new ParticleSystem.MinMaxCurve(-1, 1); v.z = new ParticleSystem.MinMaxCurve(4, 9);
@@ -1638,7 +1669,7 @@ namespace MissionMars
             var streaks = FX.Make("StormStreaks", player.transform.position, player.transform, FX.Add, ps =>
             {
                 var m = ps.main; m.startLifetime = 0.6f; m.startSpeed = 0; m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f); m.maxParticles = 1200;
-                m.startColor = new Color(1f, 0.7f, 0.45f, 0.35f); m.simulationSpace = ParticleSystemSimulationSpace.World;
+                m.startColor = new Color(1f, 0.7f, 0.45f, 0.35f * (Game.Sky ? Mathf.Lerp(0.15f, 1f, Game.Sky.Day) : 1f)); // the glowing streaks almost vanish at night m.simulationSpace = ParticleSystemSimulationSpace.World;
                 var e = ps.emission; e.rateOverTime = 900;
                 var s = ps.shape; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(30, 6, 30); s.position = new Vector3(0, 2, 0);
                 var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(35, 50); v.y = new ParticleSystem.MinMaxCurve(-2, 0); v.z = new ParticleSystem.MinMaxCurve(6, 12);
