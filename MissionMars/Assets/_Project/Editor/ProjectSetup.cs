@@ -210,7 +210,7 @@ namespace MissionMars.EditorTools
 
     public class TexImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 6; // bump to reimport textures when these rules change
+        public override uint GetVersion() => 7; // bump to reimport textures when these rules change
 
         static readonly System.Text.RegularExpressions.Regex ModelTex = new System.Text.RegularExpressions.Regex(@"_\d+_(color|normal|mr|occlusion|emissive)\.(jpg|png)$");
 
@@ -253,13 +253,16 @@ namespace MissionMars.EditorTools
                 return;
             }
             ti.mipmapEnabled = true; ti.anisoLevel = 4;
-            bool hero = System.Text.RegularExpressions.Regex.IsMatch(assetPath, "MarsBase|Plantation|Habitat|Weather|Comms|Bunker|MarsCave"); // buildings seen up close: keep them sharp
-            ti.maxTextureSize = hero ? 2048 : 1024;
+            // buildings seen up close and the team's own models (cockpit, lander, plants...): keep them sharp
+            bool hero = assetPath.Contains("/Paid/") || assetPath.Contains("Helmet") ||
+                        System.Text.RegularExpressions.Regex.IsMatch(assetPath, "MarsBase|Plantation|Habitat|Weather|Comms|Bunker|MarsCave");
+            bool globe = assetPath.Contains("SF_Mars"); // the whole planet fills the screen in space: 4096 px
+            ti.maxTextureSize = globe ? 4096 : hero ? 2048 : 1024;
             ti.textureCompression = TextureImporterCompression.Compressed;
             bool alpha = ti.DoesSourceTextureHaveAlpha();
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "WebGL", overridden = true, maxTextureSize = hero ? 2048 : role == "color" ? 1024 : 512,
+                name = "WebGL", overridden = true, maxTextureSize = globe ? 4096 : hero ? 2048 : role == "color" ? 1024 : 512,
                 format = alpha ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
                 crunchedCompression = true, compressionQuality = 60,
             });
