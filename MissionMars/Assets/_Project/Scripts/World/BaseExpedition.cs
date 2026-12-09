@@ -141,6 +141,7 @@ namespace MissionMars
             var face=ProcMesh.Prim(PrimitiveType.Cube,"Power meter",post,new Vector3(0,1.6f,0),new Vector3(1.5f,.62f,.12f),R.Panel);
             powerMeter=Sign(post,new Vector3(0,1.61f,.075f),"",180);
             meterUse=Interactable.Add(face,"Inspect","Photovoltaic output",Solar);
+            MarsWorld.BuildRoverChargePad(post.position, post.position + Vector3.up * .2f);
             Computers.PowerPlanOk+=Reserve;
         }
         void OnDestroy(){Computers.PowerPlanOk-=Reserve; if(I==this)I=null;}

@@ -43,7 +43,8 @@ namespace MissionMars
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name;
-                if (n.StartsWith("Ice pick") || n.StartsWith("Lighting breaker")) { t.gameObject.SetActive(false); continue; } // not used any more
+                if (n.StartsWith("Ice pick") || n.StartsWith("Lighting breaker") || n.StartsWith("Dusty ice seam")) { t.gameObject.SetActive(false); continue; } // not used any more (no hand digging: the AUTO DRILL finds the ice)
+                if (n.StartsWith("Tunnel steelwork")) NoShelves(t);
                 if (n.StartsWith("Excavated rock") || n.StartsWith("Tunnel steelwork"))
                     foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 else if (n.StartsWith("Dusty ice seam") || n.StartsWith("Main ice seam"))
@@ -75,6 +76,44 @@ namespace MissionMars
             MarsWorld.LightMine(true);
             mine.SetActive(false);
             return true;
+        }
+
+/// <summary>The two grey SHELVES (flat "tables" about 0.85 m high along the walls, 5 m and 8 m into the tunnel) are not
+        /// used: their two boxes are taken out of the steelwork mesh (found by where they are; glTF x is mirrored in Unity,
+        /// so both sides are checked).</summary>
+        static void NoShelves(Transform steel)
+        {
+            var boxes = new[] { new Vector4(-2.64f, 4.91f, -1.91f, 5.89f), new Vector4(0.08f, 7.91f, 0.81f, 8.89f) }; // x0, z0, x1, z1 (file space)
+            bool In(Vector3 v)
+            {
+                if (v.y < 0.75f || v.y > 0.92f) return false;
+                foreach (var bx in boxes)
+                    foreach (float sx in new[] { 1f, -1f })
+                    {
+                        float x0 = Mathf.Min(bx.x * sx, bx.z * sx) - 0.03f, x1 = Mathf.Max(bx.x * sx, bx.z * sx) + 0.03f;
+                        if (v.x >= x0 && v.x <= x1 && v.z >= bx.y - 0.03f && v.z <= bx.w + 0.03f) return true;
+                    }
+                return false;
+            }
+            foreach (var mf in steel.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = mf.sharedMesh; if (!mesh || !mesh.isReadable) { Debug.Log("[IceTunnel] steelwork mesh not readable: shelves stay"); continue; }
+                var vs = mesh.vertices; Mesh copy = null; int cut = 0;
+                for (int sm = 0; sm < mesh.subMeshCount; sm++)
+                {
+                    var tri = mesh.GetTriangles(sm); var keep = new List<int>(tri.Length);
+                    for (int i = 0; i < tri.Length; i += 3)
+                    {
+                        if (In(vs[tri[i]]) && In(vs[tri[i + 1]]) && In(vs[tri[i + 2]])) { cut++; continue; }
+                        keep.Add(tri[i]); keep.Add(tri[i + 1]); keep.Add(tri[i + 2]);
+                    }
+                    if (keep.Count == tri.Length) continue;
+                    if (!copy) { copy = Object.Instantiate(mesh); copy.name = mesh.name + " (no shelves)"; }
+                    copy.SetTriangles(keep, sm);
+                }
+                if (copy) mf.sharedMesh = copy;
+                Debug.Log($"[IceTunnel] shelves removed: {cut} triangles");
+            }
         }
 
         static void BuildInCode()

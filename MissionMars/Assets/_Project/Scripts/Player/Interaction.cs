@@ -12,6 +12,8 @@ namespace MissionMars
         public float Range = 3.6f;
         public Action OnUse;
         public bool Highlight = true;
+        /// <summary>Optional: may the player use it from where they stand now? (the shelter door: only from the front, not from the roof)</summary>
+        public Func<bool> Allowed;
         Renderer[] rends; MaterialPropertyBlock mpb;
 
         public static Interactable Add(GameObject g, string verb, string label, Action onUse, float hold = 0, bool addCollider = true)
@@ -51,7 +53,7 @@ namespace MissionMars
             foreach (var h in hits)
             {
                 var it = h.collider.GetComponentInParent<Interactable>();
-                if (!it || !it.enabled || !it.gameObject.activeInHierarchy) continue;
+                if (!it || !it.enabled || !it.gameObject.activeInHierarchy || (it.Allowed != null && !it.Allowed())) continue;
                 // a big zone you are standing INSIDE (like the mine shaft) reports distance 0: give it low priority,
                 // so the thing you are really looking at (a socket, a button) wins
                 float d = h.distance <= 0f ? 3.0f : h.distance;

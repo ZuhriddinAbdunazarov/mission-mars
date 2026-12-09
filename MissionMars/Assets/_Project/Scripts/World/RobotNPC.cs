@@ -37,6 +37,7 @@ namespace MissionMars
         {
             if (MarsTerrain.Normal(p.x, p.z).y < 0.93f) return false;           // too steep
             if (Vector2.Distance(new Vector2(p.x, p.z), MarsWorld.PadXZ) < 18f) return false; // not under the rocket
+            if (ChargePad.I && Vector2.Distance(new Vector2(p.x, p.z), new Vector2(ChargePad.I.Spot.x, ChargePad.I.Spot.z)) < 20f) return false; // never round the rover CHARGING PAD (it got in the way)
             foreach (var c in Physics.OverlapSphere(p + Vector3.up * 1.6f, r, ~0, QueryTriggerInteraction.Ignore))
                 if (!(c is TerrainCollider) && !c.GetComponent<Bumpable>() && !c.GetComponentInParent<RoverNPC>() && !c.GetComponentInParent<HeliNPC>()) return false; // small rocks: the rover drives over them
             return true;

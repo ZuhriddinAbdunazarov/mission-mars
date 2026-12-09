@@ -7,9 +7,9 @@ using UnityEngine.SceneManagement;
 namespace MissionMars
 {
     /// <summary>The whole mission, start to finish:
-    /// title → launch from Earth → crash on Mars → wake up → solar storm, run to the bunker →
+    /// title → launch from Earth → soft landing on Mars → open the hatch → solar storm, run to the bunker →
     /// salvage MOXIE + ice machine → 2-year timer starts → chase rocket parts, solve puzzles → repair rocket → fly home.</summary>
-    public class Story : MonoBehaviour
+    public partial class Story : MonoBehaviour
     {
         Camera cineCam;
         PlayerController player; Survival suit; Hud hud; Screens screens; Robot bot;
@@ -50,7 +50,7 @@ namespace MissionMars
             if (Game.ExploreBase) return $"SOL {Sol}  |  MARS BASE";
             string day = Date.ToString("d MMM yyyy").ToUpper();
             if (!ClockRunning) return $"SOL {Sol}  ·  {MarsClock()}  ·  {day}";
-            return DaysLeft > 0 ? $"SOL {Sol}  ·  {day}  ·  <color={HC.Hex(HC.Cyan)}>T-{DaysLeft}</color>" : $"SOL {Sol}  ·  <color={HC.Hex(HC.Green)}>WINDOW OPEN</color>";
+            return DaysLeft > 0 ? $"SOL {Sol}  ·  {MarsClock()}  ·  {day}" : $"SOL {Sol}  ·  <color={HC.Hex(HC.Green)}>WINDOW OPEN</color>"; // the countdown itself is on the rocket tower
         }
         public string SunText()
         {
@@ -71,16 +71,21 @@ namespace MissionMars
             // the real Mars clock: the Sun moves, day and night come and go (1 sol = 14 minutes of play)
             if (calendarOn && !Game.Paused && !UIState.Modal && !UIState.Cinematic && Game.Sky && Game.Sky.Mode != SkyMode.Space)
             {
-                Game.Sky.TimeOfDay += Time.deltaTime / SecondsPerSol;
-                if (Game.Sky.TimeOfDay >= 1f) { Game.Sky.TimeOfDay -= 1f; if (!ClockRunning) Sol++; }
+                // mission 5 (food and the night): the night WAITS for you. After 22:00 the clock stops until you go to bed; sleeping brings the morning.
+                float tod0 = Game.Sky.TimeOfDay; bool lateNight = tod0 >= 0.9167f || tod0 < 0.2f;
+                if (!(holdNight && lateNight))
+                {
+                    Game.Sky.TimeOfDay += Time.deltaTime / SecondsPerSol;
+                    if (holdNight && tod0 < 0.9167f && Game.Sky.TimeOfDay >= 0.9167f) Game.Sky.TimeOfDay = 0.9167f;
+                    if (Game.Sky.TimeOfDay >= 1f) { Game.Sky.TimeOfDay -= 1f; if (!ClockRunning) Sol++; }
+                }
             }
-            NightLamp(); BinUpdate();
+            NightLamp(); BinUpdate(); A_Tick();
             if (player && suit && suit.Active && !busy && !eating && !UIState.Modal && !UIState.Cinematic && !player.Frozen && !Game.Paused
                 && !(MarsWorld.TheRover && MarsWorld.TheRover.Driving) && (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.F))) TryEat();
             UpdateTimerHolo();
             if (Game.InMenu && SpaceSet.I && SpaceSet.I.gameObject.activeSelf && cineCam && cineCam.enabled) SpaceSet.I.MenuTick();
             if (partsHunt && player && !busy) PartsUpdate();
-            if (iceOn && player && !busy && !inside && !UIState.Modal) IceUpdate();
             // the oxygen-leak alarm happens once, the first time you come back into the shelter during the rocket hunt
             if (partsHunt) huntTime += Time.deltaTime;
             if (partsHunt && inside && !inGreenhouse && !busy && !Hazard && !leakDone && huntTime > 40 && MarsWorld.PowerOn && suit && suit.MoxieOn)
@@ -186,11 +191,11 @@ namespace MissionMars
             bot.gameObject.SetActive(false); // NOVA waits at the top of the shaft
             suit.Underground = true; inMine = true;
             if (player.HelmetLamp) { player.HelmetLamp.intensity = 4f; player.HelmetLamp.range = 16f; } // only your helmet lamp shines in the dark
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.04f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0f, 0.5f);
             yield return new WaitForSeconds(0.5f);
             yield return Cinema.I.FromBlack(0.6f);
             player.Frozen = false; busy = false;
-            if (!mineTold) { mineTold = true; hud.Say("We are UNDER the ground now! The rock above blocks the space radiation. Take the HAND DRILL from the TOOL RACK, then the big AUTOMATIC DRILL at the end of the tunnel does the hard work.", 6); }
+            if (!mineTold) { mineTold = true; hud.Say("We are UNDER the ground now! The rock above blocks the space radiation. The AUTOMATIC ICE DRILL at the end of the tunnel finds ice under the floor with RADAR, drives there and drills it out by itself. Switch it on!", 6); }
         }
         /// <summary>The mine is pitch dark until you turn on the work lights.</summary>
         void MineBrightness() { Game.Sky.Mode = SkyMode.Interior; Game.Sky.InteriorBright = MarsWorld.MineLit ? 0.9f : 0.06f; Game.Sky.Apply(); }
@@ -207,7 +212,7 @@ namespace MissionMars
             bot.Teleport(MarsWorld.MineOutside + new Vector3(1.5f, 2, 1.5f)); bot.gameObject.SetActive(true);
             suit.Underground = false; inMine = false;
             if (player.HelmetLamp) player.HelmetLamp.intensity = 0;
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.35f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, CalmWind, 0.5f);
             yield return new WaitForSeconds(0.3f);
             yield return Cinema.I.FromBlack(0.5f);
             player.Frozen = false; busy = false;
@@ -265,26 +270,29 @@ namespace MissionMars
         void UseAutoDrill()
         {
             if (!mineWired) { hud.Say("The AUTOMATIC ICE DRILL has no power! Lay a CABLE from the solar JUNCTION BOX to the ICE MINE socket, up at the winch.", 5); Sfx.Play("error", 0.5f); return; }
-            if (drillOn) { hud.Say(iceBin > 0 ? $"The drill is working. {iceBin} ice blocks are in the ICE BIN next to it: take them!" : "The drill is working day and night. Every 30 seconds it drops a block of ice into the ICE BIN.", 4); return; }
+            if (drillOn) { if (iceBin > 0) TakeFromBin(); else hud.Say("The drill is working! Its radar shows where the ice is (X across the tunnel, Y along it). Wait: every ice core it drills pops into its TRAILER.", 5); return; }
             if (!drillCalibrated) { if (!drillCalibrating) { drillCalibrating = true; StartCoroutine(CalibrateThen("THE AUTOMATIC ICE DRILL", Quiz.Ice, "drill", () => { drillCalibrating = false; drillCalibrated = true; UseAutoDrill(); })); } return; }
             drillOn = true; binT = 0;
             if (MarsWorld.IceDrillParts) MarsWorld.IceDrillParts.Always = true;
             Sfx.Play("powerup", 0.8f); Sfx.Play("hum", 0.6f, 1.2f);
-            if (MarsWorld.DrillUse) { MarsWorld.DrillUse.HoldTime = 0; MarsWorld.DrillUse.Verb = "Check"; MarsWorld.DrillUse.Label = "the AUTOMATIC ICE DRILL"; }
-            hud.Toast("AUTOMATIC ICE DRILL: ON", "It works by itself, day and night. Collect the ice from the ICE BIN.", "drill", HC.Cyan);
+            if (MarsWorld.DrillUse) { MarsWorld.DrillUse.HoldTime = 0; MarsWorld.DrillUse.Verb = "Take the ice from"; MarsWorld.DrillUse.Label = "the AUTOMATIC ICE DRILL"; }
+            hud.Toast("AUTOMATIC ICE DRILL: ON", "Its radar finds ice under the floor. It drives there, drills, and the ice core pops into its TRAILER.", "drill", HC.Cyan);
             AstroPass.Award("autodrill", "Started the automatic ice drill", 2);
-            hud.Say("Drilling frozen ground is slow, so real missions plan machines that work by themselves all the time. Every 30 seconds a block of ice drops into the ICE BIN!", 6);
+            hud.Say("Look at its screen: RADAR finds ice under the ground, like NASA's Perseverance rover does with its radar RIMFAX. The numbers say WHERE: X across the tunnel, Y along it. Real missions plan machines that dig by themselves all the time!", 8);
         }
         void TakeFromBin()
         {
-            if (iceBin <= 0) { hud.Say(drillOn ? "The bin is empty. Wait a little: the drill drops a new block every 30 seconds." : "The bin is empty. Switch on the AUTOMATIC ICE DRILL first.", 4); return; }
+            if (iceBin <= 0) { hud.Say(drillOn ? "The trailer is empty. Wait a little: the drill is finding and drilling the next ice." : "The trailer is empty. Switch on the AUTOMATIC ICE DRILL first.", 4); return; }
             if (!suit.Add(new Item("ICEBLOCK", "Dusty Mars ice", "water", new Color(0.65f, 0.9f, 1f), false, iceBin, true))) { hud.Say("Your bag is full!"); return; }
             int n = iceBin; iceBin = 0; MarsWorld.ShowBin(0); dugIce += n;
             Sfx.Play("pickup", 0.8f, 1.3f);
-            hud.Toast($"{n} ICE BLOCKS FROM THE BIN", $"{IceCount()} in your bag. Melt them in the WATER MACHINE at home!", "water", HC.Cyan);
+            hud.Toast($"{n} ICE CORES FROM THE TRAILER", $"{IceCount()} in your bag. Melt them in the WATER MACHINE at home!", "water", HC.Cyan);
         }
         void BinUpdate()
-        {   // the drill works even when you are not in the mine (24/7)
+        {   // the drill works even when you are not in the mine (24/7). In the mine you SEE it work (IceDrillBot)
+            if (IceDrillBot.OnCore == null) { IceDrillBot.OnCore = () => { if (iceBin < BinMax) { iceBin++; MarsWorld.ShowBin(iceBin); } }; IceDrillBot.CanWork = () => drillOn && iceBin < BinMax && !Game.Paused; }
+            if (IceDrillBot.I) IceDrillBot.I.DrillSeconds = Upgrades.Has("drill") ? 6f : 9f;
+            if (inMine && IceDrillBot.I) return;
             if (!drillOn || Game.Paused || iceBin >= BinMax) return;
             binT += Time.deltaTime;
             if (binT >= BinSeconds) { binT -= BinSeconds; iceBin++; MarsWorld.ShowBin(iceBin); if (inMine) Sfx.Play("thud", 0.4f, 1.6f); }
@@ -294,12 +302,12 @@ namespace MissionMars
             if (MarsWorld.MineDoor) MarsWorld.MineDoor.OnUse = UseMineDoor;
             if (MarsWorld.MineExit) MarsWorld.MineExit.OnUse = () => { if (!busy) StartCoroutine(ExitMine()); };
             foreach (var c in MarsWorld.ChainPieces) { var cc = c; if (cc) cc.OnUse = () => PickUpChain(cc); }
-            if (MarsWorld.HandDrillRack) MarsWorld.HandDrillRack.OnUse = TakeHandDrill;
+            // (no hand drill any more)
             if (MarsWorld.IceBin) MarsWorld.IceBin.OnUse = TakeFromBin;
             if (MarsWorld.DrillUse)
             {
                 MarsWorld.DrillUse.OnUse = UseAutoDrill;
-                if (!drillOn) { MarsWorld.DrillUse.HoldTime = 0; MarsWorld.DrillUse.Verb = "Switch on"; MarsWorld.DrillUse.Label = "the AUTOMATIC ICE DRILL"; }
+                MarsWorld.DrillUse.HoldTime = 0; MarsWorld.DrillUse.Verb = drillOn ? "Take the ice from" : "Switch on"; MarsWorld.DrillUse.Label = "the AUTOMATIC ICE DRILL";
             }
         }
         void UseWaterMachine()
@@ -342,15 +350,15 @@ namespace MissionMars
             var site = IceSite(); if (!site) yield break;
             foreach (var g in MarsWorld.IceBlocks)
             {
-                if (MarsWorld.Mine && g != site) continue; // no ice blocks on the surface: Mars ice is only under the ground
+                if (g != site) continue; // Mars ice is only in the cave
                 var gg = g; gg.SetActive(true);
                 if (!gg.GetComponent<BoxCollider>()) { var bc = gg.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.center = new Vector3(0, 1f, 0); bc.size = new Vector3(3f, 2.2f, 3f); }
-                var dig = Interactable.Add(gg, "HOLD E to dig", "Mars ice", null, 1.5f);
-                dig.HoldTime = 1.5f; dig.Range = 5f; dig.OnUse = () => DigWithDrill(gg, false);
+                // (no digging by hand: the automatic drill does it)
             }
-            // every ice seam in the walls can be dug too (each one once)
+            // the ice seams in the walls are only to look at now (no hand drill)
             foreach (var w in MarsWorld.WallIce)
             {
+                if (true) continue;
                 var ww = w; if (!ww || ww.GetComponent<Interactable>()) continue;
                 var b = Util.Bounds(ww); var bc = ww.GetComponent<BoxCollider>(); if (!bc) { bc = ww.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.center = ww.transform.InverseTransformPoint(b.center); var ls = ww.transform.lossyScale; bc.size = new Vector3(Mathf.Max(b.size.x, 1.2f) / ls.x, Mathf.Max(b.size.y, 1.2f) / ls.y, Mathf.Max(b.size.z, 1.2f) / ls.z); }
                 var dg = Interactable.Add(ww, "HOLD E to dig", "Mars ice", null, 1.2f);
@@ -360,9 +368,9 @@ namespace MissionMars
             WireMine(); WireCables();
             foreach (var c in MarsWorld.ChainPieces) if (c) c.gameObject.SetActive(true);
             if (site.GetComponent<Interactable>()) Quiz.Attach(site.GetComponent<Interactable>(), "ice", "Mars ice", Quiz.Ice);
-            guide.Mission(4, "ice", "ICE UNDER THE GROUND", "Find 3 CHAIN PIECES on the map", "Fix the WINCH at the ice mine", "Ride down, take the HAND DRILL",
-                "Start the AUTO DRILL, get 2 ice", "Melt the ice at the SHELTER", "DRINK the clean water");
-            yield return hud.SayWait("On Mars, water is FROZEN and hides UNDER the ground: the air is so thin that ice in the open turns into gas. Our ICE MINE can help, but its winch chain broke in the crash!", 6);
+            guide.Mission(4, "ice", "ICE UNDER THE GROUND", "Find 3 CHAIN PIECES on the map", "Fix the WINCH at the ice mine", "Ride down into the ICE MINE",
+                "Start the AUTO DRILL, wait for 2 ice", "Melt the ice at the SHELTER", "DRINK the clean water");
+            yield return Brief("On Mars, water is FROZEN and hides UNDER the ground: the air is so thin that ice in the open turns into gas. Our ICE MINE can help, but its winch chain is broken!");
             System.Func<Vector3> mineDoor = () => MarsWorld.MineOutside;
             while (!drankIce)
             {
@@ -384,16 +392,14 @@ namespace MissionMars
                     guide.Focus(1, "You have all 3 chain pieces! Go to the ICE MINE and press E at the shaft to fix the winch.", () => MarsWorld.MineDoor.transform.position, "ICE MINE");
                 else if (!inMine)
                     guide.Focus(2, "The winch works and the mine has power! Press E at the ICE MINE shaft to ride down.", () => MarsWorld.MineDoor.transform.position, "ICE MINE", mineDoor);
-                else if (!HasHandDrill && MarsWorld.HandDrillRack)
-                    guide.Focus(2, "Take the HAND ICE DRILL from the TOOL RACK next to the cage (press E).", () => MarsWorld.HandDrillRack.transform.position, "TOOL RACK");
                 else if (!mineWired)
-                    guide.Focus(3, $"HOLD E on the dusty ice in the walls to drill it out. (The AUTO DRILL needs a power cable first.) You have {have} of 2.", () => NearestWallIce(site), "ICE");
+                    guide.Focus(3, "The AUTO DRILL has no power! Lay a cable from the JUNCTION BOX to the ICE MINE socket up at the winch.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
                 else if (!drillOn && MarsWorld.DrillUse)
                     guide.Focus(3, "Walk to the AUTOMATIC ICE DRILL at the end of the tunnel and press E to switch it on.", () => MarsWorld.DrillUse.transform.position, "AUTO DRILL");
                 else if (iceBin > 0 && MarsWorld.IceBin)
-                    guide.Focus(3, $"There is ice in the ICE BIN! Press E on the bin to take it. You have {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE BIN");
+                    guide.Focus(3, $"Ice in the TRAILER! Press E on the drill's trailer to take it. You have {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE TRAILER");
                 else
-                    guide.Focus(3, $"The drill drops a block into the ICE BIN every 30 seconds. Or HOLD E on the dusty ice in the walls with your hand drill. You have {have} of 2.", () => MarsWorld.IceBin ? MarsWorld.IceBin.transform.position : site.transform.position, "ICE BIN");
+                    guide.Focus(3, $"Watch the drill: its radar finds ice (X, Y), it drives there and drills. The ice core pops into its TRAILER. You have {have} of 2.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
                 yield return null;
             }
             guide.Complete();
@@ -403,8 +409,10 @@ namespace MissionMars
 
         // ================================================================== solar panels and power cables (missions 2, 4 and 5)
         bool slept, panelsClean;
+        /// <summary>Mission 5: the clock stops in the late night until you sleep (so you never go to bed in the daylight).</summary>
+        bool holdNight, nightPlanned, nightPhase;
         int panelsDone, cablesDone; bool cableActive; Interactable cableTarget, cableGoal;
-        bool shelterWired, farmWired, mineWired;
+        bool shelterWired, farmWired, mineWired, chargerWired;
         LineRenderer cableLine; readonly List<Vector3> cablePts = new List<Vector3>();
         readonly HashSet<GameObject> cleanSet = new HashSet<GameObject>();
 
@@ -412,14 +420,16 @@ namespace MissionMars
         {
             if (!p || cleanSet.Contains(p)) return;
             cleanSet.Add(p); panelsDone = cleanSet.Count; suit.Work(0.6f);
-            MarsWorld.DustPanel(p, false); FX.DustBlast(p.transform.position + Vector3.up * 0.8f, 0.6f); Sfx.Play("whoosh", 0.4f, 1.5f);
+            var pdust = PanelDust.Get(p); if (pdust) pdust.StartCoroutine(pdust.FadeAway(0.6f)); // the last dust blows away
+            FX.DustBlast(p.transform.position + Vector3.up * 1.2f, 0.35f); Sfx.Play("success", 0.35f, 1.3f);
+            var pi = p.GetComponent<Interactable>(); if (pi) { pi.Verb = "Clean!"; pi.Label = "this SOLAR PANEL"; }
             int all = MarsWorld.SolarField.Count;
             hud.Toast($"PANEL CLEAN: {panelsDone} OF {all}", panelsDone < all ? $"Power from the Sun: {Mathf.RoundToInt(100f * panelsDone / all)}%. Next panel!" : "All clean! Clean panels make about 3 times more power than dusty ones.", "sun", HC.Cyan);
             if (panelsDone >= all) { panelsClean = true; AstroPass.Award("clean", "Cleaned every solar panel", 2); }
         }
         int RollsFor(Interactable s) => s == MarsWorld.ShelterSocket ? 2 : 1;
-        string SocketName(Interactable s) => s == MarsWorld.ShelterSocket ? "SHELTER" : s == MarsWorld.MineSocket ? "ICE MINE" : "PLANTATION";
-        bool Wired(Interactable s) => s == MarsWorld.ShelterSocket ? shelterWired : s == MarsWorld.MineSocket ? mineWired : farmWired;
+        string SocketName(Interactable s) => s == MarsWorld.ShelterSocket ? "SHELTER" : s == MarsWorld.MineSocket ? "ICE MINE" : s == MarsWorld.ChargerSocket ? "ROVER CHARGER" : "PLANTATION";
+        bool Wired(Interactable s) => s == MarsWorld.ShelterSocket ? shelterWired : s == MarsWorld.MineSocket ? mineWired : s == MarsWorld.ChargerSocket ? chargerWired : farmWired;
         /// <summary>Show the cable rolls from..to-1 (nearest the shelter first).</summary>
         void ShowRolls(int from, int to)
         {
@@ -434,12 +444,23 @@ namespace MissionMars
         void WireCables()
         {
             if (MarsWorld.Junction) MarsWorld.Junction.OnUse = UseJunction;
-            foreach (var s in new[] { MarsWorld.ShelterSocket, MarsWorld.MineSocket, MarsWorld.FarmSocket }) { var ss = s; if (ss) ss.OnUse = () => UseSocket(ss); }
+            if (LanderPower.I && LanderPower.I.Outlet) LanderPower.I.Outlet.OnUse = UseLanderOutlet;
+            foreach (var s in new[] { MarsWorld.ShelterSocket, MarsWorld.MineSocket, MarsWorld.FarmSocket, MarsWorld.ChargerSocket }) { var ss = s; if (ss) ss.OnUse = () => UseSocket(ss); }
         }
-        void UseJunction()
+        /// <summary>The ROVER CHARGER cable starts at the OLD LANDER's power box: its solar wings charge the rover.</summary>
+        bool ChargerFromLander => LanderPower.I && LanderPower.I.Outlet;
+        void UseLanderOutlet()
+        {
+            if (cableActive) { hud.Say($"You are already laying a cable! Take it to the {SocketName(cableTarget)} socket.", 4); return; }
+            if (cableGoal != MarsWorld.ChargerSocket || Wired(MarsWorld.ChargerSocket)) { hud.Say(chargerWired ? "The lander already powers the rover charger." : "This box powers only the ROVER CHARGER. Lay the other cables first: they start at the JUNCTION BOX by the solar panels.", 5); return; }
+            UseJunction(true);
+        }
+        void UseJunction() => UseJunction(false);
+        void UseJunction(bool fromLander)
         {
             if (cableActive) { hud.Say($"You are already laying a cable! Take it to the {SocketName(cableTarget)} socket.", 4); return; }
             var target = cableGoal;
+            if (!fromLander && target == MarsWorld.ChargerSocket && ChargerFromLander && !Wired(target)) { hud.Say("The ROVER CHARGER gets its power from our OLD LANDER's solar wings! Press E on the LANDER POWER BOX next to the lander.", 5); return; }
             if (!target || Wired(target)) { hud.Say("No new cable is needed right now. The cables carry power from the Sun.", 4); return; }
             if (!panelsClean) { hud.Say("Clean all the solar panels first: dusty panels make almost no power.", 4); return; }
             int need = RollsFor(target), have = suit.CountOf("CABLE");
@@ -452,9 +473,9 @@ namespace MissionMars
                 cableLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             else { var g = Instantiate(cableLine.gameObject, MarsWorld.Root.transform); cableLine = g.GetComponent<LineRenderer>(); } // the old cable stays on the ground
-            cablePts.Clear(); cablePts.Add(MarsWorld.JunctionPoint); cablePts.Add(GroundAt(player.transform.position)); DrawCable();
+            cablePts.Clear(); cablePts.Add(fromLander ? LanderPower.I.OutletPoint : MarsWorld.JunctionPoint); cablePts.Add(GroundAt(player.transform.position)); DrawCable();
             Sfx.Play("click", 0.7f, 0.8f);
-            hud.Toast("CABLE CONNECTED TO THE PANELS", $"Walk to the {SocketName(target)} socket. The cable unrolls behind you.", "power", HC.Cyan);
+            hud.Toast(fromLander ? "CABLE CONNECTED TO THE LANDER" : "CABLE CONNECTED TO THE PANELS", $"Walk to the {SocketName(target)} socket. The cable unrolls behind you.", "power", HC.Cyan);
         }
         void UseSocket(Interactable socket)
         {
@@ -462,9 +483,9 @@ namespace MissionMars
             if (!cableActive || cableTarget != socket) { hud.Say(cableActive ? "This cable goes to the other socket! Follow the arrow." : "No cable yet! Start a cable at the JUNCTION BOX next to the solar panels.", 4); return; }
             cablePts.Add(MarsWorld.SocketPoint(socket)); DrawCable();
             cableActive = false; cablesDone++; MarsWorld.SocketOn(socket);
-            if (socket == MarsWorld.ShelterSocket) shelterWired = true; else if (socket == MarsWorld.MineSocket) mineWired = true; else farmWired = true;
+            if (socket == MarsWorld.ShelterSocket) shelterWired = true; else if (socket == MarsWorld.MineSocket) mineWired = true; else if (socket == MarsWorld.ChargerSocket) { chargerWired = true; if (ChargePad.I) ChargePad.I.SetPowered(true, false); } else farmWired = true;
             Sfx.Play("powerup", 0.8f); Sfx.Play("build", 0.6f);
-            string what = socket == MarsWorld.ShelterSocket ? "The Sun can charge the shelter battery now." : socket == MarsWorld.MineSocket ? "The automatic ice drill in the mine has power now." : "The LED grow lamps get power from the Sun now.";
+            string what = socket == MarsWorld.ShelterSocket ? "The Sun can charge the shelter battery now." : socket == MarsWorld.MineSocket ? "The automatic ice drill in the mine has power now." : socket == MarsWorld.ChargerSocket ? "The lander's solar wings power the charger now. Park the rover on the green pad: it charges by itself." : "The LED grow lamps get power from the Sun now.";
             hud.Toast($"{SocketName(socket)}: SOLAR POWER CONNECTED!", what, "power", HC.Green);
             AstroPass.Award("cable_" + SocketName(socket).Replace(" ", "").ToLower(), "Laid a power cable", 1);
         }
@@ -485,6 +506,8 @@ namespace MissionMars
             Interactable nr = null; float bd = 1e9f; foreach (var r in MarsWorld.CableRolls) if (r && r.gameObject.activeSelf) { float d = Dist(r.transform.position); if (d < bd) { bd = d; nr = r; } }
             if (!cableActive && have < need && nr)
                 guide.Focus(findRow, need == 1 ? "Find a CABLE ROLL: follow the orange light beam." : $"Find the CABLE ROLLS: follow the orange light beams. You have {have} of {need}.", () => nr.transform.position, "CABLE ROLL", () => MarsWorld.BunkerOutside);
+            else if (!cableActive && goal == MarsWorld.ChargerSocket && ChargerFromLander)
+                guide.Focus(layRow, "Press E on the POWER BOX next to our OLD LANDER: its solar wings will charge the rover.", () => LanderPower.I.Outlet.transform.position, "LANDER POWER BOX", () => MarsWorld.BunkerOutside);
             else if (!cableActive)
                 guide.Focus(layRow, "Press E on the JUNCTION BOX next to the solar panels to connect a new cable.", () => MarsWorld.Junction.transform.position, "JUNCTION BOX", () => MarsWorld.BunkerOutside);
             else
@@ -496,9 +519,10 @@ namespace MissionMars
         {
             var gh = Greenhouse.I; if (!gh || !MarsWorld.GreenhouseDoor) yield break;
             WireCables();
-            guide.Mission(5, "food", "FOOD AND THE NIGHT", "Grow potatoes: LIGHTS and WATER", "HARVEST: 3 times on each bed",
+            guide.Mission(5, "food", "FOOD AND THE NIGHT", "Grow food: LIGHTS, SEEDS, WATER", "HARVEST: 3 times on each bed",
                 "WASH them at the SINK", "FOOD MACHINE: make puree", "EAT it: press F or right mouse", "Plan the night power, then SLEEP");
-            yield return hud.SayWait("Astronauts can't bring food for years. They must GROW it! Our PLANTATION is buried under Mars soil, safe from radiation, and it has power now. Let's grow potatoes!", 5);
+            holdNight = true; nightPlanned = false; nightPhase = false;
+            yield return Brief("Astronauts can't bring food for years. They must GROW it! Our PLANTATION is buried under Mars soil, safe from radiation, and it has power now. Let's grow potatoes!");
             ateMeal = false;
             System.Func<Vector3> shelter = () => MarsWorld.BunkerOutside;
             while (!ateMeal)
@@ -506,7 +530,7 @@ namespace MissionMars
                 if (suit.Has("PUREE"))
                     guide.Focus(4, "Your potato puree is in your bag! Choose it (keys 1-6), then press F or the RIGHT mouse button to EAT. You can eat anywhere!");
                 else if (plateReady)
-                    guide.Focus(3, "Ding! The POTATO PUREE is on the tray of the food machine. Press E on the tray to take it.", () => MarsWorld.Plate.transform.position, "PUREE", shelter);
+                    guide.Focus(3, $"Ding! The {PlateName} is on the tray of the food machine. Press E on the tray to take it.", () => MarsWorld.Plate.transform.position, plateSauce ? "SAUCE" : "PUREE", shelter);
                 else if (cooking)
                     guide.Focus(3, "The FOOD MACHINE cooks the potatoes, mashes them into puree and fills pouches. Wait a few seconds!");
                 else if (suit.Has("WASHED"))
@@ -518,7 +542,8 @@ namespace MissionMars
                 else switch (gh.State)
                 {
                     case 0: guide.Focus(0, gh.ModelMode ? "Press E on the glowing LED switch. No sunlight comes through 2 metres of soil, so LED lamps give the light." : "Press E on a soil bed to plant the seeds.", gh.TargetPos, gh.ModelMode ? "LED SWITCH" : "SOIL BED"); break;
-                    case 1: guide.Focus(0, "Press E on the WATER PUMP. The water comes from melted Mars ice!", gh.TargetPos, "WATER PUMP"); break;
+                    case 1: if (gh.NeedsPlanting) guide.Focus(0, "PLANT the seeds: press E on the POTATO bed and on the CHILI bed.", gh.TargetPos, "SOIL BED");
+                            else guide.Focus(0, "Press E on the WATER PUMP. The water comes from melted Mars ice!", gh.TargetPos, "WATER PUMP"); break;
                     case 2: guide.Focus(0, "Wait a few seconds. The potatoes are growing!"); break;
                     case 3: guide.Focus(1, $"HARVEST! Press E on a bed 3 times, then the other bed 3 times. Picked: {gh.Picks} of {gh.PicksTotal}.", gh.TargetPos, "SOIL BED"); break;
                     default: guide.Focus(1, "Harvest the potatoes on the soil beds.", gh.TargetPos, "SOIL BED"); break;
@@ -527,6 +552,7 @@ namespace MissionMars
             }
             while (busy || UIState.Modal || eating) yield return null;
             // ---- the NIGHT: plan what the battery powers, then sleep
+            nightPhase = true;
             foreach (var p in MarsWorld.SolarField) { var it = p ? p.GetComponent<Interactable>() : null; if (it) { it.HoldTime = 0; it.Verb = "Plan the night power at"; it.Label = "the SOLAR PANELS"; it.OnUse = () => { if (Computers.I) Computers.I.OpenPower(); }; } }
             if (Game.Sky.Day > 0.3f) yield return Game.Sky.Timelapse(Game.Sky.TimeOfDay < 0.5f ? 0.76f : Mathf.Max(Game.Sky.TimeOfDay, 0.76f), 3f); // the Sun goes down
             hud.Warn("NIGHT: SOLAR PANELS STOPPED", 4, false);
@@ -539,12 +565,14 @@ namespace MissionMars
                 yield return null;
             }
             Computers.PowerPlanOk -= done;
+            nightPlanned = true;
             while (UIState.Modal) yield return null; // wait until the planner is closed
             slept = false;
             var bunk = MarsWorld.Bunk;
             if (bunk) guide.Focus(5, "Great plan! Now go into the SHELTER and press E on your bunk bed to sleep until morning.", () => bunk.transform.position, "BUNK BED", () => MarsWorld.BunkerOutside);
             else { slept = true; }
             while (!slept) yield return null;
+            holdNight = false; nightPhase = false;
             guide.Complete();
             hud.Toast("GOOD MORNING!", "Your power plan worked. The Sun is up: the solar panels charge the battery again.", "sun", HC.Cyan);
             AstroPass.Award("night", "Survived the night", 2);
@@ -584,11 +612,15 @@ namespace MissionMars
             Hazard = false;
         }
 
+        static readonly string[] ruMonths = { "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря" };
+        /// <summary>A date for the countdown screen, in the player's language.</summary>
+        static string DateText(System.DateTime d) => Loc.RU ? $"{d.Day} {ruMonths[d.Month - 1]} {d.Year}" : d.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
         void ChooseWindow(System.DateTime after)
         {
             if (NasaLive.NextClosest(after, out var w, out _)) WindowDate = w; else WindowDate = after.AddDays(780);
             DaysLeft = Mathf.Max(1, (int)(WindowDate - Date).TotalDays);
-            SecondsPerDay = Mathf.Clamp(180f / DaysLeft, 0.2f, 6f); // about 3 minutes of play
+            SecondsPerDay = Mathf.Clamp(720f / DaysLeft, 0.5f, 6f); // about 12 minutes of play: kids can follow it
         }
 
         void Tick()
@@ -614,10 +646,28 @@ namespace MissionMars
             yield return hud.SayWait($"Oh no! The window of {missed:d MMMM yyyy} closed and Earth is moving away. NASA JPL says the next one is {WindowDate:d MMMM yyyy}: about 2 years more on Mars! Let's be faster!", 6);
         }
 
+        System.DateTime previewWindow; float towerT;
         void UpdateTimerHolo()
         {
             string s = DaysLeft > 0 ? $"<size=55%>EARTH LAUNCH WINDOW · {WindowDate:d MMM yyyy}</size>\nT-{DaysLeft} DAYS\n<size=45%>{DaysLeft / 30.4f:0.0} MONTHS</size>" : "<size=55%>LAUNCH WINDOW</size>\nOPEN";
-            if (MarsWorld.TimerText) MarsWorld.TimerText.text = s;
+            // small sign over the shelter door
+            if (MarsWorld.TimerText) MarsWorld.TimerText.text = DaysLeft > 0 ? $"EARTH WINDOW IN <color=#7FFF9F>{DaysLeft}</color> DAYS" : "<color=#7FFF9F>LAUNCH WINDOW OPEN</color>";
+            // the BIG screen on the rocket tower (updated 4 times a second)
+            if (MarsWorld.TowerText && Time.time > towerT)
+            {
+                towerT = Time.time + 0.25f;
+                int days; System.DateTime when;
+                if (ClockRunning || DaysLeft < 780) { days = DaysLeft; when = WindowDate; }
+                else
+                {   // before the rocket mission: the REAL next Mars-to-Earth window from NASA JPL, counting down with the calendar
+                    if (previewWindow == default) { if (!NasaLive.NextClosest(Date.AddDays(45), out previewWindow, out _)) previewWindow = Date.AddDays(780); }
+                    when = previewWindow; days = Mathf.Max(0, (int)(when - Date).TotalDays);
+                }
+                MarsWorld.TowerText.text = days > 0
+                    ? $"<size=62%>LAUNCH WINDOW TO EARTH</size>\n{days} DAYS\n<size=55%>{DateText(when)}  ·  {days / 30.4f:0.0} MONTHS</size>"
+                    : "<size=62%>LAUNCH WINDOW TO EARTH</size>\n<color=#7FFF9F>OPEN!</color>\n<size=55%>GO TO THE LAUNCH CONSOLE</size>";
+                if (MarsWorld.TowerBar) MarsWorld.TowerBar.localScale = new Vector3(Mathf.Clamp(1f - days / 780f, 0.01f, 1f) * 6.6f, 1, 1);
+            }
             if (MarsWorld.TimerInside) MarsWorld.TimerInside.text = ClockRunning || DaysLeft < 780 ? s : "<size=55%>NASA DATA TERMINAL</size>\n<size=40%>PRESS E</size>";
         }
 
@@ -629,9 +679,9 @@ namespace MissionMars
             // ---- TITLE ----
             Game.InMenu = true; UIState.Refresh();
             var space = SpaceSet.I;
-            space.Enter(cineCam); space.MenuPose();
+            space.Enter(cineCam); space.MenuPose(); // the menu: big Mars on the left, the astronaut floating on the right
             AudioManager.I.StopMusic(0.1f); // the title screen is quiet (no music)
-            bool play = false; screens.OnPlay = () => { play = true; resume = null; SaveGame.Clear(); };
+            bool play = false; screens.OnPlay = () => { play = true; resume = null; }; // the old save stays until the new game saves over it
             screens.OnRestart = () => SceneManager.LoadScene(0);
             screens.OnQuit = () => StartCoroutine(QuitWithFlyAway(space));
             // a saved game on this device: offer CONTINUE
@@ -669,10 +719,12 @@ namespace MissionMars
             if (Game.ExploreBase) cineCam.GetComponent<AudioListener>().enabled = false;
 
             int cp = 2;
+            AstroRig.PlayerDust = resume != null && resume.cp >= 2 ? 1f : 0f; // the suit is dusty once the dust storm is over
             if (resume != null) { cp = resume.cp; yield return Resume(resume); }
             else
             {
                 // ---- WAKE UP ----
+                A_ResetSide(); // a new game: the side missions start fresh
                 yield return WakeUp();
                 if (Game.ExploreBase) yield break;
                 calendarOn = true; // from now on the days go by
@@ -690,8 +742,12 @@ namespace MissionMars
                 yield return PartsIntro();
                 while (partsInstalled < MarsWorld.Parts.Length) yield return null;
                 while (busy) yield return null;
+                guide.Complete();
                 Checkpoint(7);
             }
+            // science trips while the launch window comes closer
+            if (cp <= 7) { yield return CanyonMission(); Checkpoint(8); }      // 7 THE LOST HEAT SHIELD (canyon)
+            if (cp <= 8) { yield return HappyFaceMission(); Checkpoint(9); }   // 8 THE MYSTERY CRATER (Happy Face)
             // ...and fly home
             yield return Launch();
         }
@@ -714,8 +770,10 @@ namespace MissionMars
                 o2 = suit ? suit.O2 : 100, health = suit ? suit.Health : 100, dose = suit ? suit.DoseMSv : 0,
                 windowsMissed = WindowsMissed,
                 cardsGold = FactCards.Mask(FactCards.Gold), cardsSilver = FactCards.Mask(FactCards.Silver),
+                parts = PartsMask(),
             });
         }
+        int PartsMask() { int m = 0; var ps = MarsWorld.Parts; if (ps != null) for (int i = 0; i < ps.Length && i < 31; i++) if (ps[i].Installed) m |= 1 << i; return m; }
 
         /// <summary>CONTINUE: build the world as it was after the saved mission, then start in the shelter.</summary>
         IEnumerator Resume(SaveData s)
@@ -725,7 +783,7 @@ namespace MissionMars
             if (System.DateTime.TryParse(s.startDate, out var sd)) StartDate = sd;
             Sol = Mathf.Max(1, s.sol); WindowsMissed = s.windowsMissed;
             AstroPass.Restore(s.stars, s.done);
-            FactCards.Restore(s.cardsGold, s.cardsSilver); curCp = s.cp;
+            FactCards.Restore(s.cardsGold, s.cardsSilver); curCp = s.cp; RestoreFlightParts(s.cp);
             suit.O2 = Mathf.Max(60, s.o2); suit.Health = Mathf.Max(60, s.health); suit.DoseMSv = s.dose;
             codeOk = true; lookedEarth = true;
             // mission 2 gives the shelter its power
@@ -734,7 +792,8 @@ namespace MissionMars
             if (s.cp == 3) { MarsWorld.AlarmLight.intensity = 3; MarsWorld.AlarmLight.GetComponent<Blink>().SetBase(3); }
             if (s.cp >= 3)
             {   // mission 2: clean panels, the shelter cable, the battery
-                panelsClean = true; shelterWired = farmWired = mineWired = true; MarsWorld.SocketOn(MarsWorld.ShelterSocket); MarsWorld.SocketOn(MarsWorld.FarmSocket); MarsWorld.SocketOn(MarsWorld.MineSocket);
+                panelsClean = true; shelterWired = farmWired = mineWired = chargerWired = true; MarsWorld.SocketOn(MarsWorld.ShelterSocket); MarsWorld.SocketOn(MarsWorld.FarmSocket); MarsWorld.SocketOn(MarsWorld.MineSocket);
+                MarsWorld.SocketOn(MarsWorld.ChargerSocket); if (ChargePad.I) ChargePad.I.SetPowered(true, true);
                 if (MarsWorld.Cable) MarsWorld.Cable.SetActive(true);
                 WireDoors();
             }
@@ -764,20 +823,31 @@ namespace MissionMars
                 WireMine();
             }
             if (s.cp >= 6) { ateMeal = true; farmWired = true; MarsWorld.SocketOn(MarsWorld.FarmSocket); }
+            if (s.cp == 6 && s.parts != 0)
+            {   // mission 6 half done: the parts already built stay on the rocket
+                for (int i = 0; i < MarsWorld.Parts.Length && i < 31; i++)
+                {
+                    if ((s.parts & (1 << i)) == 0) continue;
+                    var p = MarsWorld.Parts[i]; p.Found = true; p.Installed = true; if (p.Go) p.Go.SetActive(false); MarsWorld.BuildSection(p.Section); partsInstalled++;
+                }
+            }
             if (s.cp >= 7)
             {   // mission 6: the new rocket is built
                 foreach (var p in MarsWorld.Parts) { p.Found = true; p.Installed = true; if (p.Go) p.Go.SetActive(false); MarsWorld.BuildSection(p.Section); }
                 partsInstalled = MarsWorld.Parts.Length;
-                MarsWorld.TimerHolo.SetActive(true);
+                StartCoroutine(MarsWorld.CraneAway(true)); // the crane already stands back from the finished rocket
+                /* no sign over the shelter door any more */
                 ChooseWindow(Date.AddDays(45)); ClockRunning = true;
             }
+            if (s.cp >= 8) suit.Add(PartItem("HEATSHIELD"));   // the parts for the flight home, found on the trips
+            if (s.cp >= 9) suit.Add(PartItem("PARACHUTE"));
             // start inside the shelter, safe
             MarsWorld.SetSurface(false); MarsWorld.Interior.SetActive(true);
             Game.Sky.Mode = SkyMode.Interior; Game.Sky.Apply();
             player.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw);
             bot.Teleport(MarsWorld.InteriorSpawn + new Vector3(1.2f, 1.8f, 1.5f)); bot.gameObject.SetActive(false);
             suit.Inside = true; inside = true;
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.05f, 0.1f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0f, 0.1f);
             Guide.Exit = ExitPos; Guide.ExitName = ExitLabel;
             calendarOn = true;
             UIState.Cinematic = false; UIState.Refresh();
@@ -830,7 +900,7 @@ namespace MissionMars
             suit.OnCollapse = why => StartCoroutine(Collapse(why));
             hud = Game.Hud; hud.Interactor = inter;
             AstroPass.Create(hud);
-            MarsWorld.SetPower(0); // the crash knocked out the shelter's power: the first job inside is to turn it back on
+            MarsWorld.SetPower(0); // the shelter's power is off (the dust storm comes next): the first job inside is to turn it back on
             if (MarsWorld.TheRover)
             {   // the rover can be driven from the very beginning
                 MarsWorld.TheRover.Use.enabled = true;
@@ -842,47 +912,16 @@ namespace MissionMars
             Greenhouse.HasPower = () => farmWired;
             Greenhouse.BeforeLights = () => Quiz.Calibrate("THE LED GROW LIGHTS", Quiz.Plants, "plants");
             CardView.Create();
-            if (!Game.ExploreBase) { FactCards.Build(); FactCards.Changed = SaveCards; }
-            AudioManager.I.Wind = AudioManager.I.Loop("wind", 0.35f);
+            if (!Game.ExploreBase) { FactCards.Build(); FactCards.Changed = SaveCards; BuildFlightParts(); }
+            AudioManager.I.Wind = AudioManager.I.Loop("wind", CalmWind); // no hiss in calm weather: the wind blows only in a dust storm
         }
 
         IEnumerator WakeCinematic(Vector3 spawn)
         {
-            // lying on the ground, looking up at the sky
+            // the game starts INSIDE our landed capsule: press E to open the hatch, then you stand on Mars
             player.Frozen = true;
-            player.HeadHeight = 0.35f; player.ExtraRoll = 0;
-            var crash = MarsWorld.G(MarsWorld.CrashXZ, 3);
-            player.LookAt(spawn + new Vector3(0, 30, 6));
-            Cinema.I.Eyes(0); Cinema.I.SetBlack(0);
-            PostFX.Dof.active = true; PostFX.Dof.gaussianStart.Override(0.1f); PostFX.Dof.gaussianEnd.Override(1f); PostFX.Dof.gaussianMaxRadius.Override(1.5f);
-            Sfx.Play("heartbeat", 0.9f);
-            yield return FilmWait(1.6f);
-            Sfx.Play("breath", 0.8f);
-            // blink open, close, open
-            yield return Lids(0, 0.35f, 0.7f); yield return Lids(0.35f, 0, 0.35f);
-            yield return FilmWait(0.6f);
-            Sfx.Play("heartbeat", 0.7f);
-            yield return Lids(0, 0.7f, 0.9f); yield return Lids(0.7f, 0.25f, 0.4f); yield return Lids(0.25f, 1f, 1.2f);
-            Tween.Run(3f, t => { PostFX.Dof.gaussianMaxRadius.Override(Mathf.Lerp(1.5f, 0f, t)); }, () => PostFX.Dof.active = false);
-            Cinema.I.Caption("Ugh... where am I?", 3);
-            yield return FilmWait(2.2f);
-            // sit up and stand, turning toward the burning wreck
-            float t0 = 0, d = 2.6f; float fromYaw = player.YawDeg, fromPitch = player.PitchDeg;
-            var toDir = crash - (spawn + Vector3.up * 1.6f);
-            float toYaw = Mathf.Atan2(toDir.x, toDir.z) * Mathf.Rad2Deg, toPitch = 4;
-            Sfx.Play("step", 0.6f);
-            while (t0 < d && !Cinema.SkipFilm)
-            {
-                t0 += Time.deltaTime; float k = Tween.EaseInOut(t0 / d);
-                player.HeadHeight = Mathf.Lerp(0.35f, 1.62f, k);
-                player.ExtraRoll = Mathf.Sin(k * Mathf.PI) * 12;
-                player.Teleport(spawn, Mathf.LerpAngle(fromYaw, toYaw, k), Mathf.Lerp(fromPitch, toPitch, k));
-                yield return null;
-            }
-            player.ExtraRoll = 0;
-            if (Cinema.SkipFilm) { player.HeadHeight = 1.62f; player.Teleport(spawn, toYaw, toPitch); Cinema.I.Eyes(1); Cinema.I.SetBlack(0); PostFX.Dof.active = false; Cinema.I.ClearCaption(); }
-            Cinema.I.Caption("The ship... it's destroyed.", 3);
-            yield return FilmWait(2.5f);
+            Cinema.I.Eyes(1);
+            yield return D_Intro.Hatch(player);
             UIState.Cinematic = false; UIState.Refresh();
             player.Frozen = false;
             hud.Show(true, 1.2f);
@@ -891,7 +930,8 @@ namespace MissionMars
             // NOVA arrives
             bot.Teleport(player.transform.position + new Vector3(12, 8, 18));
             yield return new WaitForSeconds(1.0f);
-            yield return hud.SayWait("Commander! You're awake! I'm NOVA, your helper robot. Our ship crashed — but you made it!");
+            yield return NovaTalk.Explain("WELCOME TO MARS!", "Commander! We made it: a soft landing on Mars! I'm NOVA, your helper robot.",
+                "But three parts broke off our lander on the way down: the ENGINE, the FUEL PUMP and the FLIGHT COMPUTER. We need them to fly home. We will find them later!");
             if (NasaApi.I) { var ins = NasaApi.I.LastSol; yield return hud.SayWait($"Brrr! NASA's InSight lander measured real Mars weather: {ins.tempMaxC:0} °C in the day and {ins.tempMinC:0} °C at night. Your suit keeps you warm!", 5); }
             Guide.Exit = ExitPos; Guide.ExitName = ExitLabel;
             guide.Note("LOOK AROUND", "Move the MOUSE. Find EARTH: the blue dot in the sky!", "Move the mouse to look around. Earth is the small blue dot in the sky.");
@@ -967,8 +1007,8 @@ namespace MissionMars
             yield return hud.SayWait($"WARNING! NASA just measured a {CurrentFlare.Size} solar flare — class {CurrentFlare.Class}! A radiation storm is coming.", 3);
             hud.Toast("REAL SPACE WEATHER", FlareLine(CurrentFlare), "flare", HC.Amber);
             guide.Mission(1, "storm", "SOLAR STORM!", "Run to the SHELTER (hold SHIFT)", "Press E and type the DOOR CODE", "Wait inside: the storm passes");
+            yield return Brief("Mars has no magnetic shield like Earth, so the space rays reach the ground. Run to the SHELTER: the Mars soil on its roof blocks the rays!");
             guide.Focus(0, "Space rays are coming! Run to the SHELTER: Mars soil on top of it blocks the rays. Follow the green arrow and hold SHIFT to run.", () => MarsWorld.BunkerOutside, "SHELTER");
-            hud.Say("Mars has no magnetic shield like Earth. Run to the bunker — hold SHIFT to run!", 6);
             // storm ramps up
             StartCoroutine(StormRamp(Mathf.Clamp(0.55f * CurrentFlare.Strength, 0.4f, 0.9f), 4f));
             bot.Lead = MarsWorld.BunkerOutside + Vector3.up * 2.5f;
@@ -990,6 +1030,7 @@ namespace MissionMars
             // time passes: storm ends (kept short — about 1.5 seconds)
             yield return Cinema.I.ToBlack(0.3f);
             suit.Storm = 0; StopAllStorms();
+            AstroRig.PlayerDust = 1f; // the storm left red dust on the white suit
             Cinema.I.Caption("A few hours later — the storm is over.", 1.5f);
             Game.Sky.TimeOfDay = (Game.Sky.TimeOfDay + 0.1f) % 1f;
             yield return new WaitForSeconds(0.9f);
@@ -1004,31 +1045,31 @@ namespace MissionMars
         IEnumerator PowerUp()
         {
             WireDoors(); WireCables();
-            guide.Mission(2, "power", "CONNECT THE POWER CABLES", "Clean the SOLAR PANELS one by one", "Find the 4 CABLE ROLLS on the map", "Cable to the SHELTER", "Cable to the PLANTATION", "Cable to the ICE MINE", "Plug in the BATTERY (inside)", "HOLD E on the MAIN SWITCH");
-            yield return hud.SayWait("Phew, the storm is over! But it's so DARK in here. The crash broke all our power cables, and red DUST covers the solar panels. Clean the panels, then lay new cables to the SHELTER, the PLANTATION and the ICE MINE!", 6);
+            guide.Mission(2, "power", "CONNECT THE POWER CABLES", "Clean the SOLAR PANELS one by one", "Find the 5 CABLE ROLLS on the map", "Cable to the SHELTER", "Cable to the PLANTATION", "Cable to the ICE MINE", "Cable: LANDER to ROVER CHARGER", "Plug in the BATTERY (inside)", "HOLD E on the MAIN SWITCH");
+            yield return Brief("Phew, the storm is over! But it's so DARK in here. Our old power cables are all broken, and red DUST covers the solar panels.", "Clean the panels, then lay new cables to the SHELTER, the PLANTATION and the ICE MINE, and one from our old LANDER to the ROVER CHARGER!");
             // every panel is dusty: clean them one by one (HOLD E on each)
             foreach (var p in MarsWorld.SolarField)
             {
                 if (!p) continue; var pp = p;
                 MarsWorld.DustPanel(p, true);
-                var it = Interactable.Add(p, "HOLD E: brush the dust off", "this SOLAR PANEL", () => CleanPanel(pp), 1.2f); it.Range = 4f; it.enabled = true;
+                var it = Interactable.Add(p, "HOLD E + move the mouse: brush", "the DUSTY SOLAR PANEL", () => StartBrushing(pp), 0f); it.Range = 4.5f; it.enabled = true;
             }
-            ShowRolls(0, 4);
+            ShowRolls(0, 5);
             int all = MarsWorld.SolarField.Count;
-            bool AllWired() => shelterWired && (farmWired || !MarsWorld.FarmSocket) && (mineWired || !MarsWorld.MineSocket);
+            bool AllWired() => shelterWired && (farmWired || !MarsWorld.FarmSocket) && (mineWired || !MarsWorld.MineSocket) && (chargerWired || !MarsWorld.ChargerSocket);
             while (!panelsClean || !AllWired())
             {
                 // the cables go one after the other: shelter, then plantation, then ice mine
-                if (!cableActive) cableGoal = !shelterWired ? MarsWorld.ShelterSocket : (MarsWorld.FarmSocket && !farmWired) ? MarsWorld.FarmSocket : MarsWorld.MineSocket;
+                if (!cableActive) cableGoal = !shelterWired ? MarsWorld.ShelterSocket : (MarsWorld.FarmSocket && !farmWired) ? MarsWorld.FarmSocket : (MarsWorld.MineSocket && !mineWired) ? MarsWorld.MineSocket : MarsWorld.ChargerSocket;
                 if (inside && !inGreenhouse)
                     guide.Focus(panelsClean ? 1 : 0, "First we need power from the Sun. Go OUTSIDE: press E at the exit door.", () => MarsWorld.ExitDoorPanel ? MarsWorld.ExitDoorPanel.position : MarsWorld.InteriorSpawn, "EXIT");
                 else if (!panelsClean)
                 {
                     GameObject best = null; float bd = 1e9f; foreach (var p in MarsWorld.SolarField) if (p && !cleanSet.Contains(p)) { float d = Dist(p.transform.position); if (d < bd) { bd = d; best = p; } }
                     var bp = best ? best.transform : MarsWorld.SolarPanel;
-                    guide.Focus(0, $"HOLD E on each dusty SOLAR PANEL to brush it clean, one by one. Clean: {panelsDone} of {all}.", () => bp.position, "DUSTY PANEL", () => MarsWorld.BunkerOutside);
+                    guide.Focus(0, $"Walk up to a dusty SOLAR PANEL. HOLD E and move the mouse over it, like sweeping with a broom. Clean: {panelsDone} of {all}.", () => bp.position + Vector3.up * 2.6f, "DUSTY PANEL", () => MarsWorld.BunkerOutside);
                 }
-                else { var g = cableActive ? cableTarget : cableGoal; CableFocus(1, g == MarsWorld.ShelterSocket ? 2 : g == MarsWorld.FarmSocket ? 3 : 4, g); }
+                else { var g = cableActive ? cableTarget : cableGoal; CableFocus(1, g == MarsWorld.ShelterSocket ? 2 : g == MarsWorld.FarmSocket ? 3 : g == MarsWorld.ChargerSocket ? 5 : 4, g); }
                 yield return null;
             }
             // now the battery inside
@@ -1036,15 +1077,15 @@ namespace MissionMars
             MarsWorld.BatteryPlug.enabled = true;
             bool calibrating = false;
             MarsWorld.BatteryPlug.OnUse = () => { if (plugged || calibrating) return; calibrating = true; StartCoroutine(CalibrateThen("THE BATTERY", Quiz.Battery, "battery", () => { calibrating = false; plugged = true; MarsWorld.BatteryPlug.enabled = false; MarsWorld.Cable.SetActive(true); Sfx.Play("build", 0.7f); })); };
-            hud.Say("All 3 cables carry power from the Sun now! Go into the shelter and plug in the BATTERY.", 4);
+            hud.Say("All 4 cables carry power from the Sun now! Go into the shelter and plug in the BATTERY.", 4);
             while (!plugged)
             {
-                if (!inside) guide.Focus(5, "All 3 cables are in! Go back into the SHELTER (press E at its door).", () => MarsWorld.BunkerOutside, "SHELTER");
-                else guide.Focus(5, "Press E on the BATTERY to plug in the cable. The battery keeps energy from the solar panels for the night.", () => MarsWorld.BatteryPlug.transform.position, "BATTERY");
+                if (!inside) guide.Focus(6, "All 4 cables are in! Go back into the SHELTER (press E at its door).", () => MarsWorld.BunkerOutside, "SHELTER");
+                else guide.Focus(6, "Press E on the BATTERY to plug in the cable. The battery keeps energy from the solar panels for the night.", () => MarsWorld.BatteryPlug.transform.position, "BATTERY");
                 yield return null;
             }
             hud.Say("Cable in! Now hold E on the MAIN SWITCH!", 4);
-            guide.Focus(6, "Now HOLD E on the MAIN SWITCH until the ring is full. It sends power to the lights and machines.", () => MarsWorld.PowerSwitch.transform.position, "MAIN SWITCH");
+            guide.Focus(7, "Now HOLD E on the MAIN SWITCH until the ring is full. It sends power to the lights and machines.", () => MarsWorld.PowerSwitch.transform.position, "MAIN SWITCH");
             MarsWorld.PowerSwitch.enabled = true; MarsWorld.PowerSwitch.OnUse = () => on = true;
             while (!on) yield return null;
             MarsWorld.PowerSwitch.enabled = false;
@@ -1090,13 +1131,9 @@ namespace MissionMars
             busy = true;
             player.Frozen = true;
             var outer = MarsWorld.BunkerDoorPanel.GetComponent<SlideDoor>();
-            yield return outer.Move(true); // the door slides open...
-            yield return WalkThroughLock(MarsWorld.Vestibule.TransformPoint(new Vector3(0,.06f,1.4f)), MarsWorld.BunkerOutsideYaw+180);
-            yield return outer.Move(false);
-            // the outer door is shut and the air is back: straight into the shelter (no second door, no corridor)
-            Sfx.Play("whoosh", 0.35f, 0.7f); Cinema.I.Caption("Airlock: filling with air…", 1.0f);
-            yield return new WaitForSeconds(0.6f);
-            yield return Cinema.I.WhiteOut(0.35f);
+            // straight inside (no door film, no walk through the airlock): a short fade and you stand in the shelter
+            Sfx.Play("click", 0.5f, 1.1f); Sfx.Play("whoosh", 0.35f, 0.7f);
+            yield return Cinema.I.WhiteOut(0.2f);
             MarsWorld.InnerHatch.Snap(false);
             outer.Snap(false);              // ...and shuts behind you
             MarsWorld.ExitDoorPanel.GetComponent<SlideDoor>().Snap(false);
@@ -1107,7 +1144,7 @@ namespace MissionMars
             player.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw);
             bot.Teleport(MarsWorld.InteriorSpawn + new Vector3(1.2f, 1.8f, 1.5f)); bot.gameObject.SetActive(false); // NOVA waits outside
             suit.Inside = true; inside = true;
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.05f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0f, 0.5f);
             yield return Cinema.I.WhiteIn(0.4f);
             player.Frozen = false; busy = false;
         }
@@ -1117,8 +1154,9 @@ namespace MissionMars
             busy = true;
             player.Frozen = true;
             var inner = MarsWorld.ExitDoorPanel.GetComponent<SlideDoor>();
-            yield return inner.Move(true);
-            yield return Cinema.I.WhiteOut(0.35f);
+            // straight outside, like going in: a click, a short fade, and you stand in front of the shelter door (no forced walk)
+            Sfx.Play("click", 0.5f, 1.1f); Sfx.Play("whoosh", 0.35f, 0.7f);
+            yield return Cinema.I.WhiteOut(0.2f);
             inner.Snap(false);
             Sfx.Play("whoosh", 0.4f, 0.6f);
             MarsWorld.Interior.SetActive(false); MarsWorld.SetSurface(true);
@@ -1126,19 +1164,29 @@ namespace MissionMars
             outer.Snap(false);
 
             Game.Sky.Mode = SkyMode.Surface; Game.Sky.Apply();
-            player.Teleport(MarsWorld.Vestibule.TransformPoint(new Vector3(0,.06f,1.4f)), MarsWorld.BunkerOutsideYaw);
+            player.Teleport(MarsWorld.BunkerOutside, MarsWorld.BunkerOutsideYaw); // the same spot the old walk ended on
             bot.Teleport(MarsWorld.BunkerOutside + new Vector3(1.5f, 2, 1.5f)); bot.gameObject.SetActive(true);
             suit.Inside = false; inside = false;
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.35f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, CalmWind, 0.5f);
             // the spacesuit goes on by itself in the airlock: outside there is almost no air and it is freezing
             Sfx.Play("click", 0.6f, 0.8f); Sfx.Play("powerup", 0.4f, 1.3f);
             Cinema.I.Caption("SPACESUIT ON: helmet sealed, air ON.  (Mars air is 100 times thinner than Earth's!)", 2.2f);
             yield return Cinema.I.WhiteIn(0.4f);
-            yield return new WaitForSeconds(0.5f);
-            yield return outer.Move(true);
-            yield return WalkThroughLock(MarsWorld.BunkerOutside, MarsWorld.BunkerOutsideYaw);
-            Game.Runner.StartCoroutine(CloseLater(outer));
             player.Frozen = false; busy = false;
+        }
+
+        /// <summary>From the roof edge above the door: a soft Mars hop down, landing in front of the door.</summary>
+        IEnumerator HopDownFromRoof()
+        {
+            var from = player.transform.position; var to = MarsWorld.Vestibule.TransformPoint(new Vector3(0, 0, 4.6f)); to.y = MarsTerrain.H(to.x, to.z) + 0.06f;
+            float y0 = player.YawDeg, y1 = MarsWorld.BunkerOutsideYaw + 180;
+            for (float t = 0; t < 1; t += Time.deltaTime / 0.9f)
+            {
+                var p = Vector3.Lerp(from, to, t); p.y += Mathf.Sin(t * Mathf.PI) * 0.6f; // a little arc: low Mars gravity
+                player.Teleport(p, Mathf.LerpAngle(y0, y1, t)); yield return null;
+            }
+            player.Teleport(to, y1); Sfx.Play("thud", 0.4f, 1.1f); player.Shake(0.08f, 0.2f);
+            yield return new WaitForSeconds(0.15f);
         }
 
         IEnumerator WalkThroughLock(Vector3 end, float yaw)
@@ -1179,7 +1227,7 @@ namespace MissionMars
             player.GetComponent<CharacterController>().radius = 0.28f; // slimmer between the plant beds
             if (gh.BedsCollider) Physics.IgnoreCollision(player.GetComponent<CharacterController>(), gh.BedsCollider, true); // walk between the plants
             bot.gameObject.SetActive(false); // NOVA waits outside
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.05f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0f, 0.5f);
             yield return Cinema.I.WhiteIn(0.4f);
             player.Frozen = false; busy = false;
             StartCoroutine(gh.OnEnter(hud));
@@ -1197,7 +1245,7 @@ namespace MissionMars
             bot.Teleport(MarsWorld.GreenhouseOutside + new Vector3(1.5f, 2, 1.5f));
             suit.Inside = false; inside = false; inGreenhouse = false;
             player.GetComponent<CharacterController>().radius = 0.38f; bot.gameObject.SetActive(true);
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.35f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, CalmWind, 0.5f);
             yield return Cinema.I.WhiteIn(0.4f);
             player.Frozen = false; busy = false;
         }
@@ -1218,7 +1266,7 @@ namespace MissionMars
             bot.Teleport(room.Spawn + Vector3.up * 1.8f);
             suit.Inside = true; inside = true; inGreenhouse = true; curRoom = room; roomOutside = outside; roomOutsideYaw = MarsWorld.GreenhouseOutsideYaw;
             player.GetComponent<CharacterController>().radius = 0.3f; bot.gameObject.SetActive(false); // NOVA waits outside
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.05f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0f, 0.5f);
             yield return Cinema.I.WhiteIn(0.4f);
             player.Frozen = false; busy = false;
             if (!string.IsNullOrEmpty(hello)) hud.Say(hello, 5);
@@ -1236,7 +1284,7 @@ namespace MissionMars
             bot.Teleport(roomOutside + new Vector3(1.5f, 2, 1.5f));
             suit.Inside = false; inside = false; inGreenhouse = false; curRoom = null; bot.gameObject.SetActive(true);
             player.GetComponent<CharacterController>().radius = 0.38f;
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 0.35f, 0.5f);
+            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, CalmWind, 0.5f);
             yield return Cinema.I.WhiteIn(0.4f);
             player.Frozen = false; busy = false;
         }
@@ -1244,22 +1292,30 @@ namespace MissionMars
         /// <summary>Lie down ON the bed (head on the pillow, looking up), the eyes close slowly, one sol passes, you wake up and get up.</summary>
         IEnumerator Sleep(Interactable bed)
         {
+            if (nightPhase && holdNight && !nightPlanned) { hud.Say("Not yet! First plan the night power: press E on a SOLAR PANEL outside. Then come back and sleep.", 5); yield break; }
             busy = true; player.Frozen = true;
             var from = player.transform.position; float fromYaw = player.YawDeg, h0 = player.HeadHeight;
-            // the lower bunk: lie along the long side of the bed, head at one end
-            var b = Util.Bounds(bed.gameObject);
+            // lie along the long side of the bed, head at one end, on the mattress (the bottom or the top bunk)
+            var box = bed.GetComponent<BoxCollider>();
+            var b = box && box.isTrigger ? box.bounds : Util.Bounds(bed.gameObject);
+            bool top = bed.name == "BunkUpper";
             bool alongX = b.size.x > b.size.z; var axis = alongX ? Vector3.right : Vector3.forward;
             float len = alongX ? b.size.x : b.size.z;
-            var headSpot = b.center - axis * (len * 0.5f - 0.4f); headSpot.y = b.min.y + 0.32f;
+            float mattress = b.min.y + 0.39f; bool hitBed = false;
+            if (box && box.isTrigger)
+                foreach (var h in Physics.RaycastAll(new Vector3(b.center.x, b.max.y - 0.03f, b.center.z), Vector3.down, b.size.y + 0.4f, ~0, QueryTriggerInteraction.Ignore))
+                    if (h.point.y < b.max.y - 0.03f && (!hitBed || h.point.y > mattress)) { mattress = h.point.y; hitBed = true; }
+            var headSpot = b.center - axis * (len * 0.5f - 0.4f); headSpot.y = mattress - 0.07f;
             float feetYaw = Quaternion.LookRotation(axis).eulerAngles.y;
             player.Resting = true;
             Sfx.Play("breath", 0.6f);
-            // climb in: move onto the mattress and lie back
-            for (float t = 0; t < 1; t += Time.deltaTime / 1.2f)
+            // climb in: move onto the mattress and lie back (up the ladder first for the top bunk)
+            for (float t = 0; t < 1; t += Time.deltaTime / (top ? 2.0f : 1.2f))
             {
-                float k = Tween.EaseInOut(t);
-                player.HeadHeight = Mathf.Lerp(h0, 0.25f, k);
-                player.Teleport(Vector3.Lerp(from, headSpot, k), Mathf.LerpAngle(fromYaw, feetYaw, k), Mathf.Lerp(0, -80, k));
+                float k = Tween.EaseInOut(t), ky = top ? Tween.EaseOut(Mathf.Clamp01(t * 1.6f)) : k, kx = top ? Tween.EaseInOut(Mathf.Clamp01(t * 1.5f - 0.5f)) : k;
+                player.HeadHeight = Mathf.Lerp(h0, 0.25f, top ? kx : k);
+                var pos = Vector3.Lerp(from, headSpot, kx); pos.y = Mathf.Lerp(from.y, headSpot.y, ky);
+                player.Teleport(pos, Mathf.LerpAngle(fromYaw, feetYaw, k), Mathf.Lerp(0, -80, kx));
                 yield return null;
             }
             yield return new WaitForSeconds(0.8f);
@@ -1273,12 +1329,13 @@ namespace MissionMars
             Cinema.I.SetBlack(0); Cinema.I.Eyes(0);
             yield return Lids(0, 1, 1.4f);
             yield return new WaitForSeconds(0.6f);
-            // get up next to the bed
-            for (float t = 0; t < 1; t += Time.deltaTime / 1.0f)
+            // get up next to the bed (down the ladder from the top bunk)
+            for (float t = 0; t < 1; t += Time.deltaTime / (top ? 1.6f : 1.0f))
             {
-                float k = Tween.EaseInOut(t);
-                player.HeadHeight = Mathf.Lerp(0.25f, h0, k);
-                player.Teleport(Vector3.Lerp(headSpot, from, k), Mathf.LerpAngle(feetYaw, fromYaw, k), Mathf.Lerp(-80, 0, k));
+                float k = Tween.EaseInOut(t), kx = top ? Tween.EaseInOut(Mathf.Clamp01(t * 1.6f)) : k, ky = top ? Tween.EaseIn(Mathf.Clamp01(t * 1.5f - 0.5f)) : k;
+                player.HeadHeight = Mathf.Lerp(0.25f, h0, kx);
+                var pos = Vector3.Lerp(headSpot, from, kx); pos.y = Mathf.Lerp(headSpot.y, from.y, ky);
+                player.Teleport(pos, Mathf.LerpAngle(feetYaw, fromYaw, k), Mathf.Lerp(-80, 0, kx));
                 yield return null;
             }
             player.HeadHeight = h0; player.Teleport(from, fromYaw); player.Resting = false;
@@ -1288,7 +1345,8 @@ namespace MissionMars
         }
 
         // ---- FOOD in the shelter: potatoes → wash at the SINK → FOOD MACHINE cooks + mashes them into puree → sealed POUCHES on its tray → eat anywhere (F or the right mouse button)
-        bool cooking, ateMeal, plateReady, potatoPouches; int mealSize, earthPouches = 8;
+        bool cooking, ateMeal, plateReady, potatoPouches, plateSauce; int mealSize, earthPouches = 8;
+        string PlateName => plateSauce ? "CHILI SAUCE" : "POTATO PUREE";
         void UseKitchen()
         {   // the SINK: Mars soil has a harmful salt (perchlorate), so the potatoes are washed first
             if (BaseExpedition.I) return;
@@ -1302,11 +1360,14 @@ namespace MissionMars
         {   // the machine NEVER gives food by itself: washed potatoes go IN, potato puree comes OUT
             if (BaseExpedition.I) return;
             if (cooking) { hud.Say("The FOOD MACHINE is working. Watch the window!"); return; }
-            if (plateReady) { hud.Say("Your POTATO PUREE is on the tray of the machine. Press E on the tray!", 4); return; }
-            int n = suit.CountOf("WASHED");
-            if (n > 0) { suit.Take("WASHED", n); StartCoroutine(Cook(n)); return; }
+            if (plateReady) { hud.Say($"Your {PlateName} is on the tray of the machine. Press E on the tray!", 4); return; }
+            int n = suit.CountOf("WASHED"), c = suit.CountOf("CHILI");
+            // you choose: chili first or potatoes first (the one picked in your bag goes in; chili also when there are no clean potatoes)
+            var sel = suit.Items.Count > 0 ? suit.Items[Mathf.Clamp(suit.Selected, 0, suit.Items.Count - 1)].Id : null;
+            if (c > 0 && (sel == "CHILI" || n == 0)) { suit.Take("CHILI", c); StartCoroutine(Cook(c, true)); return; }
+            if (n > 0) { suit.Take("WASHED", n); StartCoroutine(Cook(n, false)); return; }
             if (suit.Has("POTATO")) { hud.Say("Wash the potatoes at the SINK first: Mars soil has a harmful salt on them.", 4); return; }
-            hud.Say("The FOOD MACHINE turns POTATOES into potato puree. Grow potatoes in the PLANTATION, wash them at the sink, then put them in here!", 5);
+            hud.Say("The FOOD MACHINE turns POTATOES into potato puree and CHILI PEPPERS into hot chili sauce. Grow them in the PLANTATION, then put them in here!", 5);
             Sfx.Play("error", 0.4f);
         }
         void TakeEarthPouch()
@@ -1316,27 +1377,38 @@ namespace MissionMars
             earthPouches--; Sfx.Play("pickup", 0.7f);
             hud.Toast($"FOOD POUCH FROM EARTH ({earthPouches} LEFT)", "Press F or the RIGHT mouse button to eat it. The Earth food will run out: we must GROW food!", "pouch", HC.Cyan);
         }
-        IEnumerator Cook(int n)
+        IEnumerator Cook(int n, bool chili)
         {
-            cooking = true; mealSize = Mathf.Max(1, n / 2); Sfx.Play("build", 0.5f); Sfx.Play("hum", 0.4f);
-            hud.Toast($"FOOD MACHINE: {n} POTATOES IN", "1. Cook  2. Mash into smooth puree  3. Fill the pouches", "pouch", HC.Amber);
-            var win = MarsWorld.FoodWindow; var hot = R.Emissive(new Color(0.3f, 0.15f, 0.05f), new Color(2.5f, 1.1f, 0.3f)); Material old = win ? win.sharedMaterial : null;
+            cooking = true; plateSauce = chili; mealSize = Mathf.Max(1, n / 2); Sfx.Play("build", 0.5f); Sfx.Play("hum", 0.4f);
+            if (chili) hud.Toast($"FOOD MACHINE: {n} CHILI PEPPERS IN", "1. Chop  2. Cook with a little salt  3. Blend into hot sauce", "bottle", HC.Amber);
+            else hud.Toast($"FOOD MACHINE: {n} POTATOES IN", "1. Cook  2. Mash into smooth puree  3. Fill the pouches", "pouch", HC.Amber);
+            var win = MarsWorld.FoodWindow; var hot = chili ? R.Emissive(new Color(0.35f, 0.04f, 0.02f), new Color(2.8f, 0.25f, 0.1f)) : R.Emissive(new Color(0.3f, 0.15f, 0.05f), new Color(2.5f, 1.1f, 0.3f)); Material old = win ? win.sharedMaterial : null;
             if (win) win.sharedMaterial = hot;
             var steam = FX.Mist(MarsWorld.FoodMachine.transform.position + Vector3.up * 1.8f, null, new Color(1f, 1f, 1f, 0.5f));
-            for (int i = 0; i < 3; i++) { yield return new WaitForSeconds(2f); Sfx.Play("click", 0.5f, 0.8f + i * 0.2f); hud.Toast(i == 0 ? "COOKING THE POTATOES…" : i == 1 ? "MASHING THEM INTO A SMOOTH PUREE…" : "FILLING THE POUCHES…", "", "pouch", HC.Amber); }
+            for (int i = 0; i < 3; i++) { yield return new WaitForSeconds(2f); Sfx.Play("click", 0.5f, 0.8f + i * 0.2f); hud.Toast(chili ? (i == 0 ? "CHOPPING THE CHILI…" : i == 1 ? "COOKING IT WITH A LITTLE SALT…" : "BLENDING THE HOT SAUCE…") : (i == 0 ? "COOKING THE POTATOES…" : i == 1 ? "MASHING THEM INTO A SMOOTH PUREE…" : "FILLING THE POUCHES…"), "", chili ? "bottle" : "pouch", HC.Amber); }
             if (steam) Destroy(steam.gameObject, 1f);
             if (win) win.sharedMaterial = old;
             cooking = false; plateReady = true;
-            if (MarsWorld.Plate) { MarsWorld.Plate.transform.Find("Food").gameObject.SetActive(true); MarsWorld.Plate.enabled = true; FX.BurstSparks(MarsWorld.Plate.transform.position + Vector3.up * 0.2f, new Color(1f, 0.85f, 0.5f), 20); }
+            if (MarsWorld.Plate)
+            {   // potato puree: pale pouches; chili: RED sauce bottles
+                var pt = MarsWorld.Plate.transform; var sauce = pt.Find("Sauce");
+                pt.Find("Food").gameObject.SetActive(!chili || !sauce); if (sauce) sauce.gameObject.SetActive(chili);
+                MarsWorld.Plate.Label = chili ? "your CHILI SAUCE" : "your POTATO PUREE";
+                MarsWorld.Plate.enabled = true; FX.BurstSparks(pt.position + Vector3.up * 0.2f, chili ? Greenhouse.ChiliColor : new Color(1f, 0.85f, 0.5f), 20);
+            }
             Sfx.Play("success", 0.6f);
-            hud.Say($"Ding! {mealSize} pouches of POTATO PUREE are on the tray. Take them, then press F to eat one!", 4);
+            hud.Say(chili ? $"Ding! {mealSize} bottles of hot CHILI SAUCE are on the tray. Take them, then press F to taste it!" : $"Ding! {mealSize} pouches of POTATO PUREE are on the tray. Take them, then press F to eat one!", 4);
         }
         void TakePlate()
         {
             if (!plateReady) return;
-            if (!suit.Add(new Item("PUREE", "Potato puree", "pouch", new Color(1f, 0.85f, 0.5f), false, mealSize, true))) { hud.Say("Your bag is full! Use something first (keys 1-6)."); return; }
+            var food = plateSauce ? new Item("SAUCE", "Mars chili sauce", "bottle", new Color(0.9f, 0.2f, 0.1f), false, mealSize, true)
+                                  : new Item("PUREE", "Potato puree", "pouch", new Color(1f, 0.85f, 0.5f), false, mealSize, true);
+            if (!suit.Add(food)) { hud.Say("Your bag is full! Use something first (keys 1-6)."); return; }
             plateReady = false; potatoPouches = true; MarsWorld.Plate.enabled = false; MarsWorld.Plate.transform.Find("Food").gameObject.SetActive(false);
+            { var sc = MarsWorld.Plate.transform.Find("Sauce"); if (sc) sc.gameObject.SetActive(false); }
             Sfx.Play("pickup", 0.7f);
+            if (plateSauce) { hud.Toast($"{mealSize} x CHILI SAUCE IN YOUR BAG", "Made from YOUR chili. Press F to taste it: in space food tastes plain, so astronauts love hot sauce!", "bottle", HC.Amber); return; }
             hud.Toast($"{mealSize} x POTATO PUREE IN YOUR BAG", "Made from YOUR potatoes. Press F or the RIGHT mouse button to eat one: it fills your ENERGY.", "pouch", HC.Green);
         }
         void EatAtTable() => TryEat();
@@ -1345,7 +1417,7 @@ namespace MissionMars
         void TryEat()
         {
             var sel = suit.Items.Count > 0 ? suit.Items[Mathf.Clamp(suit.Selected, 0, suit.Items.Count - 1)] : null;
-            string id = sel != null && (sel.Id == "PUREE" || sel.Id == "POUCH") ? sel.Id : suit.Has("PUREE") ? "PUREE" : suit.Has("POUCH") ? "POUCH" : null;
+            string id = sel != null && (sel.Id == "PUREE" || sel.Id == "POUCH" || sel.Id == "CHILI" || sel.Id == "SAUCE") ? sel.Id : suit.Has("PUREE") ? "PUREE" : suit.Has("POUCH") ? "POUCH" : suit.Has("SAUCE") ? "SAUCE" : suit.Has("CHILI") ? "CHILI" : null;
             if (id == null)
             {
                 if (Time.time > eatSaid + 4) { eatSaid = Time.time; hud.Say(plateReady ? "First take your POTATO PUREE from the tray of the food machine." : "You have no food in your bag! Make potato puree in the FOOD MACHINE, or take a pouch from the food shelf in the shelter.", 4); }
@@ -1356,9 +1428,17 @@ namespace MissionMars
         IEnumerator Eat(string id)
         {
             eating = true;
-            bool puree = id == "PUREE";
+            AstroRig.PlayOnPlayer("Eating");
+            bool puree = id == "PUREE", chili = id == "CHILI" || id == "SAUCE";
             suit.Take(id, 1);
-            for (int i = 0; i < 3; i++) { Sfx.Play("pickup", 0.5f, 0.8f + i * 0.1f); player.Shake(0.01f, 0.1f); yield return new WaitForSeconds(0.35f); }
+            yield return EatView.Play(id); // the food in front of your eyes, three bites, crumbs
+            if (chili)
+            {   // a small snack: a little energy, and a hot mouth
+                suit.Eat(id == "SAUCE" ? 35 : 25); Sfx.Play("success", 0.6f, 1.2f); eating = false;
+                if (id == "SAUCE") hud.Toast("HOT! MARS CHILI SAUCE", "Hot sauce gives taste and a little energy.", "bottle", HC.Amber);
+                else hud.Toast("SPICY!", "Spicy! Mars chili gives a little energy.", "food", HC.Amber);
+                yield break;
+            }
             suit.Eat(60); suit.Health = Mathf.Min(100, suit.Health + 15); Sfx.Play("success", 0.7f);
             eating = false;
             if (puree && !ateMeal)
@@ -1387,7 +1467,8 @@ namespace MissionMars
             if (MarsWorld.HabitatDoor) MarsWorld.HabitatDoor.OnUse = () => { if (!busy) StartCoroutine(EnterRoom(MarsWorld.HabitatRoom, MarsWorld.HabitatOutside, "This is the HABITAT, our home. Sleep in the bunk beds, eat in the kitchen and check Earth and Mars on the navigation computer!")); };
             if (MarsWorld.WeatherDoor) MarsWorld.WeatherDoor.OnUse = () => { if (!busy) StartCoroutine(EnterRoom(MarsWorld.WeatherRoom, MarsWorld.WeatherOutside, "The WEATHER LAB! Sit at the weather computer: it shows REAL Mars weather from NASA. Can you make a forecast?")); };
             foreach (var r in new[] { MarsWorld.HabitatRoom, MarsWorld.WeatherRoom }) if (r != null) r.ExitDoor.OnUse = () => { if (!busy) StartCoroutine(ExitRoom()); };
-            if (MarsWorld.Bunk) { MarsWorld.Bunk.Range = 2.0f; MarsWorld.Bunk.Verb = "Lie down in"; MarsWorld.Bunk.OnUse = () => { if (!busy) StartCoroutine(Sleep(MarsWorld.Bunk)); }; }
+            if (MarsWorld.Bunks.Count > 0) foreach (var bk in MarsWorld.Bunks) { var bed = bk; bed.OnUse = () => { if (!busy) StartCoroutine(Sleep(bed)); }; }
+            else if (MarsWorld.Bunk) { MarsWorld.Bunk.Range = 2.0f; MarsWorld.Bunk.Verb = "Lie down in"; MarsWorld.Bunk.OnUse = () => { if (!busy) StartCoroutine(Sleep(MarsWorld.Bunk)); }; }
             if (MarsWorld.Kitchen) { MarsWorld.Kitchen.Verb = "HOLD E: wash potatoes at"; MarsWorld.Kitchen.Label = "the SINK"; MarsWorld.Kitchen.OnUse = UseKitchen; }
             if (MarsWorld.FoodMachine) MarsWorld.FoodMachine.OnUse = UseFoodMachine;
             if (MarsWorld.Provisions) MarsWorld.Provisions.OnUse = TakeEarthPouch;
@@ -1415,12 +1496,29 @@ namespace MissionMars
         }
 
         // ================================================================== salvage
+        /// <summary>A new mission: NOVA flies in BIG (the game waits), tells what it is about, then lists the jobs,
+        /// 3 per page. E / Enter / click: next page. Then she flies away and the mission starts.</summary>
+        IEnumerator Brief(params string[] intro)
+        {
+            var pages = new List<string>();
+            foreach (var p in intro) if (!string.IsNullOrEmpty(p)) pages.Add(p);
+            var rows = guide.Rows;
+            for (int i = 0; i < rows.Count; i += 3)
+            {
+                var sb = new System.Text.StringBuilder(Loc.T(i == 0 ? "YOUR JOBS:" : "THEN:"));
+                for (int j = i; j < Mathf.Min(i + 3, rows.Count); j++) sb.Append("\n").Append(j + 1).Append(". ").Append(Loc.T(rows[j]));
+                pages.Add(sb.ToString());
+            }
+            yield return NovaTalk.Explain(Loc.T("MISSION") + " " + guide.Num + ": " + Loc.T(guide.MissionTitle), pages.ToArray());
+        }
+
         IEnumerator Salvage()
         {
             WireDoors();
             Quiz.Attach(MarsWorld.MoxieSlot, "moxie", "Mars air", Quiz.Moxie);
             Quiz.Attach(MarsWorld.Tap, "water", "Water on Mars", Quiz.Water);
             guide.Mission(3, "machines", "MAKE AIR AND WATER", "Get in the ROVER", "Pick up MOXIE (air maker)", "Pick up the WATER MAKER", "Drive back to the SHELTER", "Put both machines in their spots");
+            yield return Brief("We need AIR and WATER! Two machines came with our lander: MOXIE makes oxygen from the Mars air, and a WATER MAKER. They are heavy, so take the ROVER!");
             if (MarsWorld.TheRover) guide.Focus(0, "The machines are HEAVY. Take the ROVER! Go outside, walk to it and press E.", () => MarsWorld.TheRover.transform.position, "ROVER");
             // the rover works as soon as the mission shows (not only after NOVA finishes talking)
             var rover = MarsWorld.TheRover; Waypoint wpRover = null; bool drove = rover && rover.EverDriven;
@@ -1435,7 +1533,7 @@ namespace MissionMars
                 };
             }
             if (!drove) yield return hud.SayWait("Our rocket brought 2 machines: MOXIE makes AIR to breathe. The other turns ICE into WATER.");
-            if (!drove) yield return hud.SayWait("They're at the crash site. They are HEAVY, so take the ROVER parked outside the shelter!", 4);
+            if (!drove) yield return hud.SayWait("They're next to our lander. They are HEAVY, so take the ROVER parked outside the shelter!", 4);
             if (!drove) hud.Say("Walk to the door and press E to go outside. Then press E next to the rover to drive.", 6);
 
             foreach (var p in MarsWorld.Pouches) { var pp = p; pp.OnUse = () => { suit.Drink(35); Sfx.Play("pickup", 0.6f); hud.Toast("LIFE SUPPORT +35", "Emergency air & water pack from the ship.", "water", HC.Cyan); pp.gameObject.SetActive(false); }; }
@@ -1447,8 +1545,8 @@ namespace MissionMars
             MarsWorld.WaterCrate.OnUse = () => TryPickMachine("ICE", "Ice-to-Water Machine", "water", new Color(0.5f, 0.7f, 1f), MarsWorld.WaterCrate, wpWater);
             MarsWorld.MoxieSlot.enabled = true; MarsWorld.WaterSlot.enabled = true;
             bool moxieCal = false;
-            MarsWorld.MoxieSlot.OnUse = () => { if (moxieCal) return; if (suit.Has("MOXIE")) { moxieCal = true; StartCoroutine(CalibrateThen("MOXIE", Quiz.Moxie, "moxie", () => { moxieCal = false; suit.Remove("MOXIE"); moxieHome = true; StartCoroutine(InstallMoxie()); })); } else hud.Say("We need to bring MOXIE from the crash site first."); };
-            MarsWorld.WaterSlot.OnUse = () => { if (suit.Has("ICE")) { suit.Remove("ICE"); waterHome = true; StartCoroutine(InstallWater()); } else hud.Say("We need to bring the Ice-to-Water machine from the crash site first."); };
+            MarsWorld.MoxieSlot.OnUse = () => { if (moxieCal) return; if (suit.Has("MOXIE")) { moxieCal = true; StartCoroutine(CalibrateThen("MOXIE", Quiz.Moxie, "moxie", () => { moxieCal = false; suit.Remove("MOXIE"); moxieHome = true; StartCoroutine(InstallMoxie()); })); } else hud.Say("We need to bring MOXIE from our lander first."); };
+            MarsWorld.WaterSlot.OnUse = () => { if (suit.Has("ICE")) { suit.Remove("ICE"); waterHome = true; StartCoroutine(InstallWater()); } else hud.Say("We need to bring the Ice-to-Water machine from our lander first."); };
             float tipT = 0;
             while (!(moxieHome && waterHome))
             {
@@ -1457,7 +1555,7 @@ namespace MissionMars
                 if (!drove && !haveM && !haveW && rover)
                     guide.Focus(0, "The machines are HEAVY. Take the ROVER! Walk to it and press E. Then W and S to drive, A and D to steer.", () => rover.transform.position, "ROVER");
                 else if (!haveM)
-                    guide.Focus(1, "MOXIE makes AIR from Mars air. Go to the crash site and press E on the MOXIE box.", () => MarsWorld.MoxieCrate.transform.position, "MOXIE");
+                    guide.Focus(1, "MOXIE makes AIR from Mars air. Go to our lander and press E on the MOXIE box.", () => MarsWorld.MoxieCrate.transform.position, "MOXIE");
                 else if (!haveW)
                     guide.Focus(2, "The WATER MAKER turns Mars ice into water. Press E on its box to pick it up too.", () => MarsWorld.WaterCrate.transform.position, "WATER MAKER");
                 else if (!inside)
@@ -1475,37 +1573,6 @@ namespace MissionMars
             yield return new WaitForSeconds(2.5f);
             hud.RemoveWaypoint(wpRover);
 
-        }
-
-        // ================================================================== bonus mission: collect ice with the rover
-        bool iceOn; int iceGot; readonly Dictionary<GameObject, Waypoint> iceWps = new Dictionary<GameObject, Waypoint>();
-        void StartIce()
-        {
-            if (MarsWorld.IceBlocks.Count == 0) return;
-            iceOn = true;
-            foreach (var g in MarsWorld.IceBlocks) g.SetActive(true);
-        }
-        void IceUpdate()
-        {
-            var pp = player.transform.position;
-            foreach (var g in MarsWorld.IceBlocks)
-            {
-                if (!g.activeSelf || Vector3.Distance(pp, g.transform.position) > 5.5f) continue;
-                g.SetActive(false);
-                if (iceWps.TryGetValue(g, out var w)) { hud.RemoveWaypoint(w); iceWps.Remove(g); }
-                iceGot++;
-                suit.Drink(15);
-                FX.BurstSparks(g.transform.position + Vector3.up, new Color(0.6f, 0.9f, 1f), 70);
-                Sfx.Play("pickup", 0.8f, 1.3f);
-                hud.Toast($"ICE {iceGot} / 3", "Melted ice = water to drink and air to breathe. Life support +15", "water", HC.Cyan);
-                if (iceGot >= MarsWorld.IceBlocks.Count)
-                {
-                    iceOn = false;
-                    AstroPass.Award("ice", "Ice hunter", 3);
-                    hud.Say("All the ice! NASA's orbiters found ice just under the dust in many places on Mars. Future astronauts will melt it for water!", 6);
-                }
-                break;
-            }
         }
 
         void TryPickMachine(string id, string name, string icon, Color c, Interactable crate, Waypoint wp)
@@ -1555,20 +1622,21 @@ namespace MissionMars
         IEnumerator PartsIntro()
         {
             yield return hud.SayWait("Now, the big question: how do we get HOME?");
-            MarsWorld.TimerHolo.SetActive(true);
+            /* no sign over the shelter door any more */
             ChooseWindow(Date.AddDays(45)); ClockRunning = true;
             hud.Toast("EARTH LAUNCH WINDOW", $"Real date from NASA JPL: {WindowDate:d MMMM yyyy}. That is {DaysLeft} days from today!", "clock", HC.Cyan);
             yield return hud.SayWait($"Earth and Mars come close only once every 2 years. NASA JPL says the next time is {WindowDate:d MMMM yyyy}. That is our trip HOME!", 5);
-            yield return hud.SayWait($"We have {DaysLeft} days. Days go fast here, so watch the clock! If the rocket is not ready in time, we wait 2 more years.", 5);
-            yield return hud.SayWait("Our old rocket is broken. Let's BUILD a new one! Find 3 rocket parts. Follow the coloured lights!");
-            { var rowsP = new List<string>(); foreach (var rp in MarsWorld.Parts) rowsP.Add("Find the " + rp.Name.ToUpper()); rowsP.Add("Bring them to the LAUNCH PAD"); rowsP.Add("Press E at the LAUNCH CONSOLE");
+            { var rowsP = new List<string>(); foreach (var rp in MarsWorld.Parts) rowsP.Add("Find the " + rp.Name.ToUpper()); rowsP.Add("Drive them to the PAD CRANE");
               guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", rowsP.ToArray()); }
+            yield return Brief($"We have {DaysLeft} days. Days go fast here, so watch the clock! If the rocket is not ready in time, we wait 2 more years.",
+                "Our lander lost 3 big parts on the way down, so it cannot fly home. Let's BUILD a rocket! Find the 3 parts: follow the coloured lights. They are HEAVY: load them onto the ROVER.");
             foreach (var p in MarsWorld.Parts)
             {
                 var pp = p;
+                if (p.Installed) { if (p.Go) p.Go.SetActive(false); continue; } // built before the game was closed
                 p.Go.SetActive(true);
                 p.Use.OnUse = () => { if (!busy && !pp.Moving && !pp.Found && pp.Stage >= pp.Path.Length - 1) StartCoroutine(CatchPart(pp)); };
-                partWps[p] = hud.AddWaypoint(p.Name.ToUpper(), () => pp.Go ? pp.Go.transform.position : Vector3.zero, p.Color);
+                partWps[p] = hud.AddWaypoint(p.Name.ToUpper(), () => pp.Go ? pp.Go.transform.position : Vector3.zero, p.Color, p.Icon);
             }
             wpRocket = hud.AddWaypoint("LAUNCH PAD", () => MarsWorld.Rocket.position, HC.Amber); wpRocket.On = false;
             MarsWorld.RocketUse.enabled = true;
@@ -1583,13 +1651,16 @@ namespace MissionMars
         void PartsUpdate()
         {
             var pp = player.transform.position; // (the parts stay where they lie: no wind on Mars is strong enough to blow them away)
-            int carried = 0; foreach (var p in MarsWorld.Parts) if (p.Found && !p.Installed) carried++;
+            int carried = 0; foreach (var p in MarsWorld.Parts) if (p.Loaded && !p.Installed) carried++;
+            var rv = MarsWorld.TheRover; bool roverAtPad = rv && Vector3.Distance(rv.transform.position, MarsWorld.Rocket.position) < 28f;
             if (guide.Key == "rocket")
             {
                 RocketPart nearest = null; int ni = -1; float nd = 1e9f;
-                for (int i = 0; i < MarsWorld.Parts.Length; i++) { var p = MarsWorld.Parts[i]; if (p.Found) { guide.Done(i); continue; } float d = Vector3.Distance(pp, p.Go.transform.position); if (d < nd) { nd = d; nearest = p; ni = i; } }
-                if (carried > 0 || nearest == null)
-                    guide.Focus(MarsWorld.Parts.Length, "Take the rocket part to the LAUNCH PAD and press E there to build it onto the rocket.", () => MarsWorld.Rocket.position, "LAUNCH PAD", null, false);
+                for (int i = 0; i < MarsWorld.Parts.Length; i++) { var p = MarsWorld.Parts[i]; if (p.Loaded || p.Installed) { guide.Done(i); continue; } float d = Vector3.Distance(pp, p.Go.transform.position); if (d < nd) { nd = d; nearest = p; ni = i; } }
+                if ((carried > 0 && (nearest == null || roverAtPad)) || nearest == null)
+                    guide.Focus(MarsWorld.Parts.Length, "Drive the ROVER with the parts to the PAD CRANE at the launch pad, get out and press E: the crane lifts them into the rocket.", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false);
+                else if (nearest.Found)
+                    guide.Focus(ni, $"The {nearest.Name.ToUpper()} is too heavy to carry! Drive the ROVER next to it and press E to load it.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
                 else
                     guide.Focus(ni, $"Find the {nearest.Name.ToUpper()}: follow its coloured light beam. Walk up to it and press E to solve its puzzle.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
             }
@@ -1599,10 +1670,15 @@ namespace MissionMars
             if (!busy && !UIState.Modal && !inside)
             {
                 RocketPart near = null; float best = 8f;
-                foreach (var p in MarsWorld.Parts) { if (p.Found || p.Moving || p.Stage < p.Path.Length - 1 || !p.Go.activeSelf) continue; float d = Vector3.Distance(pp, p.Go.transform.position); if (d < best) { best = d; near = p; } }
+                foreach (var p in MarsWorld.Parts) { if (p.Loaded || p.Installed || p.Moving || p.Stage < p.Path.Length - 1 || !p.Go.activeSelf) continue; float d = Vector3.Distance(pp, p.Go.transform.position); if (d < best) { best = d; near = p; } }
                 bool aiming = hud.Interactor && hud.Interactor.Current;
-                if (near != null) { fp = $"SOLVE PUZZLE  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) StartCoroutine(CatchPart(near)); }
-                else if (carried > 0 && Vector3.Distance(pp, MarsWorld.Rocket.position) < 15f) { fp = "<color=#FFB347>INSTALL DETAILS ON THE NEW ROCKET</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming) StartCoroutine(InstallParts()); }
+                if (near != null && !near.Found) { fp = $"SOLVE PUZZLE  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) StartCoroutine(CatchPart(near)); }
+                else if (near != null) { fp = $"LOAD ONTO THE ROVER  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) LoadPart(near); }
+                else if (carried > 0 && roverAtPad && Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f)
+                {   // first get out of the rover, then press E: one question, and the crane lifts the part up
+                    if (InRover) { inRoverFrame = Time.frameCount; fp = "<color=#FFB347>PAD CRANE: get OUT of the rover (E), then press E</color>"; }
+                    else { fp = "<color=#FFB347>PAD CRANE: ANSWER A QUESTION, THEN IT LIFTS THE PART</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy && Time.frameCount > inRoverFrame + 3) StartCoroutine(InstallParts()); }
+                }
             }
             hud.ForcedPrompt = fp;
             if (Hazard || inside || busy) return;
@@ -1623,75 +1699,207 @@ namespace MissionMars
             bool ok = false;
             yield return screens.RunPuzzle(p, r => ok = r);
             p.Found = true;
-            suit.Add(new Item(p.Id, p.Name, p.Icon, p.Color));
-            p.Go.SetActive(false);
-            if (partWps.TryGetValue(p, out var w)) { hud.RemoveWaypoint(w); partWps.Remove(p); }
-            hud.Toast("FOUND: " + p.Name.ToUpper(), "Take it to the LAUNCH PAD (orange marker).", p.Icon, p.Color);
+            // the part is BIG and heavy (an engine is taller than you): it stays on the ground until the ROVER picks it up
+            p.Use.Verb = "Load onto the ROVER:"; p.Use.Label = p.Name; var pp = p; p.Use.OnUse = () => LoadPart(pp);
+            hud.Toast("FOUND: " + p.Name.ToUpper(), "It is too heavy to carry! Drive the ROVER next to it and press E to load it.", p.Icon, p.Color);
             AstroPass.Award("part_" + p.Id, ok ? p.Name + " (first try!)" : p.Name, ok ? 2 : 1);
             busy = false;
         }
 
+        /// <summary>Load a found part onto the rover's roof rack (the rover must be parked next to it).</summary>
+        void LoadPart(RocketPart p)
+        {
+            if (busy || p.Loaded || !p.Found) return;
+            var rv = MarsWorld.TheRover;
+            if (!rv || Vector3.Distance(rv.transform.position, p.Go.transform.position) > 13f)
+            { hud.Say($"The {p.Name.ToUpper()} is far too heavy to carry: even on Mars it weighs as much as a big fridge! Drive the ROVER right next to it, then press E.", 6); Sfx.Play("error", 0.5f); return; }
+            StartCoroutine(LoadOnRover(p, rv));
+        }
+        float roofY = -1f;
+        IEnumerator LoadOnRover(RocketPart p, Rover rv)
+        {
+            busy = true;
+            int slot = 0; foreach (var q in MarsWorld.Parts) if (q.Loaded && !q.Installed) slot++;
+            var gt = p.Go.transform; var model = gt.Find("Model");
+            // the rack on the roof: three places, front to back
+            if (roofY < 0) { var rb = Util.Bounds(rv.gameObject); roofY = rv.transform.InverseTransformPoint(rb.max).y * 0.8f; }
+            float roof = -1f; var probe = rv.transform.TransformPoint(new Vector3(0, 6f, 0.9f - slot * 1.1f));
+            foreach (var h in Physics.RaycastAll(probe, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore)) if (h.collider.transform.IsChildOf(rv.transform)) roof = Mathf.Max(roof, rv.transform.InverseTransformPoint(h.point).y);
+            if (roof < 0.5f) roof = roofY; // the roof under this place on the rack (not the antenna)
+            var place = new Vector3(0, roof + 0.05f, 0.9f - slot * 1.1f);
+            float fit = Mathf.Min(1f, 1.5f / MarsWorld.PartSize(p.Id)); // strapped on the rack (a little smaller, so all three fit)
+            var from = gt.position; var fromRot = gt.rotation; var fromScale = gt.localScale;
+            Sfx.Play("powerup", 0.5f, 0.8f); Sfx.Play("whoosh", 0.5f, 0.7f);
+            if (p.Beam) p.Beam.SetActive(false);
+            // the crash smoke stays on the ground: a part strapped on the rover is cold and does not smoke
+            foreach (var ps in gt.GetComponentsInChildren<ParticleSystem>(true)) if (ps && ps.transform != gt) Destroy(ps.gameObject);
+            for (float t = 0; t < 1; t += Time.deltaTime / 1.3f)
+            {
+                float k = Tween.EaseInOut(t); var to = rv.transform.TransformPoint(place);
+                gt.position = Vector3.Lerp(from, to, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 3f;
+                gt.rotation = Quaternion.Slerp(fromRot, rv.transform.rotation, k);
+                gt.localScale = fromScale * Mathf.Lerp(1f, fit, k);
+                yield return null;
+            }
+            gt.SetParent(rv.transform, true); gt.localPosition = place;
+            foreach (var c in gt.GetComponentsInChildren<Collider>()) c.enabled = false;
+            if (p.Light) p.Light.enabled = false;
+            p.Loaded = true; p.Use.enabled = false;
+            if (partWps.TryGetValue(p, out var w)) { hud.RemoveWaypoint(w); partWps.Remove(p); }
+            Sfx.Play("thud", 0.7f, 0.8f); Sfx.Play("build", 0.6f);
+            hud.Toast("LOADED ON THE ROVER: " + p.Name.ToUpper(), "Drive it to the PAD CRANE at the launch pad (orange marker).", p.Icon, p.Color);
+            busy = false;
+        }
+
+        /// <summary>The PAD CRANE lifts a part off the rover: up, over to the rocket, and down into its section.</summary>
+        IEnumerator CraneLift(RocketPart p)
+        {
+            var gt = p.Go.transform; gt.SetParent(MarsWorld.Root.transform, true);
+            var from = gt.position; var to = MarsWorld.SectionBounds(p.Section).center;
+            float top = Mathf.Max(MarsWorld.CraneTopY - 1.2f, Mathf.Max(from.y, to.y) + 3f);
+            var line = new GameObject("CraneCable").AddComponent<LineRenderer>(); line.widthMultiplier = 0.05f; line.positionCount = 2;
+            line.sharedMaterial = R.Lit(new Color(0.15f, 0.15f, 0.16f), 0.4f); line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var s0 = gt.localScale;
+            float ph = Mathf.Max(0.4f, Util.Bounds(p.Go).max.y - gt.position.y); // the hook takes the part at its top
+            void Hang() { MarsWorld.AimCrane(gt.position + Vector3.up * ph); var tip = MarsWorld.CraneTip; line.SetPosition(0, tip); line.SetPosition(1, gt.position + Vector3.up * ph); }
+            // the boom swings over to the rover and the hook comes down
+            var aim0 = MarsWorld.CraneTip;
+            for (float t = 0; t < 1; t += Time.deltaTime / 1.0f) { MarsWorld.AimCrane(Vector3.Lerp(aim0, from + Vector3.up * ph, Tween.EaseInOut(t))); line.SetPosition(0, MarsWorld.CraneTip); line.SetPosition(1, Vector3.Lerp(MarsWorld.CraneTip, from + Vector3.up * ph, t)); yield return null; }
+            Sfx.Play("click", 0.7f, 0.7f); Sfx.Play("build", 0.6f, 0.8f);
+            var up = new Vector3(from.x, top, from.z); var over = new Vector3(to.x, top, to.z);
+            for (float t = 0; t < 1; t += Time.deltaTime / 1.4f) { gt.position = Vector3.Lerp(from, up, Tween.EaseInOut(t)); Hang(); yield return null; }
+            for (float t = 0; t < 1; t += Time.deltaTime / 1.8f) { gt.position = Vector3.Lerp(up, over, Tween.EaseInOut(t)); Hang(); yield return null; }
+            for (float t = 0; t < 1; t += Time.deltaTime / 1.3f)
+            {
+                gt.position = Vector3.Lerp(over, to, Tween.EaseInOut(t)); Hang();
+                gt.localScale = s0 * (1f - 0.95f * Mathf.Clamp01((t - 0.75f) / 0.25f)); // it slides INTO its section
+                yield return null;
+            }
+            Object.Destroy(line.gameObject);
+            p.Go.SetActive(false);
+            MarsWorld.AimCrane(MarsWorld.Rocket.position, 9.5f);
+        }
+
+        /// <summary>The part you found (its real model, not a ball) rises out of your bag, flies in an arc to its section of the rocket
+        /// and clicks into place there; then the section turns from hologram to metal.</summary>
+        IEnumerator FlyPartToRocket(RocketPart p)
+        {
+            var g = MarsWorld.PartModel(p.Id); var gt = g.transform;
+            var cam = player.Cam.transform;
+            var from = cam.position + cam.forward * 1.3f - cam.up * 0.4f;
+            var to = MarsWorld.SectionBounds(p.Section).center;
+            float dist = Vector3.Distance(from, to);
+            var mid = Vector3.Lerp(from, to, 0.5f) + Vector3.up * (2.5f + dist * 0.25f);
+            var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(gt, false); l.type = LightType.Point; l.color = p.Color; l.range = 6f; l.intensity = 3f;
+            Sfx.Play("whoosh", 0.55f);
+            float dur = Mathf.Clamp(dist / 10f, 1.0f, 2.2f), t = 0, spin = Random.value * 360f;
+            while (t < dur)
+            {
+                t += Time.deltaTime; float k = Tween.EaseInOut(t / dur);
+                gt.position = Vector3.Lerp(Vector3.Lerp(from, mid, k), Vector3.Lerp(mid, to, k), k);
+                gt.rotation = Quaternion.Euler(12f * Mathf.Sin(k * 9f), spin + 300f * k, 0);
+                gt.localScale = Vector3.one * Mathf.Lerp(0.35f, 1.1f, Tween.EaseOut(t / dur)) * (1f - 0.9f * Mathf.Clamp01((k - 0.85f) / 0.15f));
+                yield return null;
+            }
+            Object.Destroy(g);
+        }
+
+        /// <summary>One question before the crane lifts a part (right the first time = a bonus star).</summary>
+        static Puzzle LiftQuestion(string id) => id == "ENGINE"
+            ? new Puzzle("What comes out of the ROCKET ENGINE when it lifts off?", new[] { "Water", "Very hot gas and fire", "Sand", "Music" }, 1,
+                "Look under a rocket at launch!", "Hot gas shoots down out of the engine very fast. Gas goes DOWN, so the rocket goes UP!")
+            : id == "VALVE"
+            ? new Puzzle("NASA plans to make rocket FUEL right here on Mars. From what?", new[] { "From rocks only", "From sunlight only", "From Mars air (CO2) and ice (water)", "From sand and dust" }, 2,
+                "Think of MOXIE and the ice mine!", "Carbon dioxide from the air plus water from the ice can be turned into methane fuel and oxygen. NASA calls it ISRU: using what you find on Mars.")
+            : new Puzzle("How fast must our rocket go to leave Mars?", new[] { "As fast as a bike", "About 100 km an hour", "About 5 km EVERY SECOND", "As fast as a car" }, 2,
+                "Much, much faster than anything on wheels!", "To escape Mars a rocket needs about 5 km per second. On Earth it is even 11 km per second, because Earth is bigger.");
+
+        int inRoverFrame = -99;
         IEnumerator InstallParts()
         {
+            if (InRover || Time.frameCount < inRoverFrame + 3) { if (InRover) hud.Say("Get OUT of the rover first (press E), then press E at the PAD CRANE.", 4); yield break; }
             int added = 0;
             foreach (var p in MarsWorld.Parts)
             {
-                if (!p.Found || p.Installed) continue;
+                if (!p.Loaded || p.Installed) continue;
+                busy = true;
+                // a question first, then the crane lifts this part to the top
+                {
+                    bool first = false;
+                    if (Quiz.AutoAnswer) StartCoroutine(Quiz.AnswerSoon());
+                    yield return screens.RunQuiz(p.Name.ToUpper(), LiftQuestion(p.Id), ok => first = ok, "PAD CRANE  ·  ANSWER TO LIFT THE PART  ·  RIGHT FIRST TIME = BONUS STAR");
+                    if (first) AstroPass.Award("lift_" + p.Id, "Rocket quiz: " + p.Name, 1);
+                }
                 p.Installed = true; added++; partsInstalled++;
-                suit.Remove(p.Id);
+                yield return CraneLift(p);         // the crane lifts the real part off the rover into its place
                 MarsWorld.BuildSection(p.Section);
                 Sfx.Play("build", 0.8f);
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSeconds(0.5f);
             }
-            if (added == 0) { hud.Say("Find a detail first. Follow the coloured beams!"); yield break; }
+            if (added == 0) { hud.Say("Load a part onto the ROVER first, then drive it here. Follow the coloured beams!"); yield break; }
             int total = MarsWorld.Parts.Length;
+            if (partsInstalled < total) busy = false; // (when the rocket is complete, busy stays on until the crane has moved away)
             hud.Toast($"NEW ROCKET: {partsInstalled} / {total} BUILT", partsInstalled < total ? "Keep going!" : "The rocket is complete!", "rocket", HC.Amber);
+            if (partsInstalled < total) SaveCards(); // save the parts built so far (same mission)
+            else
+            {   // the rocket is complete: the crane swings its arm away and rolls back, like a launch tower before liftoff
+                yield return MarsWorld.CraneAway();
+                hud.Say("The rocket is complete! The crane moves away: nothing may stand next to a rocket at launch.", 5);
+                busy = false;
+            }
 
         }
 
         // ---------------- challenges ----------------
+        /// <summary>The Mars wind in calm weather: silent (it was a constant hiss, like radio static). It howls only in a dust storm.</summary>
+        public const float CalmWind = 0f;
         public IEnumerator DustStorm()
         {
             Hazard = true;
-            hud.Warn("DUST STORM APPROACHING", 5, false);
-            guide.Urgent("DUST STORM!", "You can't see far: go slowly, follow the arrow", "A dust storm! The thin air can't blow you away, but you can't see far, so you walk and drive slowly. Solar panels get less light too.");
-            yield return hud.SayWait("Dust storm! Mars air is so thin that the wind feels like a light breeze: it can't blow you away. But the dust hides everything, so go SLOWLY and follow the big arrow.", 5);
-            hud.Toast("SOLAR POWER DOWN", "Dust blocks the Sun: the panels make much less power. In 2018 a storm like this covered ALL of Mars.", "sun", HC.Amber);
-            guide.EndUrgent();
-            var wind = FX.Make("StormWind", player.transform.position, player.transform, FX.Alpha, ps =>
-            {
-                var m = ps.main; m.startLifetime = 1.6f; m.startSpeed = 0; m.startSize = new ParticleSystem.MinMaxCurve(2f, 6f); m.maxParticles = 900;
-                m.startColor = Color.Lerp(new Color(0.16f, 0.12f, 0.11f, 0.5f), new Color(0.75f, 0.45f, 0.28f, 0.5f), Game.Sky ? Game.Sky.Day : 1f); // dark dust at night m.simulationSpace = ParticleSystemSimulationSpace.World;
-                var e = ps.emission; e.rateOverTime = 360;
-                var s = ps.shape; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(40, 8, 40); s.position = new Vector3(0, 3, 0);
-                var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(18, 30); v.y = new ParticleSystem.MinMaxCurve(-1, 1); v.z = new ParticleSystem.MinMaxCurve(4, 9);
-            });
-            var streaks = FX.Make("StormStreaks", player.transform.position, player.transform, FX.Add, ps =>
-            {
-                var m = ps.main; m.startLifetime = 0.6f; m.startSpeed = 0; m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f); m.maxParticles = 1200;
-                m.startColor = new Color(1f, 0.7f, 0.45f, 0.35f * (Game.Sky ? Mathf.Lerp(0.15f, 1f, Game.Sky.Day) : 1f)); // the glowing streaks almost vanish at night m.simulationSpace = ParticleSystemSimulationSpace.World;
-                var e = ps.emission; e.rateOverTime = 900;
-                var s = ps.shape; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(30, 6, 30); s.position = new Vector3(0, 2, 0);
-                var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(35, 50); v.y = new ParticleSystem.MinMaxCurve(-2, 0); v.z = new ParticleSystem.MinMaxCurve(6, 12);
-                var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.08f;
-            });
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, 1f, 3f);
-            // the storm is OUTSIDE only: hide the dust and haze while the player is in the bunker
-            void Level(float k)
+            var fx = DustStormFX.Create();
+            var wind = AudioManager.I ? AudioManager.I.Wind : null; float wind0 = wind ? wind.volume : 0;
+            float gustSeed = Random.value * 10;
+            // the storm is OUTSIDE only: in the shelter or the mine you see and hear nothing of it
+            void Level(float approach, float k)
             {
                 bool show = !inside && !inMine;
-                if (wind.gameObject.activeSelf != show) { wind.gameObject.SetActive(show); streaks.gameObject.SetActive(show); if (show) { wind.Play(); streaks.Play(); } }
-                Game.Sky.DustStorm = show ? k : 0;
+                fx.Show = show; fx.Approach = approach; fx.Level = k;
+                Game.Sky.DustStorm = show ? Mathf.Max(k, Mathf.Clamp01((approach - 0.75f) / 0.25f) * 0.3f) : 0; // clear air until the wall is close: you SEE it come
+                if (wind)
+                {   // the wind howls in gusts (it rises and falls, never one flat noise)
+                    float gust = 0.75f + 0.35f * Mathf.PerlinNoise(Time.time * 0.6f, gustSeed);
+                    wind.volume = show ? Mathf.Lerp(wind0, 1f, Mathf.Max(k, approach * 0.4f)) * gust : 0f;
+                    wind.pitch = 1f + (show ? k * 0.25f * gust : 0);
+                }
             }
-            float t = 0; while (t < 4) { t += Time.deltaTime; Level(t / 4); yield return null; }
-            // only real effects: the dust hides the view (so you move slower) and the solar panels get less light.
-            // The suit air does NOT run out faster and nobody gets pushed around: the thin air has almost no force.
-            t = 0; while (t < 40) { t += Time.deltaTime; Level(1); yield return null; }
-            t = 0; while (t < 5) { t += Time.deltaTime; Level(1 - t / 5); yield return null; }
-            wind.gameObject.SetActive(true); streaks.gameObject.SetActive(true);
-            Game.Sky.DustStorm = 0;
-            wind.Stop(); streaks.Stop(); Destroy(wind.gameObject, 3); Destroy(streaks.gameObject, 2);
-            if (AudioManager.I.Wind) AudioManager.I.FadeSource(AudioManager.I.Wind, inside ? 0.05f : 0.35f, 3f);
+
+            // 1) it comes: a giant orange wall of dust on the horizon, rolling closer
+            hud.Warn("DUST STORM APPROACHING", 5, false);
+            guide.Urgent("DUST STORM!", "Look for the dust wall. Then go slowly, follow the arrow", "A dust storm is coming! The thin air can't blow you away, but you can't see far, so you walk and drive slowly. Solar panels get less light too.");
+            hud.Say("Look! A huge wall of dust is rolling toward us! Mars air is so thin that the wind feels like a light breeze: it can't blow you away. But soon we won't see far.", 6);
+            float t = 0, approachDur = 14f;
+            while (t < approachDur) { t += Time.deltaTime; Level(t / approachDur, 0); yield return null; }
+            guide.EndUrgent();
+
+            // 2) it is here: everything turns orange, sand races past, the visor gets dusty
+            t = 0; while (t < 3) { t += Time.deltaTime; Level(1, t / 3); yield return null; }
+            hud.Toast("SOLAR POWER DOWN", "Dust blocks the Sun: the panels make much less power. In 2018 a storm like this covered ALL of Mars.", "sun", HC.Amber);
+            bool devilSaid = false;
+            t = 0;
+            while (t < 40)
+            {
+                t += Time.deltaTime; Level(1, 1);
+                if (!devilSaid && t > 7 && !inside && !inMine && !hud.Talking && fx.NearestDevil(player.transform.position).HasValue)
+                {
+                    devilSaid = true;
+                    hud.Say("See that spinning tower of dust? A DUST DEVIL! NASA rovers filmed many of them. Once a dust devil even blew the dust OFF the Spirit rover's solar panels, and it got its power back!", 8);
+                }
+                yield return null;
+            }
+            // 3) it passes
+            t = 0; while (t < 5) { t += Time.deltaTime; Level(1, 1 - t / 5); yield return null; }
+            Level(1, 0); Game.Sky.DustStorm = 0; fx.End();
+            if (wind) { wind.pitch = 1; AudioManager.I.FadeSource(wind, 0f, 3f); }
             hud.Say("The storm has passed. On real Mars, dust storms can last for weeks, and the dust settles on the solar panels!", 4);
             AstroPass.Award("dust", "Survived the dust storm", 1);
             Hazard = false;
@@ -1734,7 +1942,7 @@ namespace MissionMars
             ring.AddComponent<Spin>().Speed = 120;
             var start = hit + new Vector3(Random.Range(-60f, 60f), 140, Random.Range(-60f, 60f));
             int kind = Random.Range(1, 5);
-            GameObject rock = R.Model("SF_Asteroid" + kind) ? Util.PlaceModel("SF_Asteroid" + kind, start, Random.Range(1.2f, 2.6f), Random.Range(0, 360f))
+            GameObject rock = R.Model("SF_Asteroid" + kind) ? Util.PlaceModel("SF_Asteroid" + kind, start, Random.Range(0.6f, 1.0f), Random.Range(0, 360f))
                                                               : ProcMesh.Prim(PrimitiveType.Sphere, "Meteor", null, start, Vector3.one * 1.6f, R.Rock, null, false);
             FX.Fire(start, 1.4f, rock.transform);
             var trail = FX.Smoke(start, 1.2f, rock.transform, 0.08f);
@@ -1827,16 +2035,10 @@ namespace MissionMars
         // ================================================================== launch
         IEnumerator Launch()
         {
-            partsHunt = false; hud.ForcedPrompt = null; iceOn = false;
+            partsHunt = false; hud.ForcedPrompt = null;
             if (MarsWorld.TheRover && MarsWorld.TheRover.Driving) MarsWorld.TheRover.Exit();
             hud.ClearWaypoints();
-            if (guide.Key != "rocket")
-            {   // CONTINUE after the rocket was built: mission 6 shows again, with the parts already found
-                var rowsP = new List<string>(); foreach (var rp in MarsWorld.Parts) rowsP.Add("Find the " + rp.Name.ToUpper()); rowsP.Add("Bring them to the LAUNCH PAD"); rowsP.Add("Press E at the LAUNCH CONSOLE");
-                guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", rowsP.ToArray());
-            }
-            int consoleRow = MarsWorld.Parts.Length + 1;
-            guide.Focus(consoleRow - 1, "Earth and Mars must line up before we can fly. Watch the clock!");
+            guide.Note("FLY HOME", "Wait for the LAUNCH WINDOW", "Earth and Mars must line up before we can fly. Watch the countdown screen next to the rocket!");
             yield return hud.SayWait("The rocket is complete! Now we wait for Earth to come around. Let's speed up time…");
             // the calendar quickly flips to the launch-window date (the sky does not flash)
             int start = DaysLeft, solStart = Sol; float t = 0, d = Mathf.Clamp(start * 0.04f, 1.5f, 3.5f);
@@ -1848,7 +2050,8 @@ namespace MissionMars
             Sfx.Play("success", 0.8f);
             hud.Warn("LAUNCH WINDOW OPEN", 4, false);
             var wpConsole = hud.AddWaypoint("LAUNCH CONSOLE", () => MarsWorld.LaunchConsole.transform.position, HC.Green);
-            guide.Focus(consoleRow, "The window is OPEN! Walk to the screen next to the rocket and press E. Let's fly home!", () => MarsWorld.LaunchConsole.transform.position, "LAUNCH CONSOLE", () => MarsWorld.BunkerOutside);
+            guide.Note("FLY HOME", "Press E at the LAUNCH CONSOLE", "The window is OPEN! Walk to the console next to the rocket and press E. Let's fly home!");
+            guide.Point(() => MarsWorld.LaunchConsole.transform.position, "LAUNCH CONSOLE", () => MarsWorld.BunkerOutside);
             yield return hud.SayWait("The window is OPEN! Earth is lined up. Go to the launch console!");
             bool go = false;
             MarsWorld.LaunchConsole.enabled = true; MarsWorld.LaunchConsole.OnUse = () => go = true;

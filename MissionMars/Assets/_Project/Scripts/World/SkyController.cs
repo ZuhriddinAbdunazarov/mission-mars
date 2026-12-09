@@ -13,16 +13,18 @@ namespace MissionMars
         public float TimeOfDay = 0.42f;
         public SkyMode Mode = SkyMode.Surface;
         public float Day { get; private set; }
+        /// <summary>Less haze for a moment (the camera flying high above a crater).</summary>
+        public static float FogScale = 1f;
         public Vector3 SunDir { get; private set; }
         public Vector3 EarthDir { get; private set; }
         public float OutsideTempC { get; private set; }
-        public float SpaceSunIntensity = 2.2f;
+        public float SpaceSunIntensity = 1.8f; // the title screen and the flights: a calmer, darker Mars (was 2.2)
         public float DustStorm; // 0..1 dust storm strength (thick brown haze, dim sun)
         public float InteriorBright = 1f; // bunker ambient light: low while the power is off
         public Vector3 SpaceSunDir = new Vector3(1, 0.25f, 0.35f);
 
         Texture pano, stars;
-        static readonly Color FogDay = new Color(0.80f, 0.58f, 0.42f);
+        static readonly Color FogDay = new Color(0.62f, 0.45f, 0.34f); // dusty, dry brown haze (was a bright orange 0.80/0.58/0.42 that washed the whole screen out)
         static readonly Color FogNight = new Color(0.05f, 0.055f, 0.09f);
 
         public void Init()
@@ -71,16 +73,20 @@ namespace MissionMars
             Sun.transform.rotation = Quaternion.LookRotation(-SunDir);
             float low = Mathf.Clamp01(1 - y * 3f);
             Sun.color = Color.Lerp(new Color(1f, 0.94f, 0.84f), new Color(1f, 0.70f, 0.48f), low);
-            Sun.intensity = 1.9f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.03f, 0.12f, y));
+            Sun.intensity = 1.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.03f, 0.12f, y));
             Sun.enabled = Sun.intensity > 0.01f;
             NightFill.intensity = Mathf.Lerp(0.48f, 0f, Day); // starlight + the glow of Phobos: dark, but kids can still see the ground
             NightFill.enabled = NightFill.intensity > 0.005f;
+            // inside the underground shelter no sunlight or sky light gets in: only its own lamps (and the orange emergency light) light it
+            bool sealedRoom = Mode == SkyMode.Interior && MarsWorld.Interior && MarsWorld.Interior.activeInHierarchy;
+            if (sealedRoom) { Sun.enabled = false; NightFill.enabled = false; }
 
             bool inside = Mode == SkyMode.Interior;
-            Color skyA = Color.Lerp(new Color(0.13f, 0.15f, 0.24f), new Color(0.64f, 0.48f, 0.38f), Day);
-            Color eqA = Color.Lerp(new Color(0.1f, 0.1f, 0.15f), new Color(0.58f, 0.40f, 0.30f), Day);
-            Color gA = Color.Lerp(new Color(0.05f, 0.045f, 0.05f), new Color(0.30f, 0.19f, 0.13f), Day);
+            Color skyA = Color.Lerp(new Color(0.13f, 0.15f, 0.24f), new Color(0.50f, 0.38f, 0.31f), Day);
+            Color eqA = Color.Lerp(new Color(0.1f, 0.1f, 0.15f), new Color(0.45f, 0.32f, 0.25f), Day);
+            Color gA = Color.Lerp(new Color(0.05f, 0.045f, 0.05f), new Color(0.22f, 0.15f, 0.11f), Day);
             if (inside) { skyA = new Color(0.2f, 0.2f, 0.22f) * InteriorBright; eqA = new Color(0.15f, 0.15f, 0.16f) * InteriorBright; gA = new Color(0.06f, 0.06f, 0.07f) * InteriorBright; }
+            if (sealedRoom) { skyA *= 0.55f; eqA *= 0.55f; gA *= 0.55f; } // darker: the light comes from the lamps, with real shadows and dark corners
             RenderSettings.ambientSkyColor = skyA; RenderSettings.ambientEquatorColor = eqA; RenderSettings.ambientGroundColor = gA;
 
             RenderSettings.fog = true;
@@ -93,6 +99,8 @@ namespace MissionMars
                 Sun.intensity *= 1 - 0.7f * DustStorm;
                 RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, Color.Lerp(new Color(0.12f, 0.1f, 0.12f), new Color(0.55f, 0.33f, 0.2f), Day), DustStorm);
             }
+            RenderSettings.fogDensity *= FogScale;
+            Grade(inside ? 0f : Day);
 
             if (stars && SkyMat.GetTexture("_StarTex") != stars) { SkyMat.SetTexture("_StarTex", stars); SkyMat.SetFloat("_StarIntensity", 1.6f); }
             SkyMat.SetVector("_SunDir", SunDir);
@@ -112,6 +120,7 @@ namespace MissionMars
             Sun.transform.rotation = Quaternion.LookRotation(-SunDir);
             Sun.color = new Color(1f, 0.97f, 0.92f); Sun.intensity = SpaceSunIntensity; Sun.enabled = true;
             NightFill.enabled = false;
+            Grade(-1);
             RenderSettings.ambientSkyColor = new Color(0.03f, 0.035f, 0.05f);
             RenderSettings.ambientEquatorColor = new Color(0.02f, 0.02f, 0.03f);
             RenderSettings.ambientGroundColor = new Color(0.01f, 0.01f, 0.015f);
@@ -120,6 +129,18 @@ namespace MissionMars
             SkyMat.SetVector("_EarthDir", new Vector3(-0.6f, 0.15f, 0.8f));
             SkyMat.SetFloat("_Day", 0);
             SkyMat.SetFloat("_Space", 1);
+        }
+
+        /// <summary>The colour of the picture. Mars by day: a little darker, drier and less colourful (like real rover photos, not a postcard).
+        /// Night keeps the old exposure so kids can still see the ground. -1 = space (title screen, flights).</summary>
+        static void Grade(float day)
+        {
+            var c = PostFX.Color; if (!c) return;
+            if (day < 0) { c.postExposure.Override(-0.05f); c.saturation.Override(-6f); c.contrast.Override(12f); if (PostFX.Vig) PostFX.Vig.intensity.Override(0.22f); return; } // space: deep and calm
+            c.postExposure.Override(Mathf.Lerp(0.1f, -0.25f, day));
+            c.saturation.Override(Mathf.Lerp(0f, -14f, day));
+            c.contrast.Override(Mathf.Lerp(10f, 16f, day));
+            if (PostFX.Vig) PostFX.Vig.intensity.Override(Mathf.Lerp(0.18f, 0.26f, day));
         }
 
         public IEnumerator Timelapse(float to, float dur)

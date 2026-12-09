@@ -12,6 +12,9 @@ namespace MissionMars
         Image black, white; RectTransform barTop, barBot;
         CanvasGroup titleGroup; TextMeshProUGUI titleSmall, titleBig, titleSub;
         CanvasGroup capGroup; TextMeshProUGUI caption;
+        CanvasGroup counterGroup; TextMeshProUGUI counter;
+        /// <summary>A line of text at the top of the film (a date counter); null hides it.</summary>
+        public void Counter(string s) { if (string.IsNullOrEmpty(s)) { counterGroup.alpha = 0; return; } counter.text = s; counterGroup.alpha = 1; }
 
         public static Cinema Create()
         {
@@ -26,6 +29,12 @@ namespace MissionMars
             var root = (RectTransform)transform;
             barTop = UIX.Img(root, "BarTop", Color.black).rectTransform; barTop.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, 130), new Vector2(0, 130));
             barBot = UIX.Img(root, "BarBot", Color.black).rectTransform; barBot.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -130), new Vector2(0, 130));
+
+            // the calendar of the film ("DAY 120  ·  9 September 2026"), inside the top black bar
+            counterGroup = UIX.Go("Counter", root).AddComponent<CanvasGroup>();
+            ((RectTransform)counterGroup.transform).At(new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(1200, 56));
+            counter = UIX.Text(counterGroup.transform, "", 34, new Color(1f, 0.86f, 0.55f), R.Mono, TextAlignmentOptions.Center); counter.characterSpacing = 4;
+            counter.rectTransform.Fill(); counterGroup.alpha = 0;
 
             capGroup = UIX.Go("Caption", root).AddComponent<CanvasGroup>();
             ((RectTransform)capGroup.transform).At(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1500, 60));

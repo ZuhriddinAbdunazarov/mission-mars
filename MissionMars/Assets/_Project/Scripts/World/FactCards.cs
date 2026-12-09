@@ -25,7 +25,7 @@ namespace MissionMars
                 "A day on Mars is called a SOL: 24 hours and 39 minutes. A year on Mars is 687 Earth days, almost two of our years. NASA's Curiosity rover photographed this blue Mars sunset.",
                 new Puzzle("How long is one year on Mars?", new[] { "687 Earth days", "365 days", "30 days", "10 years" }, 0,
                     "It is almost two Earth years.", "Mars goes around the Sun more slowly than Earth: one Mars year is 687 Earth days.")),
-            new CardDef("air", "THIN AIR", "Tex/Cards/card_air", "at the crash site",
+            new CardDef("air", "THIN AIR", "Tex/Cards/card_air", "next to our lander",
                 "Long ago Mars had thicker air. NASA's MAVEN spacecraft found that the solar wind blew most of it away into space. Today Mars air is less than 1% as thick as Earth's.",
                 new Puzzle("Why do astronauts need a spacesuit on Mars?", new[] { "It is too wet outside", "The air is very thin and has almost no oxygen", "It is too windy", "To look cool" }, 1,
                     "Think about breathing!", "Mars air is very thin and mostly carbon dioxide, so a spacesuit gives you air and the right pressure.")),

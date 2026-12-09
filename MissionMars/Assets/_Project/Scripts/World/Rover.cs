@@ -11,13 +11,21 @@ namespace MissionMars
         public bool Turbo;                 // Astronaut Pass reward: hold SHIFT for extra speed
         public float MaxSpeed = 9f; // about 32 km/h: real Mars rovers drive slowly and carefully
         public Interactable Use;
+        /// <summary>Battery in % (20 kWh when full). Driving uses it up; the CHARGING PAD by the solar panels fills it.</summary>
+        public float Battery = 60f;
+        public float Speed => speed;
+        /// <summary>About how far the battery still takes you at full speed, in km.</summary>
+        public float RangeKm => Battery / 0.55f * MaxSpeed / 1000f;
+        bool lowSaid, emptySaid;
         public System.Action OnFirstDrive;
         /// <summary>The player has driven the rover at least once.</summary>
         public bool EverDriven => everDriven;
         readonly List<Transform> wheels = new List<Transform>();
         float tireRadius = 0.48f;
         float speed, yaw, camYaw, steepSaid = -99; Vector3 camPos; int enterFrame; bool everDriven;
-        AudioSource hum; Light headlight;
+        AudioSource hum, crunch; Light headlight;
+        /// <summary>The battery is empty: the rover can only crawl (about 3 m/s) on its small emergency reserve.</summary>
+        public bool Crawling => Battery <= 0f;
 
         public static Rover Create(Vector3 pos, float yawDeg, Transform parent)
         {
@@ -115,6 +123,7 @@ namespace MissionMars
             }
             // lift so the wheel that is on the rock stays ON the rock (the tilt below takes care of the others)
             float tLift = (fl + fr + rl + rrr) / 4f + Mathf.Max(Mathf.Max(fl, fr), Mathf.Max(rl, rrr)) * 0.3f;
+            var pad = ChargePad.I; if (pad && pad.OnDeck(p)) tLift = Mathf.Max(tLift, pad.DeckY - p.y); // up on the charging pad, not sunk into it
             float tPitch = Mathf.Atan2(((fl + fr) - (rl + rrr)) / 2f, 2.9f) * Mathf.Rad2Deg;
             float tRoll = Mathf.Atan2(((fl + rl) - (fr + rrr)) / 2f, 2.4f) * Mathf.Rad2Deg;
             float k = snap ? 1 : 1 - Mathf.Exp(-Time.deltaTime * 14);
@@ -126,15 +135,24 @@ namespace MissionMars
             transform.rotation = groundRot * Quaternion.Euler(-pitch, 0, roll);
         }
 
+        AudioSource Src(string n, AudioClip c)
+        {
+            var g = new GameObject(n); g.transform.SetParent(transform, false);
+            var a = g.AddComponent<AudioSource>(); a.clip = c; a.loop = true; a.playOnAwake = false; a.spatialBlend = 0; a.volume = 0; return a;
+        }
+
+        float camPitch = 14f, lookT = -99;
         public void Enter()
         {
             var p = Game.Player; if (!p || Driving) return;
             Driving = true; enterFrame = Time.frameCount;
+            UIState.Refresh();
             p.Frozen = true; Use.enabled = false; GetComponent<BoxCollider>().enabled = false;
-            speed = 0; camYaw = 0;
+            speed = 0; camYaw = 0; camPitch = 14f; lookT = -99;
             camPos = transform.position + Vector3.up * 3.5f - transform.forward * 9f;
             headlight.intensity = 6;
-            if (AudioManager.I) { if (!hum) hum = AudioManager.I.Loop("rover", 0.0f, transform, 0); AudioManager.I.FadeSource(hum, 0.45f, 0.5f); }
+            if (!hum) { hum = Src("EvMotor", A_EvSound.Motor); crunch = Src("EvGravel", A_EvSound.Gravel); }
+            hum.volume = 0; crunch.volume = 0; hum.Play(); crunch.Play();
             Sfx.Play("powerup", 0.4f, 1.3f);
             if (!everDriven) { everDriven = true; OnFirstDrive?.Invoke(); }
         }
@@ -143,11 +161,12 @@ namespace MissionMars
         public void Exit()
         {
             var p = Game.Player; if (!Driving) return;
-            Driving = false; Use.enabled = true; speed = 0; GetComponent<BoxCollider>().enabled = true;
+            Driving = false; UIState.Refresh(); Use.enabled = true; speed = 0; GetComponent<BoxCollider>().enabled = true;
             headlight.intensity = 0;
-            if (hum && AudioManager.I) AudioManager.I.FadeSource(hum, 0, 0.4f);
+            if (hum) hum.Stop(); if (crunch) crunch.Stop();
             if (!p) return;
-            var side = transform.position + transform.right * 2.8f; side.y = MarsTerrain.H(side.x, side.z) + 0.1f;
+            var side = transform.position - transform.right * 2.8f; // the door is on the LEFT side
+            side.y = MarsTerrain.H(side.x, side.z) + 0.1f;
             p.Cam.transform.localPosition = Vector3.zero; p.Cam.transform.localRotation = Quaternion.identity;
             p.Teleport(side, yaw);
             p.Frozen = false;
@@ -159,18 +178,26 @@ namespace MissionMars
             if (!Driving) return;
             var p = Game.Player; if (!p) return;
             float dt = Time.deltaTime;
-            bool control = !UIState.Modal && !UIState.Cinematic && !Game.Paused;
+            bool control = !Game.InMenu && !UIState.Modal && !UIState.Cinematic && !Game.Paused;
             float th = 0, st = 0;
             if (control)
             {
-                if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) th += 1;
-                if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) th -= 1;
-                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) st += 1;
-                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) st -= 1;
+                if (RoverDash.Held(KeyCode.W)) th += 1;
+                if (RoverDash.Held(KeyCode.S)) th -= 1;
+                if (RoverDash.Held(KeyCode.D)) st += 1;
+                if (RoverDash.Held(KeyCode.A)) st -= 1;
             }
             // in a dust storm you cannot see far, so you drive slowly (the thin air itself cannot push the rover)
             float dust = Game.Sky ? Game.Sky.DustStorm : 0;
-            float max = MaxSpeed * (Turbo && Input.GetKey(KeyCode.LeftShift) ? 1.6f : 1f) * Mathf.Lerp(1f, 0.55f, dust);
+            bool boosting = control && Turbo && RoverDash.Held(KeyCode.LeftShift);
+            float max = MaxSpeed * (boosting ? 1.6f : 1f) * Mathf.Lerp(1f, 0.55f, dust);
+            // the battery: faster = more power used. Empty: only a slow crawl on the emergency reserve.
+            Battery = Mathf.Max(0f, Battery - (0.02f + 0.55f * Mathf.Abs(speed) / MaxSpeed) * dt);
+            if (Battery <= 0f) max = Mathf.Min(MaxSpeed, 3f) * Mathf.Lerp(1f, 0.55f, dust); // crawl on the reserve (no turbo): slow, but you are never stuck
+            if (Battery < 25f && !lowSaid && Game.Hud) { lowSaid = true; Game.Hud.Warn("ROVER BATTERY LOW", 4, false); Game.Hud.Say(ChargePad.Powered ? "The rover battery is low! Follow the green CHARGING PAD marker and park on the pad by the solar panels." : "The rover battery is low! The charger has no power yet, so drive back home slowly.", 6); }
+            if (Battery > 40f) lowSaid = false;
+            if (Battery <= 0f && !emptySaid && Game.Hud) { emptySaid = true; Game.Hud.Warn("ROVER BATTERY EMPTY", 4); Game.Hud.Say(ChargePad.Powered ? "Battery empty! The emergency reserve lets us crawl slowly. Crawl onto the green CHARGING PAD and stop: it charges by itself." : "Battery empty! We can only crawl slowly. The charger needs its cable first (mission 2). Crawl home slowly!", 6); }
+            if (Battery > 5f) emptySaid = false;
             float target = th > 0 ? max : th < 0 ? -max * 0.45f : 0;
             float rate = Mathf.Abs(target) > Mathf.Abs(speed) ? 6f : 11f;
             speed = Mathf.MoveTowards(speed, target, rate * dt);
@@ -205,7 +232,16 @@ namespace MissionMars
             float travel = Vector3.Dot(pos - transform.position, fwd);
             Place(pos, false);
             foreach (var w in wheels) w.Rotate(transform.right, travel / tireRadius * Mathf.Rad2Deg, Space.World);
-            if (hum) hum.pitch = 0.7f + Mathf.Abs(speed) / max * 0.9f;
+            if (hum)
+            {   // electric, like a Tesla: a quiet "ready" hum when it stands, a smooth whine that rises with speed
+                // (a little louder while you press the pedal), and stones crunching under the wheels
+                float k = Mathf.Clamp01(Mathf.Abs(speed) / MaxSpeed), quiet = (Game.Paused || UIState.Modal || !AudioManager.MusicOn) ? 0f : 1f;
+                float push = th != 0 && Mathf.Abs(speed) < Mathf.Abs(target) - 0.3f ? 1f : 0f;
+                hum.pitch = Mathf.Lerp(hum.pitch, 0.55f + k * 1.25f + (boosting ? 0.15f : 0f), dt * 3f);
+                hum.volume = Mathf.Lerp(hum.volume, (0.035f + k * 0.17f + push * 0.05f) * quiet, dt * 4f);
+                crunch.pitch = 0.8f + k * 0.5f;
+                crunch.volume = Mathf.Lerp(crunch.volume, Mathf.Clamp01(k * 1.4f) * 0.32f * quiet, dt * 6f);
+            }
             if (Mathf.Abs(speed) > 4 && Random.value < dt * 6) FX.DustBlast(transform.position - fwd * 2f, 0.25f);
 
             // the astronaut rides inside: keep the player (for air, radiation, markers) at the rover
@@ -218,16 +254,24 @@ namespace MissionMars
             if (!Driving) return;
             var p = Game.Player; if (!p) return;
             float dt = Time.deltaTime;
-            if (!UIState.Modal) camYaw += Input.GetAxisRaw("Mouse X") * PlayerController.Sensitivity * 1.5f;
-            if (Mathf.Abs(speed) > 1) camYaw = Mathf.Lerp(camYaw, 0, dt * 1.2f); // swing back behind the rover while driving
-            var q = Quaternion.Euler(0, yaw + camYaw, 0);
+            // the mouse turns the camera all the way round the rover, and up and down
+            if (!UIState.Modal && !UIState.Cinematic && !Game.Paused && Application.isFocused && !Game.PointerOverUI && Input.touchCount == 0)
+            {
+                float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * PlayerController.Sensitivity * 1.5f, -25, 25);
+                float my = Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * PlayerController.Sensitivity, -20, 20);
+                camYaw += mx; camPitch = Mathf.Clamp(camPitch - my, -10f, 60f);
+                if (Mathf.Abs(mx) + Mathf.Abs(my) > 0.05f) lookT = Time.time;
+            }
+            // only when the player has not touched the mouse for 2 seconds does it swing back behind the rover
+            if (Mathf.Abs(speed) > 1 && Time.time > lookT + 2f) { camYaw = Mathf.LerpAngle(camYaw, 0, dt * 1.2f); camPitch = Mathf.Lerp(camPitch, 14f, dt * 1.2f); }
+            var q = Quaternion.Euler(camPitch, yaw + camYaw, 0);
             var focus = transform.position + Vector3.up * 2.2f;
-            var want = focus - q * Vector3.forward * 9f + Vector3.up * 2.2f;
+            var want = focus - q * Vector3.forward * 9f + Vector3.up * 0.6f;
             float gy = MarsTerrain.H(want.x, want.z) + 1.2f; if (want.y < gy) want.y = gy;
             camPos = Vector3.Lerp(camPos, want, 1 - Mathf.Exp(-dt * 7));
             var cam = p.Cam.transform;
             cam.position = camPos;
-            cam.rotation = Quaternion.LookRotation(focus + q * Vector3.forward * 3f - camPos);
+            cam.rotation = Quaternion.LookRotation(focus + Quaternion.Euler(0, yaw + camYaw, 0) * Vector3.forward * 3f - camPos);
         }
     }
 }

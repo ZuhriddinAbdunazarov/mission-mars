@@ -36,9 +36,9 @@ namespace MissionMars
         public static void Reset() { modals = 0; Refresh(); }
         public static void Refresh()
         {
-            bool free = modals > 0 || Game.InMenu;
+            bool free = modals > 0 || Game.InMenu || (MarsWorld.TheRover && MarsWorld.TheRover.Driving);
             Cursor.lockState = free || Cinematic ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = free;
+            Cursor.visible = free && !Cinematic;
         }
     }
     public static class PostFX

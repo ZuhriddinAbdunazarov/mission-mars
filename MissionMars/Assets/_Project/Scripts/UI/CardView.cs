@@ -41,8 +41,14 @@ namespace MissionMars
             root = (RectTransform)transform;
 
             // ---- counter under the Astronaut Pass
-            var cbg = Hud.Glass(root, "Cards", new Vector2(0, 1), new Vector2(40, -238), new Vector2(210, 50)); counterRt = cbg.rectTransform; counterRt.pivot = new Vector2(0, 1); counterRt.anchoredPosition = new Vector2(40, -238);
+            var cbg = Hud.Glass(root, "Cards", new Vector2(0, 1), new Vector2(40, -238), new Vector2(290, 50)); counterRt = cbg.rectTransform; counterRt.pivot = new Vector2(0, 1); counterRt.anchoredPosition = new Vector2(40, -238);
             counterG = cbg.gameObject.AddComponent<CanvasGroup>(); counterG.alpha = 0;
+            // the album's key, right on the badge: kids see that C opens it (and a click opens it too)
+            var ckey = Hud.Glass(counterRt, "Key", new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(34, 34), new Color(0.9f, 0.95f, 1f, 0.95f)); ckey.rectTransform.pivot = new Vector2(1, 0.5f); ckey.rectTransform.anchoredPosition = new Vector2(-12, 0);
+            var ckt = UIX.Text(ckey.transform, "C", 20, new Color(0.05f, 0.08f, 0.1f), R.Bold, TextAlignmentOptions.Center); ckt.rectTransform.Fill();
+            var cAlb = UIX.Text(counterRt, "ALBUM", 16, HC.Dim, R.Bold, TextAlignmentOptions.MidlineRight); cAlb.characterSpacing = 3; cAlb.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-54, 0), new Vector2(110, 0));
+            cAlb.enableWordWrapping = false; cAlb.enableAutoSizing = true; cAlb.fontSizeMin = 11; cAlb.fontSizeMax = 16;
+            cbg.raycastTarget = true; cbg.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (!albumOpen && !Game.InMenu && !Game.Paused && !UIState.Cinematic && !UIState.Modal) ShowAlbum(true); });
             var ci = UIX.Img(counterRt, "Icon", Gold, CardSprite()); ci.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(26, 34));
             counterTxt = UIX.Text(counterRt, "", 22, HC.Text, R.Bold, TextAlignmentOptions.Left); counterTxt.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 0.5f), new Vector2(52, 0), new Vector2(-60, 0));
 
@@ -79,8 +85,9 @@ namespace MissionMars
             var nrt = (RectTransform)cNext.transform; nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0); nrt.pivot = new Vector2(0.5f, 0); nrt.anchoredPosition = new Vector2(0, 24);
             cNextTxt = cNext.GetComponentInChildren<TextMeshProUGUI>(); cNext.gameObject.SetActive(false);
             shine = UIX.Img(card, "Shine", new Color(1, 1, 1, 0.22f)); shine.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(-900, 0), new Vector2(120, 1600)); shine.rectTransform.localRotation = Quaternion.Euler(0, 0, -22);
-            stamp = UIX.Img(card, "Stamp", new Color(Gold.r, Gold.g, Gold.b, 0.95f), UISprites.Round); stamp.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(150, 120), new Vector2(300, 90)); stamp.rectTransform.localRotation = Quaternion.Euler(0, 0, 12);
+            stamp = UIX.Img(card, "Stamp", new Color(Gold.r, Gold.g, Gold.b, 0.95f), UISprites.Round); stamp.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(140, 120), new Vector2(360, 90)); stamp.rectTransform.localRotation = Quaternion.Euler(0, 0, 12);
             stampTxt = UIX.Text(stamp.transform, "GOLD CARD!", 38, Ink, R.Title, TextAlignmentOptions.Center); stampTxt.rectTransform.Fill();
+            stampTxt.margin = new Vector4(18, 0, 18, 0); stampTxt.enableWordWrapping = false; stampTxt.enableAutoSizing = true; stampTxt.fontSizeMin = 16; stampTxt.fontSizeMax = 38; // Russian words are longer: one line, smaller
             stamp.gameObject.SetActive(false);
 
             // ---- the album: a sticker album with a 4-step "how it works" strip and an UPGRADE ROAD
@@ -177,7 +184,7 @@ namespace MissionMars
         }
         void Update()
         {
-            bool hudOn = Game.Hud && Game.Hud.Visible && !Game.InMenu && !UIState.Cinematic;
+            bool hudOn = Game.Hud && Game.Hud.Visible && Game.Hud.OnFootLayer.gameObject.activeSelf && !Game.InMenu && !UIState.Cinematic;
             counterG.alpha = Mathf.MoveTowards(counterG.alpha, hudOn ? 1 : 0, Time.unscaledDeltaTime * 3);
             // C opens the album (not while another window, a film or the pause menu is open)
             if (Input.GetKeyDown(KeyCode.C) && !open && !Game.InMenu && !Game.Paused && !UIState.Cinematic && (albumOpen || !UIState.Modal) && Game.Player)
@@ -190,17 +197,19 @@ namespace MissionMars
                 if (near && finderWp == null) finderWp = Game.Hud.AddWaypoint("NASA CARD", () => { var n = FactCards.Nearest(Game.Player.transform.position); return n ? n.transform.position : Game.Player.transform.position; }, Gold);
                 if (!near && finderWp != null) { Game.Hud.RemoveWaypoint(finderWp); finderWp = null; }
             }
-            if (unlocks.Count > 0 && !bannerRt.gameObject.activeSelf && !open) StartCoroutine(Banner(unlocks.Dequeue()));
+            if (unlocks.Count > 0 && !bannerRt.gameObject.activeSelf && !open && !albumOpen) bannerCo = StartCoroutine(Banner(unlocks.Dequeue()));
         }
 
         // ------------------------------------------------------------------ open a card
+        bool wasFrozen, albumWasFrozen;
         public static bool IsOpen => I && (I.open || I.albumOpen);
         public static void Open(int i) { if (I && !I.open && !I.albumOpen) I.StartCoroutine(I.Run(i)); }
 
         IEnumerator Run(int i)
         {
             var def = FactCards.All[i];
-            open = true; UIState.Push(); Sfx.Play("whoosh", 0.5f, 1.4f);
+            open = true; UIState.Push(); Sfx.Play("whoosh", 0.5f, 1.4f); wasFrozen = Game.Player && Game.Player.Frozen;
+            HideBanner(); // an "UPGRADE UNLOCKED" still on screen would cover the card
             if (Game.Player) Game.Player.Frozen = true;
             cHead.text = $"NASA FACT CARD  {i + 1} / {FactCards.Count}";
             cTitle.text = def.Title; cFact.text = def.Fact; cQ.text = def.Q.Q;
@@ -268,7 +277,7 @@ namespace MissionMars
             dim.alpha = 0; dim.blocksRaycasts = false; dim.interactable = false; card.anchoredPosition = from; card.localScale = Vector3.one; card.localEulerAngles = Vector3.zero;
             Sfx.Play("pickup", 0.8f, 1.3f);
             RefreshCounter(true);
-            UIState.Pop(); Computers.ClosedFrame = Time.frameCount; if (Game.Player) Game.Player.Frozen = false;
+            UIState.Pop(); Computers.ClosedFrame = Time.frameCount; if (Game.Player) Game.Player.Frozen = wasFrozen; // in the rover or a film: stay as before
             open = false;
             if (right) { AstroPass.Award("card_" + def.Id, "NASA card: " + def.Title, 1); Upgrades.Apply(true); }
             FactCards.Changed?.Invoke();
@@ -340,8 +349,8 @@ namespace MissionMars
         {
             if (on == albumOpen) return;
             albumOpen = on;
-            if (on) { UIState.Push(); if (Game.Player) Game.Player.Frozen = true; Sfx.Play("whoosh", 0.5f, 1.2f); RefreshAlbum(); StartCoroutine(AlbumIn()); }
-            else { album.alpha = 0; album.blocksRaycasts = false; album.interactable = false; UIState.Pop(); Computers.ClosedFrame = Time.frameCount; if (Game.Player) Game.Player.Frozen = false; Sfx.Play("click", 0.5f, 0.9f); }
+            if (on) { HideBanner(); UIState.Push(); albumWasFrozen = Game.Player && Game.Player.Frozen; if (Game.Player) Game.Player.Frozen = true; Sfx.Play("whoosh", 0.5f, 1.2f); RefreshAlbum(); StartCoroutine(AlbumIn()); }
+            else { album.alpha = 0; album.blocksRaycasts = false; album.interactable = false; UIState.Pop(); Computers.ClosedFrame = Time.frameCount; if (Game.Player) Game.Player.Frozen = albumWasFrozen; Sfx.Play("click", 0.5f, 0.9f); }
         }
         void RefreshAlbum()
         {
@@ -414,6 +423,12 @@ namespace MissionMars
         }
 
         // ------------------------------------------------------------------ the upgrade banner
+        Coroutine bannerCo;
+        void HideBanner()
+        {
+            if (bannerCo != null) { StopCoroutine(bannerCo); bannerCo = null; }
+            banner.alpha = 0; bannerRt.gameObject.SetActive(false);
+        }
         public static void Unlocked(string name, string info, string icon, string nova) { if (I) I.unlocks.Enqueue((name, info, icon, nova)); }
         IEnumerator Banner((string name, string info, string icon, string nova) u)
         {

@@ -20,14 +20,16 @@ namespace MissionMars
         static List<(Regex re, string ru, int holes)> patterns;
         static readonly Dictionary<string, string> cache = new Dictionary<string, string>();
         static bool started;
+        static string missFile; static readonly HashSet<string> missed = new HashSet<string>(); // test: -locmiss <file> lists texts with no translation
 
         public static void Init()
         {
             if (started) return; started = true;
             string lang = null; var a = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-lang") lang = a[i + 1];
-            try { if (lang == null) lang = PlayerPrefs.GetString("lang", "en"); } catch { lang = "en"; }
+            if (lang == null) lang = WebStore.Get("lang") ?? "en";
             RU = lang == "ru";
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-locmiss") missFile = a[i + 1];
             if (RU) { Load(); AddFonts(); }
             var g = new GameObject("Loc"); Object.DontDestroyOnLoad(g); g.AddComponent<LocScanner>();
         }
@@ -36,7 +38,7 @@ namespace MissionMars
         public static void Set(bool ru)
         {
             RU = ru;
-            try { PlayerPrefs.SetString("lang", ru ? "ru" : "en"); PlayerPrefs.Save(); } catch { }
+            WebStore.Set("lang", ru ? "ru" : "en");
             if (ru) { Load(); AddFonts(); }
             cache.Clear();
             Changed?.Invoke();
@@ -70,6 +72,16 @@ namespace MissionMars
             foreach (var x in tmp) patterns.Add((x.re, x.ru, x.holes));
         }
 
+        /// <summary>A verb + label prompt with its own Russian translation ("Plug the cable into|the SHELTER POWER SOCKET"),
+        /// because in Russian the label changes its ending after the verb.</summary>
+        public static bool Prompt(string verb, string label, out string v, out string l)
+        {
+            v = verb; l = label;
+            if (!RU || exact == null || !exact.TryGetValue(verb + "|" + label, out var r)) return false;
+            int bar = r.IndexOf('|'); if (bar < 0) return false;
+            v = r.Substring(0, bar); l = r.Substring(bar + 1); return true;
+        }
+
         /// <summary>The text in the chosen language.</summary>
         public static string T(string s)
         {
@@ -77,6 +89,7 @@ namespace MissionMars
             if (cache.TryGetValue(s, out var c)) return c;
             string r;
             try { r = Translate(s, 0); } catch { r = s; }
+            if (missFile != null && r == s && HasLatin(s) && !HasCyrillic(s) && s.Trim().Length > 2 && missed.Add(s)) System.IO.File.AppendAllText(missFile, s.Replace("\n", "\\n") + "\n");
             if (cache.Count > 6000) cache.Clear();
             cache[s] = r; return r;
         }

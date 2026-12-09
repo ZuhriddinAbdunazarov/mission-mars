@@ -25,7 +25,7 @@ namespace MissionMars
             UIState.Push();
             Sfx.Play("beep", 0.5f);
             while (!k.done) yield return null;
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(0.2f);
             UIState.Pop(); Computers.ClosedFrame = Time.frameCount;
             Destroy(g);
         }

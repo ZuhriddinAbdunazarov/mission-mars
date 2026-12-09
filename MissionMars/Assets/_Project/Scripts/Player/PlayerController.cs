@@ -10,21 +10,36 @@ namespace MissionMars
         public Camera Cam;
         public Transform Head;
         public Light HelmetLamp;
-        public float WalkSpeed = 2.8f, SprintSpeed = 4.8f, JumpSpeed = 2.2f; // a heavy spacesuit: slow steps, small hops
+        public float WalkSpeed = 2.8f, SprintSpeed = 4.8f, JumpSpeed = 3.7f; // Mars jump: 3.7 m/s up = 1.85 m high, 2 s in the air (on Earth the same push = 70 cm, 0.75 s)
         public static float Sensitivity = 2.0f;
+        /// <summary>Test only (-walkshot): pretend these keys are held (x = A/D, y = W/S).</summary>
+        public static Vector2 TestMove; public static bool TestSprint, TestJump;
         public bool Frozen, Resting;
         public float SpeedMul = 1f;
         public float HeadHeight = 1.62f, ExtraRoll, ExtraPitch;
         public float YawDeg => yaw; public float PitchDeg => pitch;
+        /// <summary>Which way the body faces in the back view (a chair turns it while you sit).</summary>
+        public float BodyYaw { get => bodyYaw; set => bodyYaw = value; }
+        /// <summary>RUN (long low-gravity strides), no time limit: run as long as you like. TAP SHIFT once to run, tap again to walk
+        /// (pressing SHIFT again and again makes Windows pop up "Sticky Keys"). Holding SHIFT runs only while you hold it.
+        /// Standing still for a moment goes back to walking.</summary>
+        public static bool RunOn; float stillT, shiftHeld;
 
         CharacterController cc;
-        float yaw, pitch, vy, bob, stepT;
+        float yaw, pitch, vy, bob, stepT, lopePh;
         Vector3 vel;
         public float Sway; // radiation sickness sway 0..1
         public float ShakeAmt;
         float shakeT;
         public bool Grounded => cc && cc.isGrounded;
         public float Speed01 { get; private set; }
+        int skipMouse;
+        /// <summary>Back from another window (Alt+Tab): lock the mouse again so looking around works at once.</summary>
+        void OnApplicationFocus(bool focus)
+        {
+            skipMouse = 3;
+            if (focus) UIState.Refresh();
+        }
 
         public static PlayerController Create(Vector3 pos, float yawDeg)
         {
@@ -76,14 +91,21 @@ namespace MissionMars
 
             // in the browser the mouse can come loose (after a pop-up, or ESC): then it stops at the screen edge and you
             // cannot turn all the way round. One click on the game locks it again. The LEFT/RIGHT arrow keys always turn too.
-            if (canControl && !UIState.Cinematic && !Game.InMenu && !Game.Paused && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0))
-            { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+            bool wantLock = canControl && !UIState.Cinematic && !Game.InMenu && !Game.Paused;
+            if (wantLock && Cursor.lockState != CursorLockMode.Locked && (Input.GetMouseButtonDown(0) || Application.platform != RuntimePlatform.WebGLPlayer && Application.isFocused))
+            { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; skipMouse = 2; } // Windows: locks again at once; browser: one click
+            if (!Application.isFocused) skipMouse = 2;
             if (canControl)
             {
                 float turn = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
-                yaw += turn * 140f * dt;
-                yaw += Input.GetAxisRaw("Mouse X") * Sensitivity;
-                pitch -= Input.GetAxisRaw("Mouse Y") * Sensitivity;
+                // holding an arrow turns faster and faster: a full 360 in about 1.5 seconds
+                turnHold = turn != 0 ? turnHold + dt : 0;
+                yaw += turn * Mathf.Lerp(150f, 300f, Mathf.Clamp01(turnHold / 0.6f)) * dt;
+                // the first frames after the mouse comes back can carry one huge jump: ignore them, and never more than 25 degrees a frame
+                float mx = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25);
+                float my = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
+                if (skipMouse > 0) skipMouse--;
+                yaw += mx; pitch -= my;
                 pitch = Mathf.Clamp(pitch, -85, 85);
             }
 
@@ -95,8 +117,17 @@ namespace MissionMars
                 if (Input.GetKey(KeyCode.D)) input.x += 1;
                 if (Input.GetKey(KeyCode.A)) input.x -= 1;
             }
+            if (TestMove != Vector2.zero) input = new Vector3(TestMove.x, 0, TestMove.y);
             input = Vector3.ClampMagnitude(input, 1);
-            bool sprint = canControl && Input.GetKey(KeyCode.LeftShift) && input.z > 0;
+            // back view (V): you can run in ANY direction, the body turns to face where it goes (like GTA)
+            bool tpMove = ThirdPerson && !UIState.Cinematic && HeadHeight > 1.2f;
+            // run: a tap switches it on / off; a long hold runs only while held
+            bool shiftDown = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (canControl && (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))) { RunOn = !RunOn; shiftHeld = 0; }
+            if (shiftDown) shiftHeld += dt; else { if (shiftHeld > 0.45f) RunOn = false; shiftHeld = 0; }
+            stillT = input.sqrMagnitude > 0.01f ? 0 : stillT + dt;
+            if (stillT > 1.2f) RunOn = false; // stopped: the next start is a walk again
+            bool sprint = canControl && RunOn && (tpMove ? input.sqrMagnitude > 0.01f : input.z > 0) || TestSprint && input.sqrMagnitude > 0.01f;
             float spd = (sprint ? SprintSpeed : WalkSpeed) * SpeedMul;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             Vector3 target = transform.TransformDirection(input) * spd;
@@ -106,9 +137,17 @@ namespace MissionMars
             if (cc.isGrounded)
             {
                 if (vy < 0) vy = -4f; // stay on the ground when walking down slopes
-                if (canControl && Input.GetKeyDown(KeyCode.Space)) { vy = JumpSpeed; Sfx.Play("step", 0.6f, 0.8f); }
+                if (canControl && (Input.GetKeyDown(KeyCode.Space) || TestJump))
+                {
+                    vy = JumpSpeed; jumped = true; Sfx.Play("step", 0.6f, 0.8f); TestJump = false;
+                    if (!jumpFactSaid && Game.Hud && !(Game.Suit && (Game.Suit.Inside || Game.Suit.Underground)))
+                    {
+                        jumpFactSaid = true;
+                        Game.Hud.Say("Mars gravity is only 38% of Earth's: you fly almost 2 metres high and float for 2 seconds! On Earth the same jump is only 70 cm.", 6);
+                    }
+                }
             }
-            vy -= MarsGravity * dt * (vy < 0 ? 1.5f : 1f); // real Mars gravity going up; the heavy suit lands a bit faster
+            vy -= MarsGravity * dt; // real Mars gravity, up and down: 3.7 m/s up = 1.85 m high, 2 s in the air
             if(Resting){vel=Vector3.zero;vy=0;Head.localPosition=Vector3.up*HeadHeight;Head.localRotation=Quaternion.Euler(pitch+ExtraPitch,0,ExtraRoll);return;}
             // too steep to climb: the astronaut slips back down with a little stumble
             if (cc.isGrounded && groundN.y < 0.74f && groundT > Time.time - 0.2f)
@@ -133,6 +172,13 @@ namespace MissionMars
                 if (pNow.y < gNow - 2.5f) { Teleport(new Vector3(pNow.x, gNow + 0.6f, pNow.z), yaw, pitch); Debug.Log("[Player] fell under the ground: put back on top"); }
             }
             if ((flags & CollisionFlags.Above) != 0 && vy > 0) vy = 0;
+            // running fast over little bumps or down a slope must never lift you off the ground (only a real jump does):
+            // if the ground is just under the boots, step down onto it at once
+            if (!cc.isGrounded && !jumped && vy <= 0 && !Frozen
+                && Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out var gHit, 1.0f, ~0, QueryTriggerInteraction.Ignore)
+                && !gHit.collider.transform.IsChildOf(transform) && gHit.normal.y > 0.5f)
+                cc.Move(Vector3.down * (gHit.distance - 0.3f + 0.03f));
+            if (cc.isGrounded) jumped = false;
             // a slow Mars jump ends with a soft landing: the knees bend, the camera dips and a little dust puffs up
             if (!cc.isGrounded) airTime += dt;
             else
@@ -144,6 +190,7 @@ namespace MissionMars
                     var su = Game.Suit; // sand puffs up only outside, on Mars soil (never on a floor indoors or in the mine)
                     if (!(su && (su.Inside || su.Underground))) FX.DustBlast(transform.position, 0.3f);
                     Sfx.Play("step", 0.55f, 0.75f);
+                    Footprint(true, 0.02f); Footprint(false, 0.02f); // both boots land together
                 }
                 airTime = 0;
             }
@@ -158,11 +205,24 @@ namespace MissionMars
             {
                 bob += dt * hspeed * 1.55f;
                 stepT += dt * hspeed;
-                if (stepT > 1.9f) { stepT = 0; Sfx.Play("step", 0.35f, Random.Range(0.85f, 1.1f)); }
+                if (stepT > 1.9f) { stepT = 0; if (hspeed < 3.4f) Sfx.Play("step", 0.35f, Random.Range(0.85f, 1.1f)); }
+                printT += dt * hspeed;
+                if (printT > 0.8f) { printT = 0; leftFoot = !leftFoot; Footprint(leftFoot, 0); }
             }
             else bob = Mathf.Lerp(bob, Mathf.Round(bob / Mathf.PI) * Mathf.PI, dt * 4);
             float bobY = Mathf.Sin(bob * 2) * 0.035f * Mathf.Clamp01(hspeed / 3);
             float bobX = Mathf.Cos(bob) * 0.025f * Mathf.Clamp01(hspeed / 3);
+            // RUNNING on Mars: a normal run (one foot after the other, not the Moon's bunny hop) with long strides: the eyes float ~8 cm between steps
+            float lopeK = Mathf.Clamp01((hspeed - 3.2f) / 1.4f);
+            if (lopeK > 0 && (cc.isGrounded || airTime < 0.3f))
+            {
+                float before = lopePh; lopePh = Mathf.Repeat(lopePh + dt * hspeed / 2.0f, 1f); // one step = 2 m
+                if (lopePh < before) Sfx.Play("step", 0.4f, Random.Range(0.75f, 0.9f)); // a boot lands
+                const float stand = 0.35f; float u = lopePh;
+                float press = u < stand ? Mathf.Sin(Mathf.PI * u / stand) : 0f, fl = u < stand ? 0f : Mathf.Sin(Mathf.PI * (u - stand) / (1f - stand));
+                float up = 0.08f * fl - 0.03f * press;
+                bobY = Mathf.Lerp(bobY, up, lopeK); bobX *= 1 - lopeK * 0.5f;
+            }
 
             // sickness sway
             float t = Time.time;
@@ -180,7 +240,7 @@ namespace MissionMars
         // ------------------------------------------------------------------ back view (press V), like Minecraft
         /// <summary>True: the camera is behind the astronaut and you see your own body. The mouse wheel zooms.</summary>
         public static bool ThirdPerson;
-        static float zoom = 3.2f;
+        static float zoom = 3.8f;
         GameObject body; AstroRig bodyRig; bool camMoved;
 
         void LateUpdate()
@@ -199,16 +259,25 @@ namespace MissionMars
                 foreach (var c in body.GetComponentsInChildren<Collider>()) Destroy(c);
             }
             if (body && body.activeSelf != tp) body.SetActive(tp);
+            ContactShadow(tp);
             if (tp)
             {
-                body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity;
+                if (!wasTp) bodyYaw = yaw;
+                var hv = new Vector3(vel.x, 0, vel.z);
+                if (hv.sqrMagnitude > 0.05f) bodyYaw = Mathf.LerpAngle(bodyYaw, Mathf.Atan2(hv.x, hv.z) * Mathf.Rad2Deg, 1 - Mathf.Exp(-10f * Time.deltaTime));
+                // the boots on the sand: the controller floats a skin width above the ground; a Mars stride lifts the body a little
+                // the soles go exactly onto the sand (the animation alone can hold the body up in the air), then 2 cm into the soft dust
+                body.transform.localPosition = Vector3.up * ((bodyRig ? bodyRig.Lift - bodyRig.SoleHeight : 0) - cc.skinWidth - 0.02f); body.transform.localRotation = Quaternion.Euler(0, bodyYaw - yaw, 0);
                 if (bodyRig)
                 {
+                    bodyRig.Dust = AstroRig.PlayerDust; // dusty after the storm
+                    bodyRig.Run = Mathf.MoveTowards(bodyRig.Run, Mathf.Clamp01((hv.magnitude - 3.2f) / 1.4f), Time.deltaTime * 3f);
+                    bodyRig.Speed = cc.isGrounded || bodyRig.Run > 0.5f ? hv.magnitude : 0;
                     bodyRig.Walk = Mathf.MoveTowards(bodyRig.Walk, Speed01 > 0.05f ? Mathf.Clamp01(Speed01 * 1.6f) : 0f, Time.deltaTime * 4f);
-                    bodyRig.Air = Mathf.MoveTowards(bodyRig.Air, airTime > 0.12f ? 1f : 0f, Time.deltaTime * 4f);
+                    bodyRig.Air = Mathf.MoveTowards(bodyRig.Air, airTime > 0.12f && (jumped || airTime > 0.5f) ? 1f : 0f, Time.deltaTime * 4f);
                 }
                 // behind and a little above the right shoulder; walls and the ground push the camera closer
-                var from = Head.position; var want = Head.TransformPoint(new Vector3(0.45f, 0.3f, -zoom));
+                var from = Head.position; var want = Head.TransformPoint(new Vector3(0.45f, 0.12f, -zoom)) + Vector3.up * 0.05f;
                 var dir = want - from; float d = dir.magnitude; dir /= Mathf.Max(0.001f, d);
                 foreach (var h in Physics.SphereCastAll(from, 0.22f, dir, d, ~0, QueryTriggerInteraction.Ignore))
                     if (!h.collider.transform.IsChildOf(transform) && h.distance > 0) d = Mathf.Min(d, Mathf.Max(0.3f, h.distance - 0.05f));
@@ -219,9 +288,78 @@ namespace MissionMars
             {
                 Cam.transform.localPosition = Vector3.zero; Cam.transform.localRotation = Quaternion.identity; camMoved = false;
             }
+            // the helmet lamp: in the back view it shines from the astronaut's helmet where HE looks (not from the camera behind him)
+            if (HelmetLamp)
+            {
+                if (tp)
+                {
+                    var bf = Quaternion.Euler(0, bodyYaw, 0) * Vector3.forward;
+                    HelmetLamp.transform.position = transform.position + Vector3.up * (HeadHeight + 0.08f) + bf * 0.4f;
+                    HelmetLamp.transform.rotation = Quaternion.Euler(12f + Mathf.Clamp(pitch, -20, 40) * 0.5f, bodyYaw, 0);
+                    lampMoved = true;
+                }
+                else if (lampMoved)
+                {
+                    HelmetLamp.transform.localPosition = new Vector3(0.15f, 0.1f, 0); HelmetLamp.transform.localRotation = Quaternion.identity; lampMoved = false;
+                }
+            }
+            wasTp = tp;
         }
 
-        Vector3 groundN = Vector3.up; float groundT, stumble, steepSaid = -99, airTime, landDip;
+        // a soft dark patch on the sand right under the boots (the back view): the body always looks like it stands ON the ground,
+        // even when the Sun is behind you and the real shadow falls out of sight
+        Transform blob;
+        void ContactShadow(bool tp)
+        {
+            if (!blob)
+            {
+                var g = new GameObject("ContactShadow"); blob = g.transform;
+                var m = new Mesh { name = "ContactShadow" };
+                m.vertices = new[] { new Vector3(-0.5f, 0, -0.5f), new Vector3(0.5f, 0, -0.5f), new Vector3(0.5f, 0, 0.5f), new Vector3(-0.5f, 0, 0.5f) };
+                m.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+                var c = new Color32(40, 28, 22, 210); m.colors32 = new[] { c, c, c, c };
+                m.triangles = new[] { 0, 2, 1, 0, 3, 2 }; m.RecalculateBounds();
+                g.AddComponent<MeshFilter>().sharedMesh = m;
+                var mr = g.AddComponent<MeshRenderer>();
+                var tex = new Texture2D(64, 64, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[64 * 64];
+                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+                {
+                    float dx = (x + 0.5f) / 32f - 1, dy = (y + 0.5f) / 32f - 1, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    px[y * 64 + x] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0, 1, Mathf.Clamp01((1 - d) * 1.6f)) * 255));
+                }
+                tex.SetPixels32(px); tex.Apply();
+                var mat = new Material(R.Template("Decal")) { mainTexture = tex }; mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            }
+            var su = Game.Suit;
+            RaycastHit gh = default;
+            bool show = tp && body && cc && !(su && (su.Inside || su.Underground)) && Physics.Raycast(transform.position + Vector3.up * 0.4f, Vector3.down, out gh, 3f, ~0, QueryTriggerInteraction.Ignore);
+            blob.gameObject.SetActive(show);
+            if (!show) return;
+            float above = Mathf.Max(0, transform.position.y - gh.point.y - cc.skinWidth);
+            float k = Mathf.Clamp01(1 - above / 1.2f); // fades and grows a little while you jump
+            blob.position = gh.point + gh.normal * 0.04f;
+            blob.rotation = Quaternion.FromToRotation(Vector3.up, gh.normal) * Quaternion.Euler(0, bodyYaw, 0);
+            blob.localScale = new Vector3(1.15f, 1, 1.3f) * Mathf.Lerp(1.25f, 1f, k);
+            var col = new Color32(40, 28, 22, (byte)(210 * k));
+            var mf = blob.GetComponent<MeshFilter>().sharedMesh; mf.colors32 = new[] { col, col, col, col };
+        }
+
+        Vector3 groundN = Vector3.up; float groundT, stumble, steepSaid = -99, airTime, landDip, turnHold, printT, bodyYaw; bool leftFoot, wasTp, jumped, lampMoved;
+        static bool jumpFactSaid;
+
+        /// <summary>A boot print in the Mars dust, only outside on the soil (never on floors, rocks or in the mine).</summary>
+        void Footprint(bool left, float back)
+        {
+            var su = Game.Suit; if (su && (su.Inside || su.Underground)) return;
+            var hv = new Vector3(vel.x, 0, vel.z);
+            var fwd = hv.sqrMagnitude > 0.04f ? hv.normalized : Quaternion.Euler(0, ThirdPerson && body ? bodyYaw : yaw, 0) * Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, fwd) * (left ? -0.14f : 0.14f);
+            var from = transform.position + side - fwd * back + Vector3.up * 0.6f;
+            if (!Physics.Raycast(from, Vector3.down, out var hit, 1.4f, ~0, QueryTriggerInteraction.Ignore) || !(hit.collider is TerrainCollider)) return;
+            Footprints.Add(hit.point, hit.normal, fwd, left);
+        }
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             // what we stand on: only Mars hills count as "too steep" (stairs and step edges inside buildings never do)

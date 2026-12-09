@@ -19,20 +19,24 @@ namespace MissionMars
         public float o2, health, dose;
         public int windowsMissed;
         public int cardsGold, cardsSilver; // NASA fact cards (one bit per card)
+        public int parts;           // mission 6: rocket parts already built into the new rocket (one bit per part)
     }
 
-    /// <summary>Auto-save in the browser's own storage on this device (Unity PlayerPrefs = IndexedDB on the web).
+    /// <summary>Auto-save in the browser's own storage on this device (localStorage on the web, see WebStore).
     /// Free, no account, no server, and instant. Another computer or cleared browser data = a new game.</summary>
     public static class SaveGame
     {
-        const string Key = "missionmars_save_v3"; // v3: the new mission order (storm, power, air+water, ice, food+night, rocket)
+        // v3: the new mission order (storm, power, air+water, ice, food+night, rocket).
+        // Automatic tests (-exptest, -paneltest, -stormtest, -resumetest) use their OWN slot, so they never touch the player's real save.
+        static readonly string Key = IsTestRun ? "missionmars_save_test" : "missionmars_save_v3";
+        static bool IsTestRun { get { foreach (var a in Environment.GetCommandLineArgs()) if (a.StartsWith("-") && (a.EndsWith("test") || a.EndsWith("shot"))) return true; return false; } }
 
         public static SaveData Load()
         {
             try
             {
-                if (!PlayerPrefs.HasKey(Key)) return null;
-                var d = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(Key));
+                var json = WebStore.Get(Key); if (string.IsNullOrEmpty(json)) return null;
+                var d = JsonUtility.FromJson<SaveData>(json);
                 return d != null && d.cp >= 2 && d.cp <= 7 ? d : null;
             }
             catch (Exception e) { Debug.LogWarning("[Save] could not read: " + e.Message); return null; }
@@ -40,13 +44,13 @@ namespace MissionMars
 
         public static void Write(SaveData d)
         {
-            try { PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save(); ShowSaved(); }
+            try { WebStore.Set(Key, JsonUtility.ToJson(d)); ShowSaved(); }
             catch (Exception e) { Debug.LogWarning("[Save] could not write: " + e.Message); }
         }
 
         public static void Clear()
         {
-            try { PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); } catch { }
+            WebStore.Delete(Key);
         }
 
         // a small "GAME SAVED" note in the corner for 2 seconds

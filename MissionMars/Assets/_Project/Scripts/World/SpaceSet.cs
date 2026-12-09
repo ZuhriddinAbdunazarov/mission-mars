@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MissionMars
 {
-    /// <summary>Space environment for the title screen, the launch/crash intro and the flight home.
+    /// <summary>Space environment for the title screen, the intro film and the flight home.
     /// Real NASA textures (Mars, Earth, Phobos) and NASA 3D models.</summary>
     public class SpaceSet : MonoBehaviour
     {
@@ -39,6 +39,19 @@ namespace MissionMars
         {
             Mars = ProcMesh.Prim(PrimitiveType.Sphere, "Mars", transform, Vector3.zero, Vector3.one * MarsR * 2, PlanetMat("Mars", new Color(1f, 0.55f, 0.35f), 0.9f), null, false).transform;
             MarsHalo = Halo(transform, new Color(1f, 0.5f, 0.3f), MarsR * 2.12f);
+            // the detailed 3D Mars ("Mars" by JanesBT, Sketchfab, CC-BY 4.0): replaces the plain textured ball when the file is there
+            var marsModel = R.Model("SF_Mars");
+            if (marsModel)
+            {
+                var mg = Instantiate(marsModel, Mars); mg.name = "MarsModel";
+                foreach (var c in mg.GetComponentsInChildren<Collider>()) Destroy(c);
+                mg.transform.localRotation = Quaternion.identity; mg.transform.localPosition = Vector3.zero; mg.transform.localScale = Vector3.one;
+                var bb = Util.Bounds(mg); float r = Mathf.Max(bb.extents.x, bb.extents.y, bb.extents.z);
+                mg.transform.localScale = Vector3.one * (MarsR / Mathf.Max(0.001f, r));   // the same size as the ball (r = its radius now, in the world)
+                bb = Util.Bounds(mg); mg.transform.position += Mars.position - bb.center;                // centred on it
+                Mars.GetComponent<Renderer>().enabled = false;
+                foreach (var rr in mg.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             Phobos = ProcMesh.Prim(PrimitiveType.Sphere, "Phobos", transform, new Vector3(-2600, 600, 1400), new Vector3(46, 36, 40), PlanetMat("Mars___Phobos", Color.black, 0), null, false).transform;
             Earth = ProcMesh.Prim(PrimitiveType.Sphere, "Earth", transform, earthHome, Vector3.one * earthHomeScale, PlanetMat(R.Tex("Earth_HD") ? "Earth_HD" : "Earth__A_", new Color(0.4f, 0.65f, 1f), 0.9f), null, false).transform;
             EarthHalo = Halo(Earth, new Color(0.35f, 0.6f, 1f), 1.06f);
@@ -47,7 +60,7 @@ namespace MissionMars
             // the title astronaut stands UPRIGHT (the game's own astronaut model); it does not float or fly
             // the black suit with the gold visor (SF_Astronaut), standing straight up; the game's own astronaut if that file is missing
             sfModel = R.Model("SF_Astronaut");
-            standing = !sfModel && AstroRig.HasModel;
+            standing = AstroRig.HasModel;
             if (standing) Astronaut = AstroRig.Spawn(transform.position, 0, 1.9f, transform).transform;
             else Astronaut = Util.PlaceModel(sfModel ? "SF_Astronaut" : "Astronaut", transform.position, 1.9f, 0, transform, true).transform;
             Orbiter = Util.PlaceModel("Mars_Reconnaissance_Orbiter__MRO___A_", transform.position, 14, 0, transform).transform;
@@ -76,10 +89,13 @@ namespace MissionMars
             landerPlasma = FX.Plasma(Lander, 3.5f); landerPlasma.Stop();
         }
 
+        GameObject artemis;
         Transform BuildShip()
         {
             var root = new GameObject("Ship").transform;
-            var body = Util.PlaceModel("Saturn_V", Vector3.zero, 34, 0, root);
+            // NASA Artemis II (SLS + Orion) when the bought model is there (it is not in git); Saturn V otherwise
+            artemis = R.Model("P_ArtemisII");
+            var body = Util.PlaceModel(artemis ? "P_ArtemisII" : "Saturn_V", Vector3.zero, 34, 0, root);
             var bb = Util.Bounds(body);
             if (bb.size.y >= bb.size.x && bb.size.y >= bb.size.z) body.transform.localRotation = Quaternion.Euler(90, 0, 0);
             else if (bb.size.x >= bb.size.z) body.transform.localRotation = Quaternion.Euler(0, NoseFlip ? 90 : -90, 0);
@@ -110,7 +126,7 @@ namespace MissionMars
             cam.farClipPlane = 6000; cam.nearClipPlane = 0.05f;
         }
 
-        void ResetEarth() { Earth.localPosition = earthHome; Earth.localScale = Vector3.one * earthHomeScale; Earth.localRotation = Quaternion.identity; }
+        public void ResetEarth() { Earth.localPosition = earthHome; Earth.localScale = Vector3.one * earthHomeScale; Earth.localRotation = Quaternion.identity; }
 
         void Update()
         {
@@ -125,15 +141,19 @@ namespace MissionMars
             Ship.gameObject.SetActive(false);
             Orbiter.gameObject.SetActive(true); Astronaut.gameObject.SetActive(true);
             Vector3 c = transform.position;
-            Cam.transform.position = c + new Vector3(-600, 380, -2950);
-            Cam.transform.rotation = Quaternion.LookRotation((c + new Vector3(-1500, 250, 0)) - Cam.transform.position);
             Cam.fieldOfView = 50;
+            Cam.transform.position = c + new Vector3(1560, 260, -1720);
+            Cam.transform.rotation = Quaternion.LookRotation(Vector3.forward + Vector3.right * 0.04f);
+            Earth.position = Cam.transform.position + Cam.transform.rotation * new Vector3(-0.18f, 0.39f, 1f) * 15000f; Earth.localScale = Vector3.one * 340;
             // the astronaut floats on the right and FACES the player (model front = +Z), slightly turned toward the menu
-            astroHome = Cam.transform.position + Cam.transform.forward * 8.5f + Cam.transform.right * 2.6f + Cam.transform.up * -0.2f;
+            // right next to the buttons: his waist level with the GITHUB row, his feet level with the MADE WITH REAL NASA DATA box
+            astroHome = Cam.transform.position + Cam.transform.forward * 5.0f + Cam.transform.right * 2.46f + Cam.transform.up * -1.22f;
             if (standing)
             {   // standing straight up on the screen (feet down, head up), facing the player, a little turned toward the menu
-                astroRot = Quaternion.LookRotation(-Cam.transform.forward, Cam.transform.up) * Quaternion.Euler(0, -18, 0);
-                astroHome -= Cam.transform.up * 0.95f; // the model's origin is at its feet
+                astroHome -= Cam.transform.up * 0.27f; // the model's origin is at its feet (feet level with the credits box, waist with the GITHUB row)
+                // he looks straight at YOU (at the camera), not to the side
+                var toCam = Vector3.ProjectOnPlane(Cam.transform.position - astroHome, Cam.transform.up);
+                astroRot = Quaternion.LookRotation(toCam, Cam.transform.up);
                 Astronaut.position = astroHome; Astronaut.rotation = astroRot;
             }
             else if (sfModel)
@@ -148,28 +168,54 @@ namespace MissionMars
                 astroRot = Quaternion.LookRotation(-Cam.transform.right, Cam.transform.forward);
                 Astronaut.position = astroHome; Astronaut.rotation = astroRot; Astronaut.localScale = Vector3.one;
             }
-            Orbiter.position = Cam.transform.position + Cam.transform.forward * 140 + Cam.transform.right * 55 + Cam.transform.up * 22;
+            Orbiter.position = Cam.transform.position + Cam.transform.forward * 150 + Cam.transform.right * 72 + Cam.transform.up * 40;
+            // OUR rocket (the one you rebuild on Mars to fly home) stands straight up on the right side. It does not move.
+            Lander.gameObject.SetActive(false);
+            // the astronaut is a STILL picture: no breathing, no idle animation, nothing moves
+            // he waves hello: the arm up at his side, the forearm swaying slowly from the elbow (made in code, see AstroRig)
+            var rig = Astronaut.GetComponent<AstroRig>(); if (rig) { rig.Waving = false; if (rig.HasWave) rig.WaveAnim = true; else rig.Freeze(); }
+            // a soft light from the front, so you can see his suit and visor (the Sun is behind him)
+            if (!menuFill) { menuFill = new GameObject("MenuFill").AddComponent<Light>(); menuFill.transform.SetParent(transform, true); menuFill.type = LightType.Point; menuFill.shadows = LightShadows.None; }
+            menuFill.gameObject.SetActive(true); menuFill.range = 14; menuFill.intensity = 6f; menuFill.color = new Color(1f, 0.93f, 0.85f);
+            menuFill.transform.position = Cam.transform.position + Cam.transform.forward * 1.5f + Cam.transform.right * 1.6f + Cam.transform.up * 1.4f;
+            Astronaut.position = astroHome; Astronaut.rotation = astroRot;
         }
-        Vector3 astroHome; Quaternion astroRot; bool standing; GameObject sfModel;
+        Light menuFill;
+        Vector3 astroHome, rocketHome; Quaternion astroRot; bool standing; GameObject sfModel;
 
         public void MenuTick()
         {
-            float t = Time.time;
-            if (standing) Astronaut.rotation = astroRot * Quaternion.Euler(0, Mathf.Sin(t * 0.4f) * 6f, 0); // stands still, only looks around a little
-            else if (sfModel) { Astronaut.rotation = astroRot; Astronaut.position = astroHome; } // stands straight and still: no flying, no moving
-            else
-            {   // gentle friendly sway and bob (never drifts away or rolls over)
-                Astronaut.rotation = astroRot * Quaternion.Euler(Mathf.Sin(t * 0.6f) * 4f, Mathf.Sin(t * 0.45f) * 10f, Mathf.Sin(t * 1.1f) * 6f);
-                Astronaut.position = astroHome + Cam.transform.up * Mathf.Sin(t * 0.8f) * 0.18f;
+            // the menu is a still picture: the astronaut stands fixed under the "Hello" sign, the camera does not drift
+            if (Astronaut) { Astronaut.position = astroHome; Astronaut.rotation = astroRot; }
+        }
+
+        /// <summary>The top of the astronaut's helmet (the "Hello, Junior Astronaut!" sign sits right above it).</summary>
+        public Vector3 AstroTop
+        {
+            get
+            {
+                var b = new Bounds(Astronaut.position, Vector3.zero); bool any = false;
+                foreach (var r in Astronaut.GetComponentsInChildren<Renderer>()) { if (!r.enabled) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                return new Vector3(b.center.x, b.max.y, b.center.z);
             }
-            Orbiter.Rotate(0, 2f * Time.deltaTime, 0.6f * Time.deltaTime, Space.Self);
-            Cam.transform.position += Cam.transform.right * Mathf.Sin(t * 0.07f) * 0.15f * Time.deltaTime;
         }
 
         /// <summary>The title astronaut turns and flies off into space (when the player starts or quits).</summary>
         public IEnumerator FlyAway(float dur = 1.6f)
         {
+            if (Lander && Lander.gameObject.activeSelf && (!Astronaut || !Astronaut.gameObject.activeSelf))
+            {
+                landerFlame.Play(); if (landerLight) landerLight.enabled = true; Sfx.Play("rocket", 0.7f, 0.8f);
+                Vector3 liftFrom = Lander.position, upw = Lander.forward;
+                for (float k = 0; k < 1; k += Time.deltaTime / dur)
+                {
+                    Lander.position = liftFrom + upw * (k * k * 60f) + Random.insideUnitSphere * 0.15f * (1 - k);
+                    yield return null;
+                }
+                yield break;
+            }
             if (!Astronaut || !Astronaut.gameObject.activeSelf) yield break;
+            if (Astronaut.gameObject.activeSelf) { yield return new WaitForSeconds(Mathf.Min(dur, 0.5f)); yield break; } // he stays where he is
             if (sfModel)
             {   // no flying and no turning: he just stays standing while the screen fades out
                 yield return new WaitForSeconds(Mathf.Min(dur, 0.6f));
@@ -205,134 +251,29 @@ namespace MissionMars
         }
 
         // ------------------------------------------------------------------ intro
-        static bool Skip => Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Escape);
-
-        Coroutine siren; AudioSource roar;
         /// <summary>The player skipped the intro film: stop its sounds and effects at once.</summary>
         public void StopIntro()
         {
-            if (siren != null) { StopCoroutine(siren); siren = null; }
-            if (roar) { Destroy(roar.gameObject); roar = null; }
+            D_Intro.Stop(this);
             if (plasma) plasma.Stop(); if (exhaust) exhaust.Stop(); if (engLight) engLight.enabled = false;
             if (Ship) Ship.gameObject.SetActive(false);
             ResetEarth();
         }
-        /// <summary>The worried part: a two-tone warning siren (like a "trevoga" alarm) until the crash.</summary>
-        IEnumerator Siren()
-        {
-            for (int i = 0; i < 12; i++) { Sfx.Play("alarm", 0.65f, i % 2 == 0 ? 1.0f : 0.78f); yield return new WaitForSeconds(0.45f); }
-        }
 
+        /// <summary>The opening film (see D_Intro): solar system, launch, cruise, a SOFT landing next to the base.</summary>
         public IEnumerator Intro()
         {
             Orbiter.gameObject.SetActive(false); Astronaut.gameObject.SetActive(false);
-            Ship.gameObject.SetActive(true); exhaust.Play(); engLight.enabled = true;
-            var cam = Cam.transform;
-            AudioManager.I.StopMusic(1f); // no music while the rocket flies: only the engines
-            // no music and no engine drone: just the AIR RUSHING past (the Mars wind recording, played faster = a whoosh)
-            roar = AudioManager.I.Loop("wind", 0f); roar.pitch = 1.55f; AudioManager.I.FadeSource(roar, 0.5f, 1.2f);
-            Sfx.Play("whoosh", 0.8f, 0.7f);
-
-            // SHOT 1 — leaving Earth: huge blue planet below, rocket climbs past the camera
-            Vector3 c = transform.position;
-            float ER = 2600;
-            Vector3 earthC = c + new Vector3(0, -ER - 40, 9000);
-            Earth.position = earthC; Earth.localScale = Vector3.one * ER * 2; Earth.localRotation = Quaternion.Euler(-75, 20, 0);
-            Vector3 camP = earthC + new Vector3(-30, ER + 70, -ER * 0.55f);
-            Cam.fieldOfView = 55;
-            Cinema.I.Caption("EARTH  ·  LAUNCH DAY  ·  DESTINATION: MARS", 5);
-            yield return Cinema.I.FromBlack(1.2f);
-            float t = 0, dur = 6.5f;
-            Vector3 up = (camP - earthC).normalized;
-            Vector3 fwd = Vector3.Cross(Vector3.right, up).normalized;
-            while (t < dur && !Skip)
-            {
-                t += Time.deltaTime; float k = t / dur;
-                Vector3 sp = camP + fwd * (25 + k * k * 650) + up * (-10 + k * 70) + Vector3.right * 9;
-                Ship.position = sp;
-                Ship.rotation = Quaternion.LookRotation(Vector3.Lerp(up, fwd, 0.3f + k * 0.6f));
-                cam.position = camP + Random.insideUnitSphere * (1 - k) * 0.6f;
-                cam.rotation = Quaternion.Slerp(Quaternion.LookRotation(fwd - up * 0.32f, up), Quaternion.LookRotation(Ship.position - cam.position, up), 0.25f);
-                yield return null;
-            }
-            // SHOT 2 — the long trip
-            yield return Cinema.I.ToBlack(0.6f);
-            Cinema.I.Caption("7 MONTHS LATER  ·  225 MILLION KILOMETRES FROM HOME", 4.5f);
-            ResetEarth();
-            AudioManager.I.FadeSource(roar, 0.12f, 1f); roar.pitch = 1.2f; // space is quiet: only a soft hiss
-            Vector3 p0 = c + new Vector3(4000, 2600, -16000), p1 = c + new Vector3(500, 500, -3800);
-            Ship.position = p0; Ship.rotation = Quaternion.LookRotation(c - p0);
-            cam.position = p0 - Ship.forward * 70 + Ship.right * 32 + Ship.up * 12; cam.rotation = Quaternion.LookRotation(Vector3.Lerp(p0, c, 0.08f) - cam.position);
-            yield return Cinema.I.FromBlack(0.8f);
-            t = 0; dur = 6f;
-            while (t < dur && !Skip)
-            {
-                t += Time.deltaTime; float k = Tween.EaseInOut(t / dur);
-                Vector3 shipP = Vector3.Lerp(p0, p1, k);
-                Ship.position = shipP; Ship.rotation = Quaternion.LookRotation(c - shipP);
-                cam.position = shipP - Ship.forward * 70 + Ship.right * 32 + Ship.up * 12;
-                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(shipP, c, 0.08f) - cam.position);
-                yield return null;
-            }
-            // SHOT 3 — entry, failure
-            Cinema.I.Caption("ENTERING MARS ATMOSPHERE", 2.5f);
-            Vector3 entryA = c + new Vector3(300, 300, -(MarsR + 260)), entryB = c + new Vector3(80, 60, -(MarsR + 30));
-            plasma.Play(); Sfx.Play("whoosh", 0.9f, 0.6f);
-            roar.pitch = 1.8f; AudioManager.I.FadeSource(roar, 0.8f, 1.5f); // the air screams past the hot heat shield
-            t = 0; dur = 6f;
-            bool a1 = false, a2 = false;
-            while (t < dur && !Skip)
-            {
-                t += Time.deltaTime; float k = t / dur;
-                Ship.position = Vector3.Lerp(entryA, entryB, k);
-                Ship.rotation = Quaternion.LookRotation(entryB - entryA) * Quaternion.Euler(0, 0, Mathf.Sin(t * 2) * 6 + k * 50);
-                cam.position = Ship.position - Ship.forward * 70 + Vector3.up * 14 + Random.insideUnitSphere * (0.5f + k * 3f);
-                cam.rotation = Quaternion.LookRotation(Ship.position - cam.position);
-                if (t > 2.2f && !a1) { a1 = true; Cinema.I.Caption("<color=#FF6A4A>HEAT SHIELD DAMAGED</color>", 2); siren = StartCoroutine(Siren()); }
-                if (t > 4f && !a2) { a2 = true; Cinema.I.Caption("<color=#FF4A3A>MAIN ENGINE FAILURE — BRACE FOR IMPACT</color>", 2.5f);Sfx.Play("thud", 0.8f); Sfx.Play("heartbeat", 1f); }
-                yield return null;
-            }
-            // CRASH: the ship breaks apart in a fireball
-            if (siren != null) { StopCoroutine(siren); siren = null; }
-            Vector3 boom = Ship.position;
-            FX.Explosion(boom, 4f, transform);
-            plasma.Stop(); exhaust.Stop(); Ship.gameObject.SetActive(false);
-            AudioManager.I.FadeSource(roar, 0, 0.6f); Destroy(roar.gameObject, 1f); roar = null;
-            Sfx.Play("explosion", 1f, 0.9f); Sfx.Play("thud", 1f, 0.6f); // the crash: a big BOOM (real CC0 explosion recording)
-            Cinema.I.ClearCaption();
-            { float tt = 0; var cp = cam.position; var away = (cp - boom).normalized;
-              while (tt < 2.0f) { tt += Time.deltaTime; cam.position = cp + away * tt * 10 + Random.insideUnitSphere * Mathf.Max(0, 1.8f - tt) * 2.5f; cam.rotation = Quaternion.LookRotation(boom - cam.position); yield return null; } }
-            yield return Cinema.I.WhiteOut(0.25f);
-            Cinema.I.ClearCaption();
-            Cinema.I.SetBlack(1);
-            yield return Cinema.I.WhiteIn(0.1f);
-            AudioManager.I.StopMusic(1f);
-            yield return new WaitForSeconds(1.6f);
-        }
-
-        /// <summary>The ship splits into its 3 sections, which tumble away trailing smoke.</summary>
-        IEnumerator Pieces(Vector3 at, Quaternion rot, Vector3 fwd)
-        {
-            var secs = new Transform[3]; var vel = new Vector3[3]; var spin = new Vector3[3];
-            Vector3 side = Vector3.Cross(fwd, Vector3.up).normalized;
-            for (int i = 0; i < 3; i++)
-            {
-                var s = MarsWorld.SectionCopy(i, 34, transform).transform;
-                s.position = at + fwd * (i - 1) * 10; s.rotation = rot * Quaternion.Euler(90, 0, 0);
-                FX.Smoke(s.position, 2.5f, s, 0.15f); FX.Fire(s.position, 2f, s);
-                vel[i] = fwd * 30 + side * (i - 1) * 45 + Vector3.up * (i == 1 ? 25 : -5); spin[i] = Random.onUnitSphere * 90;
-                secs[i] = s;
-            }
-            float t = 0;
-            while (t < 6) { t += Time.deltaTime; for (int i = 0; i < 3; i++) { if (!secs[i]) continue; secs[i].position += vel[i] * Time.deltaTime; secs[i].Rotate(spin[i] * Time.deltaTime, Space.World); } yield return null; }
-            foreach (var s in secs) if (s) Destroy(s.gameObject);
+            Lander.gameObject.SetActive(false); Ship.gameObject.SetActive(false);
+            if (menuFill) menuFill.gameObject.SetActive(false);
+            yield return D_Intro.Run(this);
         }
 
         // ------------------------------------------------------------------ flight home
         public IEnumerator Ending()
         {
             Sfx.Play("whoosh", 0.7f, 0.8f); // flying home: a soft whoosh (no music, no engine drone)
-            Ship.gameObject.SetActive(false); Ship = Lander; exhaust = landerFlame; plasma = landerPlasma; // fly home in the rocket we built
+            Ship.gameObject.SetActive(false); Ship = Lander; exhaust = landerFlame; plasma = landerPlasma; if (landerLight) landerLight.enabled = true; // fly home in the rocket we built
             Orbiter.gameObject.SetActive(false); Astronaut.gameObject.SetActive(false);
             Ship.gameObject.SetActive(true); exhaust.Play(); plasma.Stop();
             ResetEarth();
@@ -370,6 +311,11 @@ namespace MissionMars
                 cam.rotation = Quaternion.LookRotation(Vector3.Lerp(Ship.position, earthC, 0.3f + k * 0.5f) - cam.position);
                 yield return null;
             }
+            // then the same steps as the Mars landing: one lap around Earth, drop the service stage, entry, parachutes, splashdown
+            yield return Cinema.I.ToBlack(0.5f);
+            if (exhaust) exhaust.Stop(); Ship.gameObject.SetActive(false);
+            yield return D_HomeLanding.Run(this);
+            ResetEarth();
         }
     }
 }

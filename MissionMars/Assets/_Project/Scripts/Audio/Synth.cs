@@ -89,6 +89,9 @@ namespace MissionMars
             c["build"] = Clip("build", Tone(0.5f, t => (N() * 0.5f + Sin(140, t) * 0.5f) * Env(t, 0.005f, 0.08f) * 0.5f + Sin(2400 + 800 * Mathf.Sin(t * 40), t) * Env(t, 0.01f, 0.2f) * 0.12f));
             c["thud"] = Clip("thud", Thud());
             c["step"] = Clip("step", Step());
+            // eating: three quick crackles (a crunchy bite), like biting into a fresh pepper
+            c["crunch"] = Clip("crunch", Tone(0.2f, t => N() * (Env(t, 0.002f, 0.022f) + (t > 0.055f ? 0.75f * Env(t - 0.055f, 0.002f, 0.018f) : 0) + (t > 0.11f ? 0.5f * Env(t - 0.11f, 0.002f, 0.02f) : 0)) * 0.55f));
+            c["brush"] = Clip("brush", Brush()); // soft bristles scraping dust off a solar panel
             c["explosion"] = Clip("explosion", Explosion());
             c["powerup"] = Clip("powerup", Tone(2.2f, t =>
             {
@@ -133,6 +136,19 @@ namespace MissionMars
             int n = (int)(0.5f * SR); var d = new float[n]; float lp = 0;
             for (int i = 0; i < n; i++) { float t = i / (float)SR; lp += (N() - lp) * 0.08f; d[i] = (Sin(70 - 30 * t, t) * 0.8f + lp * 0.6f) * Env(t, 0.003f, 0.09f); }
             Normalize(d, 0.7f); return d;
+        }
+
+        static float[] Brush()
+        {
+            int n = (int)(0.32f * SR); var d = new float[n]; float lp = 0, lp2 = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; float x = N();
+                lp += (x - lp) * 0.55f; lp2 += (lp - lp2) * 0.08f;   // band of noise: a dry "shhh" of bristles
+                float grit = rng.NextDouble() < 0.004 ? N() * 2.5f : 0;   // little grains of dust ticking
+                d[i] = ((lp - lp2) * 0.9f + grit) * Env(t, 0.035f, 0.12f) * (0.8f + 0.2f * Sin(23, t));
+            }
+            Normalize(d, 0.42f); return d;
         }
 
         static float[] Step()

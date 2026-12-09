@@ -41,7 +41,7 @@ namespace MissionMars
         {
             var amber = new Color(1f, 0.78f, 0.25f);
             // badge under the mission clock (top-left)
-            var bg = Hud.Glass(root, "AstroPass", new Vector2(0, 1), new Vector2(40, -140), new Vector2(430, 86));
+            var bg = Hud.Glass(Game.Hud.OnFootLayer, "AstroPass", new Vector2(0, 1), new Vector2(40, -140), new Vector2(430, 86));
             panel = bg.rectTransform; panel.pivot = new Vector2(0, 1); panel.anchoredPosition = new Vector2(40, -140);
             var star = UIX.Img(panel, "Star", amber, Icons.Get("science")); star.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 4), new Vector2(50, 50));
             var head = UIX.Text(panel, "ASTRONAUT PASS", 15, HC.Dim, R.Bold); head.characterSpacing = 6; head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -10), new Vector2(-100, 20));

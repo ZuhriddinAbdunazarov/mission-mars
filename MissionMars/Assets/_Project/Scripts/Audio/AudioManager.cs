@@ -35,6 +35,7 @@ namespace MissionMars
             for (int i = 0; i < 16; i++) pool.Add(NewSource("sfx" + i));
             musicA = NewSource("musicA"); musicB = NewSource("musicB");
             musicA.loop = musicB.loop = true;
+            ApplyMusic();
             Wind = Loop("wind", 0f); Hum = Loop("hum", 0f); Breath = Loop("breath", 0f);
         }
 
@@ -48,7 +49,7 @@ namespace MissionMars
         {
             if (variants.TryGetValue(n, out var l) && l.Count > 1) return l[Random.Range(0, l.Count)];
             clips.TryGetValue(n, out var c);
-            if (!c && n == "rover") clips.TryGetValue("hum", out c);
+
             return c;
         }
 
@@ -79,6 +80,7 @@ namespace MissionMars
 
         public void Play2D(string n, float vol, float pitch)
         {
+            if (!MusicOn) return; // sound is off: nothing plays
             var c = Get(n); if (!c) return;
             foreach (var s in pool)
                 if (!s.isPlaying) { s.spatialBlend = 0; s.pitch = pitch; s.volume = vol; s.clip = c; s.Play(); return; }
@@ -86,6 +88,7 @@ namespace MissionMars
 
         public void PlayAt(string n, Vector3 p, float vol, float pitch)
         {
+            if (!MusicOn) return; // sound is off: nothing plays
             var c = Get(n); if (!c) return;
             var g = new GameObject("sfx3d_" + n); g.transform.position = p;
             var s = g.AddComponent<AudioSource>(); s.clip = c; s.volume = vol; s.pitch = pitch;
@@ -116,6 +119,17 @@ namespace MissionMars
             to.clip = Get(n); to.volume = 0; if (to.clip) to.Play();
             StartCoroutine(Xfade(from, to, vol, fade));
         }
+
+        /// <summary>SETTINGS: ONE switch for all sound. OFF = the whole game is silent: music, wind, footsteps, NOVA's beeps,
+        /// machines and the rover. Remembered on this computer.</summary>
+        public static bool MusicOn
+        {
+            get => PlayerPrefs.GetInt("mm_music", 1) == 1;
+            set { PlayerPrefs.SetInt("mm_music", value ? 1 : 0); PlayerPrefs.Save(); ApplyAll(); }
+        }
+        /// <summary>Applies the sound switch everywhere (works even before the AudioManager exists).</summary>
+        public static void ApplyAll() { AudioListener.volume = MusicOn ? 1f : 0f; if (I) I.ApplyMusic(); }
+        public void ApplyMusic() { AudioListener.volume = MusicOn ? 1f : 0f; if (musicA) musicA.mute = !MusicOn; if (musicB) musicB.mute = !MusicOn; }
 
         public void StopMusic(float fade = 2f)
         {

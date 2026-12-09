@@ -70,6 +70,8 @@ namespace MissionMars
             running = false;
         }
 
+        /// <summary>Test mode: answer the quiz that is about to open.</summary>
+        public static IEnumerator AnswerSoon() => Answer();
         static IEnumerator Answer()
         {
             yield return new WaitForSecondsRealtime(1.2f); Screens.I.TourAnswer();

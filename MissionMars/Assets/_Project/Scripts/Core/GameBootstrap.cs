@@ -68,12 +68,76 @@ namespace MissionMars
             if (mtest != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(MissionTest(mtest)); }
             string dshot = Arg("-datashot");
             if (dshot != null) { Application.runInBackground = true; StartCoroutine(DataShot(dshot)); }
+            string ushot = Arg("-uishot");
+            if (ushot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(UiShot(ushot)); }
+            string shshot = Arg("-sheltershot");
+            if (shshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(ShelterShot(shshot)); }
+            string d9 = Arg("-d9shot");
+            if (d9 != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(D9Shot(d9)); }
+            string sit = Arg("-sitshot");
+            if (sit != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(SitShot(sit)); }
+            string stand = Arg("-standshot");
+            if (stand != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(StandShot(stand)); }
+            string fshot = Arg("-featshot");
+            if (fshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(FeatShot(fshot)); }
+            string rshot = Arg("-rocketshot");
+            if (rshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(RocketShot(rshot)); }
+            string nshot = Arg("-newshot");
+            if (nshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(NewShot(nshot)); }
+            string rnshot = Arg("-runshot");
+            if (rnshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(RunShot(rnshot)); }
+            string fxshot = Arg("-fixshot");
+            if (fxshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(FixShot(fxshot)); }
+            string hshot = Arg("-homeshot");
+            if (hshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(HomeShot(hshot)); }
+            string wshot = Arg("-walkshot");
+            if (wshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(WalkShot(wshot)); }
+            string ishot = Arg("-introshot");
+            if (ishot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(IntroShot(ishot)); }
             string tshot = Arg("-titleshot");
             if (tshot != null) { Application.runInBackground = true; StartCoroutine(TitleShot(tshot)); }
             string shots2 = Arg("-shots2");
             if (shots2 != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(Tour2(shots2)); }
             string shots = Arg("-shots");
             if (shots != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(Tour(shots)); }
+            string etest = Arg("-exptest");
+            if (etest != null)
+            {   // the two science trips (missions 7 and 8), played by themselves, with pictures
+                Application.runInBackground = true; Directory.CreateDirectory(etest);
+                Guide.AutoClose = true; Quiz.AutoAnswer = true; Story.TestExpeditions = true; Story.TestDir = etest; AtlasCard.SkipForTests = true; NovaTalk.AutoNext = true;
+                SaveGame.Write(new SaveData { cp = 7, sol = 40, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 20, done = new[] { "storm", "power", "code", "moxie", "water", "ice", "base" }, o2 = 90, health = 95 });
+                Story.AutoContinue = true;
+                StartCoroutine(ExpTest(etest));
+            }
+            string ptest = Arg("-paneltest");
+            if (ptest != null)
+            {   // panel cleaning: a dusty panel, brushing it with the mouse, the clean panel (pictures)
+                Application.runInBackground = true; Directory.CreateDirectory(ptest);
+                Guide.AutoClose = true;
+                SaveGame.Write(new SaveData { cp = 2, sol = 3, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 4, done = new[] { "storm" }, o2 = 90, health = 95 });
+                Story.AutoContinue = true;
+                StartCoroutine(PanelTest(ptest));
+            }
+            string mshot = Arg("-menushot");
+            if (mshot != null) { Application.runInBackground = true; Directory.CreateDirectory(mshot); StartCoroutine(MenuShot(mshot)); }
+            string stest = Arg("-stormtest");
+            if (stest != null)
+            {   // the dust storm: the wall on the horizon, the storm itself, a dust devil, after (pictures)
+                Application.runInBackground = true; Directory.CreateDirectory(stest);
+                Guide.AutoClose = true;
+                SaveGame.Write(new SaveData { cp = 7, sol = 40, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 20, done = new[] { "storm", "power", "code", "moxie", "water", "ice", "base" }, o2 = 90, health = 95 });
+                Story.AutoContinue = true;
+                StartCoroutine(StormTest(stest));
+            }
+            string ltest = Arg("-landertest");
+            if (ltest != null)
+            {   // the lander's solar wings: power meter, folding in a storm, dust after it, brushing a wing clean (pictures)
+                Application.runInBackground = true; Directory.CreateDirectory(ltest);
+                Guide.AutoClose = true;
+                SaveGame.Write(new SaveData { cp = 7, sol = 40, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 20, done = new[] { "storm", "power", "code", "moxie", "water", "ice", "base" }, o2 = 90, health = 95 });
+                Story.AutoContinue = true;
+                StartCoroutine(LanderTest(ltest));
+            }
             string rtest = Arg("-resumetest");
             if (rtest != null)
             {   // CONTINUE test: a saved game at mission N (default 6), the story picks CONTINUE by itself
@@ -85,6 +149,132 @@ namespace MissionMars
                 StartCoroutine(ResumeTest(rtest));
             }
             yield return story.Run();
+        }
+
+        IEnumerator ExpTest(string dir)
+        {
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen) && t < 90) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(3f);
+            MarsWorld.ExitDoor.OnUse?.Invoke(); // go outside
+            for (float t = 0; t < 400; t += Time.unscaledDeltaTime)
+            {   // (the Atlas pages take their own pictures in test mode)
+                yield return null;
+            }
+            Application.Quit();
+        }
+
+        /// <summary>Pictures of the SETTINGS window and the PAUSE screen (shown over the title), then quits.</summary>
+        IEnumerator MenuShot(string dir)
+        {
+            yield return new WaitForSeconds(6f);
+            Screens.I.OpenSettings(); yield return new WaitForSeconds(1f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "settings.png")); yield return new WaitForSeconds(0.5f);
+            Screens.I.SendMessage("TestPause"); yield return new WaitForSeconds(1f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "pause.png")); yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        IEnumerator StormTest(string dir)
+        {
+            { float w = 0; while ((!Game.Player || Game.Player.Frozen) && w < 90) { w += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(3f);
+            for (float w = 0; w < 40 && Game.Suit && (Game.Suit.Inside || Game.Suit.Underground); w += 3) { MarsWorld.ExitDoor.OnUse?.Invoke(); yield return new WaitForSeconds(3f); }
+            yield return new WaitForSeconds(5f);
+            var pl = Game.Player;
+            var spot = MarsWorld.G(new Vector2(70, 60), 0.1f); pl.Teleport(spot, 0);
+            Game.Sky.TimeOfDay = 0.42f;
+            yield return new WaitForSeconds(1.5f);
+            Debug.Log($"STORMTEST start at {spot}, inside {Game.Suit.Inside}");
+            Game.Story.StartCoroutine(Game.Story.DustStorm());
+            var from = -DustStormFX.WindDir;
+            void Look(Vector3 p) { pl.LookAt(p); }
+            Look(spot + from * 60 + Vector3.up * 10);
+            void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png")); Debug.Log("STORMTEST shot " + n + " level " + (DustStormFX.I ? DustStormFX.I.Level : -1) + " approach " + (DustStormFX.I ? DustStormFX.I.Approach : -1)); }
+            yield return new WaitForSeconds(5f); Shot("storm_1_far");
+            yield return new WaitForSeconds(6.5f); Shot("storm_2_near");
+            yield return new WaitForSeconds(7f); Look(spot + Vector3.Cross(Vector3.up, from) * 40 + Vector3.up * 2); yield return new WaitForSeconds(0.6f); Shot("storm_3_inside");
+            yield return new WaitForSeconds(3f);
+            var dv = DustStormFX.I ? DustStormFX.I.NearestDevil(pl.transform.position) : null;
+            if (dv.HasValue) Look(dv.Value + Vector3.up * 6); yield return new WaitForSeconds(0.6f); Shot("storm_4_devil");
+            yield return new WaitForSeconds(32f); Look(spot + from * 60 + Vector3.up * 4); yield return new WaitForSeconds(1f); Shot("storm_5_after");
+            yield return new WaitForSeconds(1f);
+            Debug.Log("STORMTEST done");
+            Application.Quit();
+        }
+
+        IEnumerator LanderTest(string dir)
+        {
+            { float w = 0; while ((!Game.Player || Game.Player.Frozen) && w < 90) { w += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(3f);
+            for (float w = 0; w < 40 && Game.Suit && (Game.Suit.Inside || Game.Suit.Underground); w += 3) { MarsWorld.ExitDoor.OnUse?.Invoke(); yield return new WaitForSeconds(3f); }
+            yield return new WaitForSeconds(3f);
+            var pl = Game.Player; var L = D_LanderRig.Map; var lp = LanderPower.I;
+            Debug.Log($"LANDERTEST lander {(L ? L.name : "-")} power {(lp ? "yes" : "no")} panels {(L ? L.Panels.Count : 0)}");
+            if (!L || !lp) { Application.Quit(); yield break; }
+            Game.Sky.TimeOfDay = 0.42f;
+            var o = L.OutW; var sd = Vector3.Cross(Vector3.up, o);
+            void Stand(Vector3 off) { var p = L.transform.position + off; pl.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); pl.LookAt(L.transform.position + Vector3.up * 2.6f); }
+            void Shot(string n) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png")); Debug.Log($"LANDERTEST shot {n} power {lp.Power} dust {lp.Dust:0.00}"); }
+            Stand(o * 11f + sd * 6f); yield return new WaitForSeconds(1.5f); Shot("l1_open");
+            var fx = DustStormFX.I ? DustStormFX.I : DustStormFX.Create();
+            fx.Show = false; fx.Level = 1; fx.Approach = 1;
+            yield return new WaitForSeconds(3.5f); Shot("l2_folded");
+            fx.Level = 0; fx.Approach = 0;
+            yield return new WaitForSeconds(7f); Shot("l3_dusty");
+            var wing = L.Panels[0]; var wp = wing.position + (wing.position - L.transform.position).normalized * 1.2f + o * 2.2f;
+            pl.Teleport(MarsWorld.G(wp.x, wp.z, 0.1f), 0); pl.LookAt(wing.position);
+            yield return new WaitForSeconds(0.5f);
+            lp.TestClean(0); yield return new WaitForSeconds(1.4f); Shot("l4_brushing");
+            yield return new WaitForSeconds(2.2f);
+            Stand(o * 11f + sd * 6f); yield return new WaitForSeconds(1.2f); Shot("l5_one_clean");
+            Debug.Log("LANDERTEST done");
+            Application.Quit();
+        }
+
+        IEnumerator PanelTest(string dir)
+        {
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen) && t < 90) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(3f);
+            MarsWorld.ExitDoor.OnUse?.Invoke();
+            yield return new WaitForSeconds(4f);
+            var pl = Game.Player; var panel = MarsWorld.SolarField[5]; PanelDust d = null;
+            for (float w = 0; w < 60 && !(d = PanelDust.Get(panel)); w += Time.unscaledDeltaTime) yield return null; // NOVA talks first, then the dust shows
+            for (float w = 0; w < 40 && Vector3.Distance(Game.Player.transform.position, MarsWorld.BunkerOutside) > 40; w += 0.5f) { MarsWorld.ExitDoor.OnUse?.Invoke(); yield return new WaitForSeconds(3f); } // really outside
+            yield return new WaitForSeconds(6f);
+            Debug.Log("PANELTEST dust layer: " + (d ? d.Coverage.ToString("0.00") : "MISSING"));
+            if (!d) { Application.Quit(); yield break; }
+            // stand in the aisle in front of the panel
+            var n = d.Normal; var flat = new Vector3(n.x, 0, n.z).normalized;
+            var stand = d.PointAt(new Vector2(0.5f, 0f)) + flat * 1.7f; stand.y = MarsTerrain.H(stand.x, stand.z) + 0.1f;
+            pl.Teleport(stand, 0); pl.LookAt(d.PointAt(new Vector2(0.5f, 0.45f)));
+            for (int fr = 0; fr < 4; fr++) { Debug.Log($"PANELTEST frame {fr} y {pl.transform.position.y:0.00}"); yield return null; }
+            foreach (var hh in Physics.RaycastAll(stand + Vector3.up * 10, Vector3.down, 30)) Debug.Log($"PANELTEST ray hit {hh.collider.name} at {hh.point.y:0.00} trigger {hh.collider.isTrigger}");
+            yield return new WaitForSeconds(1.2f);
+            Debug.Log($"PANELTEST player {pl.transform.position} cam {pl.Cam.transform.position} enabled {pl.Cam.enabled} panel {panel.transform.position} stand {stand} fog {RenderSettings.fogDensity} gameCam {(Game.Cam ? Game.Cam.name : "-")}");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "panel_dusty.png")); yield return new WaitForSeconds(0.5f);
+            panel.GetComponent<Interactable>().Use(); Story.FakeBrush = true; float brushT0 = Time.time; Debug.Log($"PANELTEST panel size {d.WidthM:0.00} x {d.LengthM:0.00} m");
+            int shot = 0;
+            if (Arg("-brushold") != null) { PanelDust.BrushRX = 0.45f; PanelDust.BrushRY = 0.34f; } Debug.Log($"PANELTEST brush patch {PanelDust.BrushRX} x {PanelDust.BrushRY}");
+            for (int row = 0; row < 60 && Time.time - brushT0 < 40 && d && d.Coverage >= 0.15f; row++)
+            {
+                float stepV = 1.6f * PanelDust.BrushRY / d.LengthM; int nRows = Mathf.CeilToInt(1f / stepV); float v = 1f - PanelDust.BrushRY / d.LengthM - (row % nRows) * stepV; // like a player: one brush-height down per sweep
+                for (float k = 0; k < 1 && d && d.Coverage >= 0.15f; k += Time.deltaTime / 0.9f)
+                {
+                    float u = row % 2 == 0 ? k : 1 - k; pl.LookAt(d.PointAt(new Vector2(0.05f + 0.9f * u, v))); yield return null;
+                    if (row == 1 && k > 0.5f && shot == 0) { shot = 1; ScreenCapture.CaptureScreenshot(Path.Combine(dir, "panel_mid.png")); Debug.Log("PANELTEST mid coverage " + d.Coverage.ToString("0.00")); }
+                }
+            }
+            Story.FakeBrush = false; Debug.Log($"PANELTEST brushing took {Time.time - brushT0:0.0} s, dust left {(d ? d.Coverage : 0):0.00}");
+            yield return new WaitForSeconds(1.5f);
+            pl.LookAt(panel.transform.position + Vector3.up * 1.2f); yield return new WaitForSeconds(0.6f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "panel_clean.png")); yield return new WaitForSeconds(0.5f);
+            // the whole field, from the side: the aisle between the rows
+            var aisle = (MarsWorld.SolarField[0].transform.position + MarsWorld.SolarField[4].transform.position) / 2; var across = panel.transform.right;
+            var side = aisle - across * 7f; side.y = MarsTerrain.H(side.x, side.z) + 0.1f;
+            pl.Teleport(side, 0); pl.LookAt(aisle + across * 8f + Vector3.up * 0.6f); yield return new WaitForSeconds(1.2f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "panel_field.png")); yield return new WaitForSeconds(0.5f);
+            Debug.Log("PANELTEST done, panel cleaned: " + (PanelDust.Get(panel) == null));
+            Application.Quit();
         }
 
         IEnumerator ResumeTest(string dir)
@@ -158,7 +348,7 @@ namespace MissionMars
         // ---------------- automated visual QA (only with -shots <dir>) ----------------
         IEnumerator Shot(string dir, string name, float wait = 1.2f)
         {
-            yield return new WaitForSeconds(wait);
+            yield return new WaitForSecondsRealtime(wait);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
             yield return null; yield return null;
@@ -184,7 +374,7 @@ namespace MissionMars
 
             IEnumerator KeepAlive() { while (true) { if (Game.Suit) { Game.Suit.O2 = Mathf.Max(Game.Suit.O2, 80); Game.Suit.Health = Mathf.Max(Game.Suit.Health, 80); } yield return null; } }
             StartCoroutine(KeepAlive()); // the test runs 4x faster, so the suit would run out of air
-            Guide.AutoClose = true; Quiz.AutoAnswer = true; CardView.AutoAnswer = true; // the cards and quizzes answer themselves
+            Guide.AutoClose = true; Quiz.AutoAnswer = true; CardView.AutoAnswer = true; NovaTalk.AutoNext = true; // the cards and quizzes answer themselves
             Time.timeScale = 4;
             yield return Free(300); L("player can move");
             yield return Pic("00_look");
@@ -197,10 +387,11 @@ namespace MissionMars
             yield return Free(); L("inside the shelter: " + Game.Suit.Inside);
             IEnumerator Near(Vector3 at, float back = 3f) { var p = at + new Vector3(back, 0, back); p.y = MarsTerrain.H(p.x, p.z) + 0.2f; if (Physics.Raycast(p + Vector3.up * 40f, Vector3.down, out var top, 60f, ~0, QueryTriggerInteraction.Ignore)) p.y = Mathf.Max(p.y, top.point.y + 0.2f); /* stand ON whatever is there, never inside it */ Game.Player.Teleport(p, 0); Game.Player.LookAt(at); yield return Idle(0.3f); }
             IEnumerator TakeRoll(int i) { var r = MarsWorld.CableRolls[i]; yield return Near(r.transform.position); Use(r, "cable roll " + (i + 1)); }
-            IEnumerator LayCable(Interactable sock, string pic)
+            IEnumerator LayCable(Interactable sock, string pic, Interactable from = null)
             {
-                var jp = MarsWorld.Junction.transform.position + MarsWorld.Junction.transform.forward * 2f; jp.y = MarsTerrain.H(jp.x, jp.z) + 0.2f; Game.Player.Teleport(jp, 0); yield return Idle(0.3f);
-                Use(MarsWorld.Junction, "junction box");
+                if (!from) from = MarsWorld.Junction;
+                var jp = from.transform.position + from.transform.forward * 2f; jp.y = MarsTerrain.H(jp.x, jp.z) + 0.2f; Game.Player.Teleport(jp, 0); yield return Idle(0.3f);
+                Use(from, from == MarsWorld.Junction ? "junction box" : "lander power box");
                 var a = jp; var b = sock.transform.position + sock.transform.forward * 1.8f;
                 for (float k = 0; k <= 1; k += 0.05f) { var q = Vector3.Lerp(a, b, k); q.y = MarsTerrain.H(q.x, q.z) + 0.2f; Game.Player.Teleport(q, 0); yield return null; yield return null; }
                 Game.Player.LookAt(sock.transform.position + Vector3.up * 0.7f); yield return Idle(0.3f);
@@ -214,11 +405,12 @@ namespace MissionMars
             { var sp = MarsWorld.SolarPanel.position; var p = sp + (MarsWorld.BunkerOutside - sp).normalized * 5f; p.y = MarsTerrain.H(p.x, p.z) + 0.2f; Game.Player.Teleport(p, 0); Game.Player.LookAt(sp); yield return Idle(0.5f); yield return Pic("02a_dusty_panels"); }
             for (int i = 0; i < MarsWorld.SolarField.Count; i++) { Use(MarsWorld.SolarField[i].GetComponent<Interactable>(), "clean panel " + (i + 1)); yield return Idle(0.25f); }
             yield return Free(); yield return Pic("02b_clean");
-            yield return TakeRoll(0); yield return Pic("02c_roll"); yield return TakeRoll(1); yield return TakeRoll(2); yield return TakeRoll(3);
+            yield return TakeRoll(0); yield return Pic("02c_roll"); yield return TakeRoll(1); yield return TakeRoll(2); yield return TakeRoll(3); if (MarsWorld.CableRolls.Count > 4) yield return TakeRoll(4);
             L("cable rolls: " + Game.Suit.CountOf("CABLE"));
             yield return LayCable(MarsWorld.ShelterSocket, "02d_cable");
             yield return LayCable(MarsWorld.FarmSocket, "02d2_farm_socket");
             yield return LayCable(MarsWorld.MineSocket, "02d3_mine_socket");
+            if (MarsWorld.ChargerSocket) yield return LayCable(MarsWorld.ChargerSocket, "02d4_charger_socket", LanderPower.I ? LanderPower.I.Outlet : null);
             L("cables: rolls left " + Game.Suit.CountOf("CABLE"));
             yield return Idle(1); yield return Free();
             Use(MarsWorld.BunkerDoor, "shelter door"); yield return Idle(1); yield return Free();
@@ -265,7 +457,7 @@ namespace MissionMars
             Game.Player.Teleport(MarsWorld.MineOutside, MarsWorld.MineOutsideYaw); yield return Idle(0.3f);
             Use(MarsWorld.MineDoor, "go down into the ice mine"); yield return Idle(1.5f); yield return Free(); yield return Pic("04e_mine_inside");
             if (MarsWorld.HandDrillRack) { Game.Player.LookAt(MarsWorld.HandDrillRack.transform.position + Vector3.up * 1.1f); yield return Pic("04f_tool_rack"); Use(MarsWorld.HandDrillRack, "take the hand drill"); }
-            else L("FAIL no tool rack");
+            // (no tool rack any more: the AUTO DRILL does the work)
             L("hand drill in the bag: " + Game.Suit.Has("HANDDRILL"));
             if (MarsWorld.DrillUse)
             {
@@ -290,6 +482,7 @@ namespace MissionMars
             Use(MarsWorld.GreenhouseDoor, "plantation door"); yield return Idle(1); yield return Free(); yield return Pic("05b_inside");
             var gh = Greenhouse.I;
             gh.SendMessage("Use"); L("press E: grow lights"); yield return Idle(1.5f); yield return Free();
+            gh.SendMessage("BedUse", 0); gh.SendMessage("BedUse", 1); L("press E: plant both beds"); yield return Idle(3f); yield return Pic("05c_planted");
             gh.SendMessage("Use"); L("press E: pump"); Time.timeScale = 4;
             { float t = 0; while (gh.State != 3 && t < 60) { t += Time.unscaledDeltaTime; yield return null; } }
             yield return Free();
@@ -308,11 +501,19 @@ namespace MissionMars
             Use(MarsWorld.Bunk, "bunk bed"); yield return Idle(3); yield return Pic("06d_lying"); yield return Idle(2);
             Time.timeScale = 4; yield return WaitKey("rocket", 120); yield return Free();
             Use(MarsWorld.ExitDoor, "exit shelter"); yield return Idle(1); yield return Free(); yield return Pic("07_rocket");
-            foreach (var p in MarsWorld.Parts) { p.Found = true; p.Go.SetActive(false); Game.Suit.Add(new Item(p.Id, p.Name, p.Icon, p.Color)); }
-            yield return Idle(1); yield return Pic("07b_pad");
-            Use(MarsWorld.RocketUse, "launch pad");
+            {   // the parts are big: park the rover next to each one, load it, drive to the pad crane
+                var rv = MarsWorld.TheRover; var mLoad = Game.Story.GetType().GetMethod("LoadPart", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                foreach (var p in MarsWorld.Parts) { p.Found = true; p.Go.SetActive(true); var pp = p.Go.transform.position; rv.Park(MarsWorld.G(pp.x + 5f, pp.z + 1f, 0f), 0); yield return Idle(0.4f); mLoad.Invoke(Game.Story, new object[] { p }); yield return Idle(2.5f); L("loaded on the rover: " + p.Name + " " + p.Loaded + "  rover to part " + Vector3.Distance(rv.transform.position, p.Go.transform.position).ToString("0.0") + " m"); }
+                var rk = MarsWorld.Rocket; var tb = MarsWorld.G(MarsWorld.BunkerXZ) - rk.position; tb.y = 0; tb.Normalize(); var park = rk.position + tb * 14f; rv.Park(MarsWorld.G(park.x, park.z, 0f), 0);
+                Game.Player.Teleport(MarsWorld.G(park.x + 4f, park.z + 4f, 0.1f), 0); yield return Idle(1); yield return Pic("07b_pad");
+            }
+            Use(MarsWorld.RocketUse, "pad crane");
+            // missions 7 + 8 (canyon, crater) drive themselves in test mode
+            Story.TestExpeditions = true; Story.TripsThenGoOn = true; Story.TestDir = dir; Quiz.AutoAnswer = true; AtlasCard.SkipForTests = true; NovaTalk.AutoNext = true; L("trips 7 + 8: canyon and crater play by themselves");
             Time.timeScale = 4;
-            { float w = 0; while (!(MarsWorld.LaunchConsole.enabled && MarsWorld.LaunchConsole.OnUse != null) && w < 90) { w += Time.unscaledDeltaTime; yield return null; } L(MarsWorld.LaunchConsole.enabled ? "OK   launch window open" : "FAIL launch console never ready"); }
+            { float w = 0; while (!(MarsWorld.LaunchConsole.enabled && MarsWorld.LaunchConsole.OnUse != null) && w < 400) { w += Time.unscaledDeltaTime;
+                    if (MarsWorld.LeakValve && MarsWorld.LeakValve.enabled && MarsWorld.LeakValve.OnUse != null) { yield return Pic("07c_leak"); MarsWorld.LeakValve.OnUse(); L("hold E: patch the air leak"); }
+                    yield return null; } L(MarsWorld.LaunchConsole.enabled ? "OK   launch window open" : "FAIL launch console never ready"); }
             yield return Free(); yield return Pic("08b_console");
             Use(MarsWorld.LaunchConsole, "launch console");
             Time.timeScale = 1;
@@ -419,11 +620,752 @@ namespace MissionMars
             Application.Quit();
         }
 
+        /// <summary>Pictures of the weather computer and of a GOLD fact card (checks the screens in both languages), then quits.</summary>
+        IEnumerator UiShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(3f);
+            Computers.I.OpenWeather(); yield return Shot(dir, "weather", 2.5f);
+            Computers.I.SendMessage("Close"); yield return new WaitForSeconds(1f);
+            CardView.AutoAnswer = true; CardView.Open(0); yield return Shot(dir, "card_gold", 2.6f);
+            yield return new WaitForSeconds(3f);
+            Application.Quit();
+        }
+
+        /// <summary>Test of the astronaut: back-view running (the body turns where it goes), the Mars jump, boot prints,
+        /// and the shelter door (not from the roof). Pictures + log lines, then quits.</summary>
+        /// <summary>Test: how far the lowest point of the back-view body is above the ground right under the player (metres),
+        /// and how far the player's own feet point (the controller) is above it.</summary>
+        static Transform FindDeep(Transform t, string n) { foreach (var c in t.GetComponentsInChildren<Transform>()) if (c.name == n) return c; return null; }
+        static string FeetGap(PlayerController pl)
+        {
+            var body = pl.transform.Find("Astronaut"); if (!body) return "no body";
+            float minY = float.MaxValue; var m = new Mesh(); Vector3 lowSum = Vector3.zero; int lowN = 0; var low = new System.Collections.Generic.List<Vector3>();
+            foreach (var smr in body.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                smr.BakeMesh(m, true);
+                var M = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                foreach (var v in m.vertices) { var w = M.MultiplyPoint3x4(v); minY = Mathf.Min(minY, w.y); low.Add(w); }
+            }
+            Destroy(m);
+            var p = pl.transform.position; float g = MarsTerrain.H(p.x, p.z);
+            if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) g = hit.point.y;
+            foreach (var w in low) if (w.y < minY + 0.12f) { lowSum += w; lowN++; } var feet = lowN > 0 ? lowSum / lowN : p; var lf = pl.transform.InverseTransformPoint(feet); var hips = body.GetComponentInChildren<Animator>() ? body.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips) : null; var lh = hips ? pl.transform.InverseTransformPoint(hips.position) : Vector3.zero;
+            float bmin = float.MaxValue; foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>()) bmin = Mathf.Min(bmin, r.bounds.min.y);
+            var rig = body.GetComponent<AstroRig>(); float lf2 = float.MaxValue; foreach (var bn in new[] { "LeftFoot", "RightFoot", "LeftToes", "RightToes" }) { var bt = FindDeep(body, bn); if (bt) lf2 = Mathf.Min(lf2, bt.position.y); }
+            return $"BOUNDS-min {bmin - g:0.000} m  lowest foot bone {lf2 - g:0.000} m  sole {(rig ? rig.SoleHeight : 0):0.000}  boots {minY - g:0.000} m  controller {p.y - g:0.000} m  grounded {pl.Grounded}  feet-centre local x {lf.x:0.00} z {lf.z:0.00}  hips local x {lh.x:0.00} y {lh.y:0.00} z {lh.z:0.00}  bodyLocal {body.localPosition} rot {body.localEulerAngles.y:0}";
+        }
+
+
+        /// <summary>Test: the shelter inside with the power OFF (emergency light) and ON, looking around from the door.</summary>
+        /// <summary>Pictures of the Dec 9 fixes: the bigger table (sitting), red chili sauce, the quick shelter exit, MOXIE away from
+        /// the charger, no smoke from a part on the rover, the crane question, and the crane moving away from the finished rocket.</summary>
+        /// <summary>Test: film sitting down and standing up from the side at a table chair and the navigation chair.</summary>
+        IEnumerator SitShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; Guide.AutoClose = true; AtlasCard.SkipForTests = true;
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            var pl = Game.Player; var st = Game.Story; var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            yield return st.StartCoroutine((IEnumerator)st.GetType().GetMethod("EnterBunker", bf).Invoke(st, null)); yield return new WaitForSeconds(0.5f);
+            Game.Sky.Apply(); MarsWorld.SetPower(1); Game.Sky.Apply();
+            int n = 0;
+            var pick = new System.Collections.Generic.List<C_Seat>();
+            foreach (var want in new[] { "TABLE", "NAV" }) foreach (var se0 in FindObjectsByType<C_Seat>(FindObjectsSortMode.None)) { var l0 = se0.GetComponent<Interactable>(); if (l0 && l0.Label.Contains(want)) { pick.Add(se0); break; } }
+            foreach (var se in pick)
+            {
+                var si = se.GetComponent<Interactable>(); n++;
+                var t2 = se.transform; for (int k = 0; k < 6; k++) { pl.Teleport(t2.position + t2.forward * -1.0f, t2.eulerAngles.y); yield return null; }
+                PlayerController.ThirdPerson = true; yield return new WaitForSeconds(1f);
+                var cam = new GameObject("SideCam").AddComponent<Camera>(); cam.depth = 50; cam.fieldOfView = 45; cam.nearClipPlane = 0.05f;
+                var side = t2.right; if (Physics.Raycast(t2.position + Vector3.up * 0.8f, side, 2.6f)) side = -side;
+                cam.transform.position = t2.position + side * 2.4f + t2.forward * 0.3f + Vector3.up * 1.0f; cam.transform.LookAt(t2.position + Vector3.up * 0.65f + t2.forward * 0.2f);
+                si.OnUse?.Invoke();
+                for (int f = 0; f < 8; f++) yield return Shot(dir, $"n{n}_down_{f}", 0.14f);
+                yield return Shot(dir, $"n{n}_seated", 1.0f);
+                cam.transform.position = t2.position - t2.forward * 2.2f + side * 1.2f + Vector3.up * 1.4f; cam.transform.LookAt(t2.position + Vector3.up * 0.6f);
+                yield return Shot(dir, $"n{n}_seated_back", 0.3f);
+                cam.transform.position = t2.position + side * 2.4f + t2.forward * 0.3f + Vector3.up * 1.0f; cam.transform.LookAt(t2.position + Vector3.up * 0.65f + t2.forward * 0.2f);
+                si.OnUse?.Invoke();
+                for (int f = 0; f < 11; f++) yield return Shot(dir, $"n{n}_up_{f}", 0.14f);
+                Destroy(cam.gameObject); PlayerController.ThirdPerson = false; yield return new WaitForSeconds(0.8f);
+            }
+            Debug.Log("SIT done " + n);
+        }
+
+        /// <summary>Test: sit at each computer chair in the back view, stand up, and film the stand-up frame by frame.</summary>
+        IEnumerator StandShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; Guide.AutoClose = true; AtlasCard.SkipForTests = true;
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            var pl = Game.Player; var st = Game.Story; var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            yield return st.StartCoroutine((IEnumerator)st.GetType().GetMethod("EnterBunker", bf).Invoke(st, null)); yield return new WaitForSeconds(0.5f);
+            Game.Sky.Apply(); MarsWorld.SetPower(1); Game.Sky.Apply();
+            {   // the AIR LEAK: the cracked pipe at eye height with the steam jet
+                st.StartCoroutine(st.AirLeak()); yield return new WaitForSeconds(3.5f);
+                var lp = MarsWorld.LeakPos; var room = MarsWorld.Interior.transform;
+                for (int f = 0; f < 10; f++) { pl.Teleport(MarsWorld.G(0, 0) * 0 + new Vector3(lp.x - 1.2f, lp.y - 1.45f, lp.z + 3.2f), 180); pl.LookAt(lp); yield return null; }
+                yield return Shot(dir, "leak_a", 0.8f);
+                MarsWorld.LeakValve.Use(); yield return new WaitForSeconds(8f);
+            }
+            int n = 0;
+            foreach (var se in FindObjectsByType<C_Seat>(FindObjectsSortMode.None))
+            {
+                var si = se.GetComponent<Interactable>(); if (!si) continue; n++;
+                var t2 = se.transform; for (int k = 0; k < 6; k++) { pl.Teleport(t2.position + t2.forward * -1.0f, t2.eulerAngles.y); yield return null; }
+                PlayerController.ThirdPerson = true; si.OnUse?.Invoke(); yield return new WaitForSeconds(2.5f);
+                yield return Shot(dir, $"s{n}_seated", 0.1f);
+                si.OnUse?.Invoke();
+                var rg = pl.GetComponentInChildren<AstroRig>(true);
+                for (int f = 0; f < 14; f++)
+                {
+                    var rs = rg ? rg.GetComponentsInChildren<Renderer>() : new Renderer[0]; int vis = 0; foreach (var r in rs) if (r.enabled && r.isVisible) vis++;
+                    Debug.Log($"STAND {si.Label} f{f} t{f * 0.15f:F2} cur {(C_Seat.Current != null)} rigActive {(rg && rg.isActiveAndEnabled)} visRend {vis}/{rs.Length} head {pl.HeadHeight:F2} cam {Game.Cam.transform.position:F2} pl {pl.transform.position:F2}");
+                    yield return Shot(dir, $"s{n}_f{f:00}", 0.15f);
+                }
+                PlayerController.ThirdPerson = false; yield return new WaitForSeconds(0.5f);
+            }
+            Debug.Log("STAND done " + n);
+            yield return st.StartCoroutine((IEnumerator)st.GetType().GetMethod("ExitBunker", bf).Invoke(st, null)); yield return new WaitForSeconds(1f);
+            {   // the HEAT SHIELD and the PARACHUTE where they lie (canyon floor, Happy Face crater): two views each
+                var fp = GameObject.Find("FlightParts"); int k = 0;
+                if (fp) foreach (Transform a in fp.transform)
+                {
+                    k++; var p = a.position;
+                    foreach (var (dx, dz, nm) in new[] { (-6f, -4f, "a"), (4f, 7f, "b") })
+                    {
+                        var stand = MarsWorld.G(p.x + dx, p.z + dz, 0.1f);
+                        if (a.name.Contains("HEAT")) { var cpt = MarsTerrain.CanyonPoint(nm == "a" ? 0.505f : 0.555f); stand = MarsWorld.G(cpt.x, cpt.y, 0.1f); } // on the canyon floor, not in its walls
+                        for (int f = 0; f < 10; f++) { pl.Teleport(stand, 0); pl.LookAt(p + Vector3.up * 0.4f); yield return null; }
+                        yield return Shot(dir, "part_" + k + nm + "_" + a.name, 1.2f);
+                    }
+                }
+            }
+            Camera Cam2(Vector3 eye, Vector3 at) { var c = new GameObject("TestCam2").AddComponent<Camera>(); c.depth = 50; c.fieldOfView = 40; c.nearClipPlane = 0.02f; c.transform.position = eye; c.transform.LookAt(at); return c; }
+            if (Greenhouse.I)
+            {
+                st.StartCoroutine("EnterGreenhouse"); yield return new WaitForSeconds(3f);
+                var mw = GameObject.Find("MeltWindow");
+                Debug.Log("STAND melt window " + (mw ? mw.transform.position.ToString("F2") : "none"));
+                if (mw)
+                {
+                    var mf = mw.transform.parent; var c0 = mw.transform.TransformPoint(new Vector3(-0.465f, -0.12f, 0.1f));
+                    foreach (var r in mw.GetComponentsInChildren<Renderer>()) { c0 = r.bounds.center; break; }
+                    var fwd = mf.TransformDirection(Vector3.forward).normalized;
+                    pl.Teleport(c0 + fwd * 1.5f - Vector3.up * 0.9f, 0); pl.LookAt(c0);
+                    var cam = Cam2(c0 + fwd * 0.75f + Vector3.up * 0.15f, c0); yield return Shot(dir, "m_melt_close", 0.8f);
+                    cam.transform.position = c0 + fwd * 1.8f + mf.right * 0.8f + Vector3.up * 0.5f; cam.transform.LookAt(c0); yield return Shot(dir, "m_melt_far", 0.3f);
+                    Destroy(cam.gameObject);
+                }
+            }
+            if (MarsWorld.Mine && MarsWorld.IceBin)
+            {
+                st.StartCoroutine("EnterMine"); yield return new WaitForSeconds(3f);
+                var bin = MarsWorld.IceBin.transform; var dr = bin.parent;
+                var hitch = bin.position + dr.forward * 1.0f + Vector3.up * 0.3f;
+                if (pl.HelmetLamp) { pl.HelmetLamp.intensity = 4f; pl.HelmetLamp.range = 16f; }
+                pl.Teleport(hitch - dr.right * 2.5f, 0); pl.LookAt(hitch);
+                var cam = Cam2(hitch - dr.right * 2.2f + dr.forward * 0.3f + Vector3.up * 0.9f, hitch);
+                var lt = new GameObject("TestLight").AddComponent<Light>(); lt.type = LightType.Point; lt.range = 8; lt.intensity = 3; lt.transform.position = cam.transform.position + Vector3.up * 0.5f;
+                yield return Shot(dir, "t_trailer_side", 0.8f);
+                cam.transform.position = hitch - dr.forward * 2.6f + dr.right * 1.2f + Vector3.up * 1.6f; cam.transform.LookAt(hitch); yield return Shot(dir, "t_trailer_back", 0.3f);
+                cam.transform.position = hitch - dr.right * 0.9f + Vector3.up * 0.5f; cam.transform.LookAt(hitch - Vector3.up * 0.05f); yield return Shot(dir, "t_trailer_hitch", 0.3f);
+                Destroy(cam.gameObject);
+            }
+            Debug.Log("STAND all done");
+        }
+
+        IEnumerator D9Shot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; Guide.AutoClose = true; AtlasCard.SkipForTests = true; // the test clicks through NOVA's messages
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            var pl = Game.Player; var st = Game.Story; var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            // 1. MOXIE and the charger
+            if (ChargePad.I && MarsWorld.MoxieCrate)
+            {
+                var pad = ChargePad.I.transform.position; var mx = MarsWorld.MoxieCrate.transform.position;
+                Debug.Log($"D9 moxie-charger {Vector3.Distance(new Vector3(pad.x, 0, pad.z), new Vector3(mx.x, 0, mx.z)):F1} m, water-charger {(MarsWorld.WaterCrate ? Vector3.Distance(pad, MarsWorld.WaterCrate.transform.position) : -1):F1} m");
+                var mid = (pad + mx) / 2; var eye = mid + (mx - pad).normalized * 4f + Vector3.Cross(Vector3.up, (mx - pad).normalized) * 16f; eye = MarsWorld.G(eye.x, eye.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(eye, 0); pl.LookAt(mid + Vector3.up * 0.8f); yield return null; }
+                yield return Shot(dir, "a_moxie_charger", 0.6f);
+            }
+            // 2. inside: the table, then the chili in the food machine, then out through the door
+            var enter = st.GetType().GetMethod("EnterBunker", bf); var exit = st.GetType().GetMethod("ExitBunker", bf);
+            yield return st.StartCoroutine((IEnumerator)enter.Invoke(st, null)); yield return new WaitForSeconds(0.5f);
+            Game.Sky.Apply(); MarsWorld.SetPower(1); Game.Sky.Apply();
+            {
+                C_Seat seat = null; foreach (var s0 in FindObjectsByType<C_Seat>(FindObjectsSortMode.None)) { var l0 = s0.GetComponent<Interactable>(); if (l0 && l0.Label.Contains("TABLE")) { seat = s0; break; } }
+                if (seat)
+                {
+                    var sx = seat.transform; for (int k = 0; k < 10; k++) { pl.Teleport(sx.position + sx.forward * 1.3f, sx.eulerAngles.y + 180); yield return null; }
+                    PlayerController.ThirdPerson = true; yield return new WaitForSeconds(0.8f); seat.GetComponent<Interactable>().OnUse?.Invoke();
+                    var side = new GameObject("SideCam").AddComponent<Camera>(); side.depth = 50; side.fieldOfView = 50; side.nearClipPlane = 0.05f;
+                    side.transform.position = sx.position + sx.right * 2.3f + sx.forward * 0.7f + Vector3.up * 1.1f; side.transform.LookAt(sx.position + Vector3.up * 0.6f + sx.forward * 0.3f);
+                    yield return Shot(dir, "b_table_side", 2.5f);
+                    side.transform.position = sx.position + sx.forward * -1.6f + sx.right * 0.8f + Vector3.up * 1.7f; side.transform.LookAt(sx.position + Vector3.up * 0.7f + sx.forward * 0.6f);
+                    yield return Shot(dir, "b_table_back", 0.3f);
+                    Destroy(side.gameObject); seat.GetComponent<Interactable>().OnUse?.Invoke(); yield return new WaitForSeconds(1.5f);
+                    PlayerController.ThirdPerson = false;
+                }
+            }
+            {
+                var suit = Game.Suit;
+                suit.Add(new Item("POTATO", "Mars potatoes", "potato", new Color(0.8f, 0.6f, 0.3f), false, 4, true));
+                suit.Add(new Item("CHILI", "Mars chili peppers", "chili", Greenhouse.ChiliColor, false, 4, true));
+                st.GetType().GetMethod("UseFoodMachine", bf).Invoke(st, null);
+                Debug.Log($"D9 chili first: chili left {suit.CountOf("CHILI")}, potatoes {suit.CountOf("POTATO")}");
+                yield return new WaitForSeconds(7.5f);
+                var tray = MarsWorld.Plate.transform; var eye = tray.position + tray.forward * 1.1f + Vector3.up * 0.5f;
+                var cam = new GameObject("TrayCam").AddComponent<Camera>(); cam.depth = 50; cam.fieldOfView = 45; cam.nearClipPlane = 0.05f;
+                cam.transform.position = eye; cam.transform.LookAt(tray.position + Vector3.up * 0.1f);
+                Debug.Log($"D9 tray label '{MarsWorld.Plate.Label}' sauce {(tray.Find("Sauce") ? tray.Find("Sauce").gameObject.activeSelf : false)} food {tray.Find("Food").gameObject.activeSelf}");
+                yield return Shot(dir, "c_chili_tray", 0.4f);
+                Destroy(cam.gameObject);
+            }
+            {
+                float t0 = Time.time; st.StartCoroutine((IEnumerator)exit.Invoke(st, null));
+                yield return Shot(dir, "d_exit_a", 0.45f);
+                float t = 0; while (pl.Frozen && t < 10) { t += Time.deltaTime; yield return null; }
+                Debug.Log($"D9 exit took {Time.time - t0:F2} s, player at {pl.transform.position:F1}, outside spot {MarsWorld.BunkerOutside:F1}");
+                yield return Shot(dir, "d_exit_b", 0.3f);
+            }
+            // 3. the parts on the rover (no smoke), then the crane: the question, the lift, and the crane moving away
+            var rv = MarsWorld.TheRover; var mLoad = st.GetType().GetMethod("LoadPart", bf);
+            if (rv && mLoad != null)
+            {
+                for (int i = 0; i < MarsWorld.Parts.Length; i++)
+                {
+                    var p = MarsWorld.Parts[i]; p.Found = true; p.Go.SetActive(true);
+                    var pp = p.Go.transform.position; rv.Park(MarsWorld.G(pp.x + 5f, pp.z + 1f, 0f), 0); yield return null; yield return null;
+                    mLoad.Invoke(st, new object[] { p }); yield return new WaitForSeconds(1.8f);
+                }
+                int smoke = 0; foreach (var ps in rv.GetComponentsInChildren<ParticleSystem>()) if (ps.name.Contains("Smoke")) smoke++;
+                Debug.Log("D9 smoke on the rover: " + smoke);
+                var rk = MarsWorld.Rocket; var toBase = MarsWorld.G(MarsWorld.BunkerXZ) - rk.position; toBase.y = 0; toBase.Normalize();
+                var park = rk.position + toBase * 14f; park = MarsWorld.G(park.x, park.z, 0f);
+                rv.Park(park, Quaternion.LookRotation(Vector3.Cross(Vector3.up, toBase)).eulerAngles.y); yield return null;
+                var eye = park + Vector3.Cross(Vector3.up, toBase) * 2f + toBase * 9f; eye = MarsWorld.G(eye.x, eye.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(eye, 0); pl.LookAt(rv.transform.position + Vector3.up * 1.5f); yield return null; }
+                yield return Shot(dir, "e_rover_loaded", 1.5f);
+                var wide = rk.position + toBase * 34f + Vector3.Cross(Vector3.up, toBase) * 10f; wide = MarsWorld.G(wide.x, wide.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(wide, 0); pl.LookAt(rk.position + Vector3.up * 8f); yield return null; }
+                var crane0 = MarsWorld.CraneMast ? MarsWorld.CraneMast.position : Vector3.zero;
+                Quiz.AutoAnswer = true; st.StartCoroutine("InstallParts"); // (test: each question answers itself after about a second)
+                yield return Shot(dir, "f_crane_question", 0.9f);
+                yield return Shot(dir, "f_crane_lift", 4.5f);
+                var busyF = st.GetType().GetField("busy", bf); var hzF = st.GetType().GetField("Hazard");
+                float tw = 0; while (tw < 40) { tw += Time.deltaTime; int inst = 0; foreach (var p in MarsWorld.Parts) if (p.Installed) inst++; if (inst == MarsWorld.Parts.Length) break; yield return null; }
+                yield return Shot(dir, "g_crane_last_lift", 3f);
+                tw = 0; while (tw < 30 && (bool)busyF.GetValue(st)) { tw += Time.deltaTime; yield return null; } // the last lift, then the crane moves away (busy until it is done)
+                Debug.Log($"D9 crane wait {tw:F1} s");
+                for (int k = 0; k < 6; k++) { yield return Shot(dir, "g_crane_away_" + k, 1.4f); }
+                Debug.Log($"D9 crane moved {Vector3.Distance(crane0, MarsWorld.CraneMast ? MarsWorld.CraneMast.position : Vector3.zero):F1} m");
+                for (int f = 0; f < 10; f++) { pl.Teleport(wide, 0); pl.LookAt(rk.position + Vector3.up * 8f); yield return null; }
+                yield return Shot(dir, "g_crane_end", 0.5f);
+                {   // the MISSION CONTROL RADIO MAST (mission 8), built here next to you for a picture
+                    var mast = new GameObject("TestMast"); var mp = wide + Vector3.Cross(Vector3.up, toBase) * 8f; mast.transform.position = MarsWorld.G(mp.x, mp.z, 0f);
+                    st.GetType().GetMethod("BuildRoadSign", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, new object[] { mast.transform });
+                    var me = mast.transform.position + toBase * 11f + Vector3.up * 1.6f; for (int f = 0; f < 10; f++) { pl.Teleport(MarsWorld.G(me.x, me.z, 0.1f), 0); pl.LookAt(mast.transform.position + Vector3.up * 4f); yield return null; }
+                    yield return Shot(dir, "h_radio_mast", 1.0f);
+                }
+            }
+            Application.Quit();
+        }
+
+        IEnumerator ShelterShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; Guide.AutoClose = true; // the test clicks through NOVA's messages
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1f);
+            var pl = Game.Player;
+            MarsWorld.SetSurface(false); MarsWorld.Interior.SetActive(true);
+            Game.Sky.Mode = SkyMode.Interior; MarsWorld.SetPower(0); Game.Sky.Apply();
+            float[] yaws = { 0f, 40f, -40f };
+            for (int i = 0; i < yaws.Length; i++) { pl.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw + yaws[i], 5f); yield return Shot(dir, $"off_{i}", 1.0f); }
+            MarsWorld.SetPower(1); Game.Sky.Apply();
+            for (int i = 0; i < yaws.Length; i++) { pl.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw + yaws[i], 5f); yield return Shot(dir, $"on_{i}", 1.0f); }
+            Application.Quit();
+        }
+
+        /// <summary>Pictures of the Dec 6 features with the HUD visible: NOVA box, night planner, controls, stamina, chair, night lamp, rover HUD.</summary>
+        IEnumerator FeatShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(2f);
+            var pl = Game.Player; var hud = FindAnyObjectByType<Hud>();
+            int big = 0; foreach (var tr in FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (tr.name.Contains("SF_Rocks")) big++;
+            Debug.Log("FEAT bigrocks " + big);
+            yield return Shot(dir, "f_hud", 0.5f);
+            if (hud) { hud.Say("This is PERSEVERANCE, a real NASA rover on Mars since 2021. It is slow: only 4 cm a second! Its MOXIE machine made oxygen from Mars air."); yield return Shot(dir, "f_nova_box", 1.5f); }
+            if (Computers.I) { Computers.I.OpenPower(); yield return Shot(dir, "f_planner", 1.2f); Computers.I.Close(); yield return new WaitForSeconds(0.5f); }
+            var scr = FindAnyObjectByType<Screens>();
+            if (scr) { scr.ShowControls(true); yield return Shot(dir, "f_controls", 1.0f); scr.ShowControls(false); yield return new WaitForSeconds(0.5f); }
+            MarsWorld.SetSurface(false); MarsWorld.Interior.SetActive(true); yield return null;
+            var seats = FindObjectsByType<C_Seat>(FindObjectsSortMode.None);
+            Debug.Log("FEAT seats " + seats.Length);
+            if (seats.Length > 0)
+            {
+                var st = seats[0].transform; foreach (var s0 in seats) { var l0 = s0.GetComponent<Interactable>(); if (l0 && l0.Label.Contains("TABLE")) { st = s0.transform; break; } } var sp = st.position + st.forward * 1.2f;
+                for (int k = 0; k < 10; k++) { pl.Teleport(sp, st.eulerAngles.y + 180); pl.LookAt(st.position + Vector3.up * 0.5f); yield return null; }
+                var it = st.GetComponent<Interactable>(); PlayerController.ThirdPerson = true; yield return new WaitForSeconds(1f); it.OnUse?.Invoke();
+                var side = new GameObject("SideCam").AddComponent<Camera>(); side.depth = 50; side.fieldOfView = 50; side.nearClipPlane = 0.05f;
+                side.transform.position = st.position + st.right * 2.3f + st.forward * 0.6f + Vector3.up * 1.1f; side.transform.LookAt(st.position + Vector3.up * 0.6f + st.forward * 0.2f);
+                yield return Shot(dir, "f_sit_side_a", 0.5f); yield return Shot(dir, "f_sit_side_b", 0.6f);
+                yield return new WaitForSeconds(2f); yield return Shot(dir, "f_sit_side_c", 0.1f);
+                { var rg = pl.GetComponentInChildren<AstroRig>(true); var hb = rg ? rg.HipsBone : null;
+                  Debug.Log("FEAT table seat " + it.Label + " current " + (C_Seat.Current ? C_Seat.Current.GetComponent<Interactable>().Label : "none") + " chair " + st.position.ToString("F2") + " player " + pl.transform.position.ToString("F2") + " hips " + (hb ? hb.position.ToString("F2") : "-") + " rig active " + (rg && rg.isActiveAndEnabled) + " seated " + (rg && rg.Seated)); }
+                side.transform.position = st.position + st.forward * 2.4f + Vector3.up * 1.2f; side.transform.LookAt(st.position + Vector3.up * 0.6f);
+                yield return Shot(dir, "f_sit_front", 0.3f);
+                Destroy(side.gameObject); PlayerController.ThirdPerson = false; yield return null;
+                Debug.Log("FEAT seated " + (C_Seat.Current != null));
+                yield return Shot(dir, "f_sit_fp", 0.3f);
+                PlayerController.ThirdPerson = true; yield return Shot(dir, "f_sit_tp", 1.5f);
+                it.OnUse?.Invoke(); yield return new WaitForSeconds(2.5f); PlayerController.ThirdPerson = false;
+                Debug.Log("FEAT stood " + (C_Seat.Current == null));
+                // the bug the player hit: sit in the back view, stand up in FIRST person, back view again -> must stand, not float sitting
+                PlayerController.ThirdPerson = true; yield return new WaitForSeconds(0.5f); it.OnUse?.Invoke(); yield return new WaitForSeconds(2.5f);
+                PlayerController.ThirdPerson = false; yield return new WaitForSeconds(0.3f); it.OnUse?.Invoke(); yield return new WaitForSeconds(1.5f);
+                PlayerController.ThirdPerson = true; yield return new WaitForSeconds(0.5f);
+                { var rg = pl.GetComponentInChildren<AstroRig>(true); Debug.Log("FEAT fp-standup seat " + (C_Seat.Current != null) + " rigSeated " + (rg && rg.Seated)); }
+                yield return Shot(dir, "f_after_fp_stand", 0.5f);
+                // eating while standing: arms only, legs straight
+                AstroRig.PlayOnPlayer("Eating"); yield return Shot(dir, "f_eat_stand_a", 0.8f); yield return Shot(dir, "f_eat_stand_b", 1.2f);
+                PlayerController.ThirdPerson = false;
+            }
+            foreach (var se in seats) { var si = se.GetComponent<Interactable>(); if (si == null || !(si.Label.Contains("NAVIGATION") || si.Label.Contains("WEATHER"))) continue;
+                var t2 = se.transform; for (int k = 0; k < 6; k++) { pl.Teleport(t2.position + t2.forward * -1.0f, t2.eulerAngles.y); yield return null; }
+                PlayerController.ThirdPerson = true; si.OnUse?.Invoke(); yield return new WaitForSeconds(3f);
+                { var rg = pl.GetComponentInChildren<AstroRig>(); var hb = rg ? rg.HipsBone : null; Debug.Log("FEAT seat " + si.Label + " chair " + t2.position.ToString("F2") + " hips " + (hb ? hb.position.ToString("F2") : "-") + " player " + pl.transform.position.ToString("F2")); }
+                var sc = new GameObject("SideCam2").AddComponent<Camera>(); sc.depth = 50; sc.fieldOfView = 55; sc.nearClipPlane = 0.05f;
+                var eye = t2.position + Vector3.up * 1.3f; var side = t2.right; if (Physics.Raycast(eye, (t2.right * 2.2f - t2.forward * 0.6f).normalized, 2.4f)) side = -t2.right;
+                sc.transform.position = eye + side * 2.2f - t2.forward * 0.6f; sc.transform.LookAt(t2.position + Vector3.up * 0.6f + t2.forward * 0.3f);
+                yield return Shot(dir, si.Label.Contains("NAV") ? "f_sit_nav" : "f_sit_weather", 0.3f); Destroy(sc.gameObject);
+                si.OnUse?.Invoke(); yield return new WaitForSeconds(2f); PlayerController.ThirdPerson = false; }
+            MarsWorld.Interior.SetActive(false); MarsWorld.SetSurface(true); yield return null;
+            { var door = MarsWorld.BunkerDoorPanel; var front = door.position + door.forward * 9f; front.y = MarsTerrain.H(front.x, front.z) + 0.1f;
+              float tod = Game.Sky.TimeOfDay; Game.Sky.TimeOfDay = 0.97f;
+              for (int k = 0; k < 10; k++) { pl.Teleport(front, door.eulerAngles.y); yield return null; }
+              yield return Shot(dir, "f_night_fp", 1.5f);
+              PlayerController.ThirdPerson = true; yield return Shot(dir, "f_night_tp", 1.5f); PlayerController.ThirdPerson = false;
+              Game.Sky.TimeOfDay = tod; }
+            var rv = MarsWorld.TheRover;
+            if (rv) { var rp = rv.transform.position - rv.transform.right * 3f; for (int k = 0; k < 5; k++) { pl.Teleport(rp, 0); yield return null; }
+                rv.Battery = 0; rv.Use.enabled = true; rv.Enter(); yield return Shot(dir, "f_rover_hud", 2.5f);
+                Debug.Log("FEAT crawling " + rv.Crawling); rv.Exit(); yield return null; }
+            Debug.Log("FEAT done");
+            Application.Quit();
+        }
+
+        /// <summary>The rocket on the pad: empty (hologram), then after each part is installed; front and close-up of the engine end.</summary>
+        IEnumerator RocketShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            var pl = Game.Player; var rk = MarsWorld.Rocket; if (!rk) { Application.Quit(); yield break; }
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+            IEnumerator Look(string n, float dist, float lookUp)
+            {
+                var toBase = MarsWorld.G(MarsWorld.BunkerXZ) - rk.position; toBase.y = 0; toBase.Normalize();
+                var at = rk.position + toBase * dist; at = MarsWorld.G(at.x, at.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(rk.position + Vector3.up * lookUp); yield return null; }
+                yield return Shot(dir, n, 0.4f);
+            }
+            yield return Look("r0_empty", 30f, 11f);
+            for (int i = 0; i < MarsWorld.Parts.Length; i++)
+            {
+                var p = MarsWorld.Parts[i]; p.Found = true;
+                { var toBase = MarsWorld.G(MarsWorld.BunkerXZ) - rk.position; toBase.y = 0; toBase.Normalize(); var at = rk.position + toBase * 16f; at = MarsWorld.G(at.x, at.z, 0.1f);
+                  for (int f = 0; f < 5; f++) { pl.Teleport(at, 0); pl.LookAt(rk.position + Vector3.up * 4f); yield return null; } }
+                Game.Story.StartCoroutine("InstallParts"); yield return new WaitForSeconds(0.55f);
+                yield return Shot(dir, "r" + (i + 1) + "_flying", 0f); yield return new WaitForSeconds(2.5f);
+                yield return Look("r" + (i + 1) + "_built", 30f, 11f);
+                if (i == 0) yield return Look("r1_engine_close", 12f, 2.5f);
+            }
+            Application.Quit();
+        }
+
+        /// <summary>Pictures of the Dec 8 features: NOVA pop-ups, ladder, lander charger, rover + crane, ice drill robot, flight home.</summary>
+        /// <summary>Test pictures: an astronaut RUNS past (the Mars run: one foot after the other, long floating strides).</summary>
+        IEnumerator RunShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true;
+            { float t = 0; while ((NovaTalk.Open || !Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1f);
+            var pl = Game.Player; var f = Vector3.forward; var side = Vector3.right;
+            var open = MarsWorld.G(62f, 34f, 0.1f); pl.Teleport(open, 0); yield return null; // open ground, nothing in the way
+            var start = open + f * 6f - side * 6f;
+            var go = AstroRig.Spawn(MarsWorld.G(start.x, start.z, 0f), Quaternion.LookRotation(side).eulerAngles.y, 1.8f, null);
+            var rig = go.GetComponent<AstroRig>(); rig.Walk = 1; rig.Run = 1; rig.Speed = 4.5f; rig.Dust = 1f; // the after-storm look
+            var eye = pl.transform.position;
+            float x = 0; int k = 0; float next = 1.2f;
+            while (x < 12f)
+            {
+                x += Time.deltaTime * 4.5f; var p = start + side * x; go.transform.position = MarsWorld.G(p.x, p.z, 0f);
+                pl.Teleport(eye, 0); pl.LookAt(go.transform.position + Vector3.up * 0.9f);
+                if (x > next && k < 8) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "r" + k + ".png")); k++; next += 0.45f; }
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>Test pictures for the Dec 8 fixes: the airlock inside the shelter model, the shelter socket, the ice drill in the mine.</summary>
+        IEnumerator FixShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true;
+            { float t = 0; while ((NovaTalk.Open || !Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            var pl = Game.Player; var lk = MarsWorld.Vestibule;
+            if (lk)
+            {
+                var at = lk.TransformPoint(new Vector3(0, .06f, 1.4f));
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, MarsWorld.BunkerOutsideYaw + 180); pl.LookAt(lk.TransformPoint(new Vector3(0, 1.4f, -2f))); yield return null; }
+                yield return Shot(dir, "f1_airlock_back", 0.5f);
+                pl.LookAt(lk.TransformPoint(new Vector3(1.6f, 2.6f, 0.6f))); yield return Shot(dir, "f1b_airlock_up", 0.3f);
+                pl.LookAt(lk.TransformPoint(new Vector3(0, 1.3f, 5f))); yield return Shot(dir, "f1c_airlock_door", 0.3f);
+                var o = lk.TransformPoint(new Vector3(-3f, 0, 11f)); o = MarsWorld.G(o.x, o.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(o, 0); pl.LookAt(lk.TransformPoint(new Vector3(1.5f, 1f, 4.5f))); yield return null; }
+                yield return Shot(dir, "f2_shelter_socket", 0.5f);
+                var o2 = lk.TransformPoint(new Vector3(7.5f, 0, 5.5f)); o2 = MarsWorld.G(o2.x, o2.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(o2, 0); pl.LookAt(lk.TransformPoint(new Vector3(2.5f, 0.8f, 5.5f))); yield return null; }
+                yield return Shot(dir, "f2b_socket_side", 0.4f);
+                var o3 = lk.TransformPoint(new Vector3(-7f, 0, -5f)); o3 = MarsWorld.G(o3.x, o3.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(o3 + Vector3.up * 2f, 0); pl.LookAt(lk.TransformPoint(new Vector3(0, 2f, 1f))); yield return null; }
+                yield return Shot(dir, "f2c_mound_back", 0.4f);
+            }
+            if (MarsWorld.Mine && IceDrillBot.I)
+            {
+                Game.Story.StartCoroutine("EnterMine"); yield return new WaitForSeconds(3f); // the real way down (the story then knows you are underground)
+                int cores = 0; IceDrillBot.OnCore = () => cores++; IceDrillBot.CanWork = () => true;
+                var bot = IceDrillBot.I.transform; var back = MarsWorld.MineSpawn - bot.position; back.y = 0; back.Normalize();
+                float y0 = bot.position.y;
+                pl.Teleport(MarsWorld.MineSpawn, MarsWorld.MineSpawnYaw); pl.LookAt(MarsWorld.MineSpawn + Vector3.forward * 6f + Vector3.left * 2f);
+                yield return Shot(dir, "f3_tunnel_walls", 1.0f);
+                pl.LookAt(MarsWorld.MineSpawn + Vector3.forward * 6f + Vector3.right * 2f); yield return Shot(dir, "f3b_tunnel_walls", 0.4f);
+                if (pl.HelmetLamp) { pl.HelmetLamp.intensity = 4f; pl.HelmetLamp.range = 16f; }
+                for (int k = 0; k < 10; k++)
+                {
+                    Time.timeScale = 1;
+                    var bp = bot.position; var mo = MarsWorld.Mine.transform.position; float wz = bp.z - 4.5f; var want = new Vector3(mo.x + MarsWorld.IceTunnelCentre(wz - mo.z), bp.y + 0.05f, wz); // on the tunnel centre line, behind the drill
+                    pl.Teleport(want, 0); pl.LookAt(bp + Vector3.up * 0.4f);
+                    yield return Shot(dir, "f4_drill_" + k, k == 0 ? 1.0f : 2.6f);
+                    Debug.Log($"FIXSHOT drill y {bot.position.y - y0:F2} pos {bot.position:F1}");
+                }
+                Debug.Log("FIXSHOT ice cores " + cores);
+            }
+            Application.Quit();
+        }
+
+        IEnumerator NewShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            { float t = 0; while (!NovaTalk.Open && t < 25) { t += Time.unscaledDeltaTime; yield return null; } }
+            if (NovaTalk.Open) { yield return new WaitForSecondsRealtime(1.0f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "n0_welcome.png")); yield return null; }
+            NovaTalk.AutoNext = true;
+            { float t = 0; while ((NovaTalk.Open || !Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(1.5f);
+            NovaTalk.AutoNext = false;
+            var pl = Game.Player; var st = Game.Story;
+            {   // the mission briefing pop-up
+                var m = st.GetType().GetMethod("Brief", bf);
+                if (m != null) { st.StartCoroutine((IEnumerator)m.Invoke(st, new object[] { new[] { "Test: NOVA tells you the jobs." } })); yield return new WaitForSecondsRealtime(1.2f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "n0b_brief.png")); yield return null; NovaTalk.AutoNext = true; float t = 0; while (NovaTalk.Open && t < 30) { t += Time.unscaledDeltaTime; yield return null; } }
+                else Debug.Log("NEWSHOT no Brief method");
+            }
+            if (Game.Bot && pl)
+            {   // NOVA (the 3D model) floating in the world, close up
+                var bot = Game.Bot; var e = pl.transform.position + Vector3.up * 1.6f; var f = pl.transform.forward; f.y = 0; f.Normalize();
+                var at = e + f * 2.2f; bot.Teleport(at); bot.Lead = at; bot.LookTarget = pl.transform;
+                for (int k = 0; k < 40; k++) { pl.LookAt(bot.Body.position); yield return null; }
+                bot.Talk(3f); yield return Shot(dir, "n0c_nova", 0.6f);
+                bot.Celebrate(); yield return Shot(dir, "n0d_nova_wave", 0.5f);
+                bot.Lead = null; bot.LookTarget = null;
+            }
+            var lp = LanderPower.I; var rig = lp ? lp.GetComponent<D_LanderRig>() : null;
+            if (rig && rig.Ladder)
+            {
+                var c = Util.Bounds(rig.Ladder.gameObject).center; var outD = rig.OutW; outD.y = 0; outD.Normalize(); var side = Vector3.Cross(Vector3.up, outD);
+                var at = c + outD * 7f + side * 4f; at = MarsWorld.G(at.x, at.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(c); yield return null; }
+                yield return Shot(dir, "n1_ladder", 0.5f);
+                at = c + side * 6f + outD * 0.5f; at = MarsWorld.G(at.x, at.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(c); yield return null; }
+                yield return Shot(dir, "n1b_ladder_side", 0.4f);
+                Debug.Log("NEWSHOT ladder active " + rig.Ladder.gameObject.activeInHierarchy + " children " + rig.Ladder.childCount);
+            }
+            else Debug.Log("NEWSHOT no lander rig");
+            if (lp && ChargePad.I)
+            {
+                var a = lp.OutletPoint; var b = ChargePad.I.Spot; var mid = (a + b) * 0.5f; var d = b - a; d.y = 0; var perp = Vector3.Cross(Vector3.up, d.normalized);
+                var at = mid + perp * (d.magnitude * 0.9f + 6f); at = MarsWorld.G(at.x, at.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(mid); yield return null; }
+                yield return Shot(dir, "n2_lander_charger", 0.5f);
+                Debug.Log($"NEWSHOT outlet {a:F1} pad {b:F1} dist {d.magnitude:0.0} lander {lp.transform.position:F1}");
+            }
+            {   // the shelter entrance model: closed, then the doors sliding open
+                var door = MarsWorld.BunkerDoorPanel; var front = door.position + door.forward * 9f + door.right * 2.5f; front = MarsWorld.G(front.x, front.z, 0.1f);
+                for (int f = 0; f < 10; f++) { pl.Teleport(front, 0); pl.LookAt(door.position + Vector3.up * 0.8f); yield return null; }
+                yield return Shot(dir, "n8_shelter", 0.5f);
+                StartCoroutine(door.GetComponent<SlideDoor>().Move(true)); yield return Shot(dir, "n8b_shelter_open", 0.6f);
+            }
+            {   // parts: the rover loads them, drives to the pad, the crane lifts them in
+                var rv = MarsWorld.TheRover; var mLoad = st.GetType().GetMethod("LoadPart", bf);
+                if (rv && mLoad != null)
+                {
+                    for (int i = 0; i < MarsWorld.Parts.Length; i++)
+                    {
+                        var p = MarsWorld.Parts[i]; p.Found = true; p.Go.SetActive(true);
+                        var pp = p.Go.transform.position; var rp = MarsWorld.G(pp.x + 5f, pp.z + 1f, 0f);
+                        rv.Park(rp, 0); yield return null; yield return null;
+                        if (i == 0) { var at = MarsWorld.G(pp.x - 4f, pp.z - 6f, 0.1f); for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(pp + Vector3.up); yield return null; } yield return Shot(dir, "n3_part_on_ground", 0.4f); }
+                        mLoad.Invoke(st, new object[] { p }); yield return new WaitForSeconds(1.8f);
+                        Debug.Log($"NEWSHOT part {p.Id} loaded {p.Loaded} size {Util.Bounds(p.Go).size:F2}");
+                    }
+                    var rk = MarsWorld.Rocket; var toBase = MarsWorld.G(MarsWorld.BunkerXZ) - rk.position; toBase.y = 0; toBase.Normalize();
+                    var park = rk.position + toBase * 14f; park = MarsWorld.G(park.x, park.z, 0f);
+                    rv.Park(park, Quaternion.LookRotation(Vector3.Cross(Vector3.up, toBase)).eulerAngles.y); yield return null;
+                    var eye = park + Vector3.Cross(Vector3.up, toBase) * 2f + toBase * 9f; eye = MarsWorld.G(eye.x, eye.z, 0.1f);
+                    for (int f = 0; f < 10; f++) { pl.Teleport(eye, 0); pl.LookAt(rv.transform.position + Vector3.up * 1.5f); yield return null; }
+                    yield return Shot(dir, "n4_rover_loaded", 0.5f);
+                    var wide = rk.position + toBase * 34f + Vector3.Cross(Vector3.up, toBase) * 10f; wide = MarsWorld.G(wide.x, wide.z, 0.1f);
+                    for (int f = 0; f < 10; f++) { pl.Teleport(wide, 0); pl.LookAt(rk.position + Vector3.up * 8f); yield return null; }
+                    st.StartCoroutine("InstallParts");
+                    yield return Shot(dir, "n5a_crane", 1.6f); yield return Shot(dir, "n5b_crane", 1.8f); yield return Shot(dir, "n5c_crane", 1.6f);
+                    yield return new WaitForSeconds(14f); yield return Shot(dir, "n5d_built", 0.2f);
+                    int inst = 0; foreach (var p in MarsWorld.Parts) if (p.Installed) inst++; Debug.Log("NEWSHOT installed " + inst);
+                }
+                else Debug.Log("NEWSHOT no rover or LoadPart");
+            }
+            if (MarsWorld.Mine && IceDrillBot.I)
+            {   // the ice mine: the robot drill scans, drives, drills, the ice pops into the trailer
+                MarsWorld.SetSurface(false); MarsWorld.Mine.SetActive(true);
+                Game.Sky.Mode = SkyMode.Interior; Game.Sky.InteriorBright = 0.9f; Game.Sky.Apply();
+                int cores = 0; IceDrillBot.OnCore = () => cores++; IceDrillBot.CanWork = () => true;
+                var bot = IceDrillBot.I.transform; var back = MarsWorld.MineSpawn - bot.position; back.y = 0; back.Normalize();
+                var at = bot.position + back * 6f; at.y = MarsWorld.MineSpawn.y;
+                for (int f = 0; f < 10; f++) { pl.Teleport(at, 0); pl.LookAt(bot.position + Vector3.up * 0.6f); yield return null; }
+                if (pl.HelmetLamp) { pl.HelmetLamp.intensity = 4f; pl.HelmetLamp.range = 16f; }
+                for (int k = 0; k < 8; k++)
+                {
+                    MarsWorld.SetSurface(false); MarsWorld.Mine.SetActive(true); Game.Sky.Mode = SkyMode.Interior; Game.Sky.InteriorBright = 0.9f; Game.Sky.Apply(); Time.timeScale = 1;
+                    var bp = bot.position; var want = bp + back * 5f + Vector3.Cross(Vector3.up, back) * 1.2f; want.y = MarsWorld.MineSpawn.y;
+                    pl.Teleport(want, 0); pl.LookAt(bp + Vector3.up * 0.6f);
+                    yield return Shot(dir, "n6_drill_" + k, k == 0 ? 1.0f : 3.0f);
+                }
+                Debug.Log("NEWSHOT ice cores " + cores);
+                MarsWorld.Mine.SetActive(false); MarsWorld.SetSurface(true); Game.Sky.Mode = SkyMode.Surface; Game.Sky.Apply();
+            }
+            else Debug.Log("NEWSHOT no mine or drill bot");
+            if (Greenhouse.I)
+            {   // the plantation with the new plant models, fully grown
+                var gh = Greenhouse.I; st.StartCoroutine("EnterGreenhouse"); yield return new WaitForSeconds(2.5f);
+                gh.ShowGrown(); var fw = Quaternion.Euler(0, gh.SpawnYaw, 0) * Vector3.forward; var rt = Quaternion.Euler(0, gh.SpawnYaw, 0) * Vector3.right;
+                pl.Teleport(gh.Spawn, gh.SpawnYaw); pl.LookAt(gh.Spawn + fw * 3f - Vector3.up * 0.9f); yield return Shot(dir, "n9_plants", 0.6f);
+                pl.LookAt(gh.Spawn + rt * 2f + fw * 1.5f - Vector3.up * 1.1f); yield return Shot(dir, "n9b_plants", 0.4f);
+                pl.LookAt(gh.Spawn - rt * 2f + fw * 1.5f - Vector3.up * 1.1f); yield return Shot(dir, "n9c_plants", 0.4f);
+            }
+            if (SpaceSet.I)
+            {   // the flight home: Earth lap, the service stage drops, entry, parachutes, splashdown
+                var cam = new GameObject("TestCineCam").AddComponent<Camera>(); cam.depth = 60;
+                pl.Cam.enabled = false; Game.Cam = cam; SpaceSet.I.Enter(cam);
+                bool done = false; IEnumerator Run() { yield return SpaceSet.I.Ending(); done = true; }
+                StartCoroutine(Run());
+                for (int k = 0; k < 40 && !done; k++) yield return Shot(dir, "n7_home_" + k.ToString("00"), 1.4f);
+                Debug.Log("NEWSHOT home done " + done);
+            }
+            Debug.Log("NEWSHOT done");
+            Application.Quit();
+        }
+
+        /// <summary>Only the flight home (Earth lap, stage drop, entry, parachutes, splashdown): one picture a second.</summary>
+        IEnumerator HomeShot(string dir)
+        {
+            Directory.CreateDirectory(dir); NovaTalk.AutoNext = true;
+            { float t = 0; while ((NovaTalk.Open || !Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSecondsRealtime(1f);
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) if (cv.name != "Cinema" && !cv.name.Contains("Cinema")) cv.enabled = false;
+            var cam = new GameObject("TestCineCam").AddComponent<Camera>(); cam.depth = 60; Game.Player.Cam.enabled = false; Game.Cam = cam; SpaceSet.I.Enter(cam);
+            bool done = false; IEnumerator Run() { yield return SpaceSet.I.Ending(); done = true; }
+            StartCoroutine(Run());
+            for (int k = 0; k < 70 && !done; k++) yield return Shot(dir, "h_" + k.ToString("00"), 1.0f);
+            Debug.Log("HOMETEST done " + done); Application.Quit();
+        }
+
+        IEnumerator WalkShot(string dir)
+        {
+            Directory.CreateDirectory(dir); NovaTalk.AutoNext = true; // the welcome pop-up closes by itself
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSeconds(2f);
+            var pl = Game.Player; var door = MarsWorld.BunkerDoorPanel;
+            var inter = pl.GetComponent<Interactor>();
+            // the door: from the roof (must say nothing), then from the front (must offer the door)
+            var roof = door.position + Vector3.up * 1.55f - door.forward * 1.2f;
+            for (int f = 0; f < 40; f++) { pl.Teleport(roof, door.eulerAngles.y); pl.LookAt(door.position + door.forward * 0.4f); yield return null; }
+            Debug.Log("DOORTEST roof: " + (inter && inter.Current ? inter.Current.Label : "nothing") + "  feet y " + pl.transform.position.y.ToString("0.0") + " door y " + door.position.y.ToString("0.0"));
+            yield return Shot(dir, "door_roof", 0.3f);
+            { // the back of the roof (over the hill) must NOT offer the door
+                var backRoof = MarsWorld.Vestibule.TransformPoint(new Vector3(0, 2.85f, -0.3f));
+                for (int f = 0; f < 40; f++) { pl.Teleport(backRoof, door.eulerAngles.y); pl.LookAt(door.position); yield return null; }
+                Debug.Log("DOORTEST back of roof: " + (inter && inter.Current ? inter.Current.Label : "nothing"));
+            }
+            var front = door.position + door.forward * 2.6f; front.y = MarsTerrain.H(front.x, front.z) + 0.1f;
+            for (int f = 0; f < 40; f++) { pl.Teleport(front, door.eulerAngles.y + 180); pl.LookAt(door.position); yield return null; }
+            Debug.Log("DOORTEST front: " + (inter && inter.Current ? inter.Current.Label : "nothing"));
+            { // the countdown sign over the door, the big tower screen, the charging pad and the rover dashboard
+                MarsWorld.TimerHolo.SetActive(true);
+                for (int f = 0; f < 20; f++) { pl.Teleport(door.position + door.forward * 7f + Vector3.down * 1.2f, 0); pl.LookAt(MarsWorld.TimerHolo.transform.position); yield return null; }
+                yield return Shot(dir, "door_sign", 0.3f);
+                var scr = MarsWorld.TowerText.transform; var sp = scr.position - scr.forward * 26f; sp.y = MarsTerrain.H(sp.x, sp.z) + 0.1f;
+                for (int f = 0; f < 20; f++) { pl.Teleport(sp, 0); pl.LookAt(scr.position); yield return null; }
+                yield return Shot(dir, "tower_screen", 0.5f);
+                var pad = ChargePad.I; var rv = MarsWorld.TheRover;
+                if (pad && rv)
+                {
+                    var pv = pad.Spot - pad.transform.forward * 14f + pad.transform.right * 6f; pv.y = MarsTerrain.H(pv.x, pv.z) + 0.1f;
+                    for (int f = 0; f < 20; f++) { pl.Teleport(pv, 0); pl.LookAt(pad.Spot + Vector3.up); yield return null; }
+                    yield return Shot(dir, "charge_pad", 0.4f);
+                    for (int f = 0; f < 8; f++) { pl.Teleport(pad.Spot + Vector3.up * 9f - pad.transform.forward * 0.1f, 0); pl.LookAt(pad.Spot); yield return null; }
+                    yield return Shot(dir, "charge_top", 0.1f);
+                    var bc = MarsWorld.G(MarsWorld.BaseXZ); 
+                    for (int f = 0; f < 8; f++) { pl.Teleport(bc + new Vector3(0, 90f, -40f), 0); pl.LookAt(bc); yield return null; }
+                    yield return Shot(dir, "base_top", 0.1f);
+                    rv.Park(pad.Spot, pad.transform.eulerAngles.y); rv.Battery = 15; ChargePad.Powered = true; rv.Use.enabled = true; rv.Enter(); // only PARK: the charger must plug in by itself
+                    yield return Shot(dir, "charge_dash", 2.5f);
+                    Debug.Log($"CHARGETEST charging {pad.Charging} battery {rv.Battery:0.0} rate {pad.RatePerSec:0.00}");
+                    rv.Exit(); yield return null;
+                    var lp = rv.transform.InverseTransformPoint(pl.transform.position);
+                    Debug.Log($"EXITTEST player x {lp.x:0.0} (negative = left side)");
+                    pl.LookAt(rv.transform.position + Vector3.up); yield return Shot(dir, "rover_exit", 0.4f);
+                    // the charger cable by hand: unplug, take it from its post, carry it, plug it into the rover
+                    var portIt = rv.transform.Find("ChargePort").GetComponent<Interactable>();
+                    var holdIt = pad.transform.Find("ChargerCableHolder").GetComponent<Interactable>();
+                    portIt.Use(); yield return null;
+                    var hp = holdIt.transform.position - pad.transform.right * 1.2f - pad.transform.forward * 3f; hp.y = MarsTerrain.H(hp.x, hp.z) + 0.1f;
+                    for (int f = 0; f < 10; f++) { pl.Teleport(hp, 0); pl.LookAt(holdIt.transform.position + Vector3.up * 0.8f); yield return null; }
+                    yield return Shot(dir, "plug_holder", 0.3f);
+                    holdIt.Use(); yield return null;
+                    var mid = Vector3.Lerp(holdIt.transform.position, portIt.transform.position, 0.5f) - pad.transform.right * 2.5f; mid.y = MarsTerrain.H(mid.x, mid.z) + 0.1f;
+                    for (int f = 0; f < 10; f++) { pl.Teleport(mid, 0); pl.LookAt(portIt.transform.position); yield return null; }
+                    yield return Shot(dir, "plug_in_hand", 0.3f);
+                    portIt.Use(); yield return new WaitForSeconds(1f);
+                    Debug.Log($"PLUGTEST plugged {pad.PluggedIn} charging {pad.Charging}");
+                    var side = rv.transform.position - rv.transform.right * 7f - rv.transform.forward * 3f; side.y = MarsTerrain.H(side.x, side.z) + 0.1f;
+                    for (int f = 0; f < 10; f++) { pl.Teleport(side, 0); pl.LookAt(rv.transform.position); yield return null; }
+                    yield return Shot(dir, "plug_rover", 0.3f);
+                }
+            }
+            // out on open ground
+            var start = door.position + door.forward * 14f; start.y = MarsTerrain.H(start.x, start.z) + 0.2f;
+            float yaw0 = door.eulerAngles.y;
+            pl.Teleport(start, yaw0); PlayerController.ThirdPerson = true;
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false; // see the boots: no panels in the way
+            yield return Shot(dir, "tp_stand", 1.2f);
+            Debug.Log("FEETTEST stand " + FeetGap(pl)); { var cs = GameObject.Find("ContactShadow"); Debug.Log("BLOBTEST " + (cs ? cs.activeSelf + " at " + cs.transform.position.ToString("F2") + " player " + pl.transform.position.ToString("F2") + " mat " + cs.GetComponent<MeshRenderer>().sharedMaterial.shader.name : "missing")); }
+            { float tod = Game.Sky.TimeOfDay; Game.Sky.TimeOfDay = 0.42f; var pp = pl.transform.position;
+              for (int f = 0; f < 10; f++) { pl.Teleport(pp, yaw0); pl.LookAt(pp + pl.transform.forward * 1.5f); yield return null; }
+              yield return Shot(dir, "tp_shadow_down", 0.6f); Game.Sky.TimeOfDay = tod; pl.Teleport(pp, yaw0); yield return null; }
+            { var bd = pl.transform.Find("Astronaut"); if (bd) foreach (var r in bd.GetComponentsInChildren<Renderer>(true)) { var sm = r.sharedMaterial; Debug.Log($"SHADOWTEST {r.name} {r.GetType().Name} on={r.enabled}/{r.gameObject.activeInHierarchy} cast={r.shadowCastingMode} layer={r.gameObject.layer} shader={(sm ? sm.shader.name : "none")} casterPass={(sm ? sm.FindPass("ShadowCaster") : -9)}"); }
+              Debug.Log($"SHADOWTEST sun shadows={(Game.Sky && Game.Sky.Sun ? Game.Sky.Sun.shadows.ToString() : "?")} mask={(Game.Sky && Game.Sky.Sun ? Game.Sky.Sun.cullingMask : 0)} quality={QualitySettings.GetQualityLevel()} shadowsQS={QualitySettings.shadows}"); }
+            PlayerController.TestMove = new Vector2(0, 1);
+            for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.15f); Debug.Log("FEETTEST walk " + FeetGap(pl)); }
+            PlayerController.TestSprint = true;
+            for (int i = 0; i < 16; i++) { yield return new WaitForSeconds(0.1f); Debug.Log("FEETTEST sprint " + FeetGap(pl)); }
+            PlayerController.TestSprint = false; PlayerController.TestMove = Vector2.zero;
+            for (int i = 0; i < 6; i++) { yield return new WaitForSeconds(0.3f); Debug.Log("FEETTEST stop " + FeetGap(pl)); }
+            pl.Teleport(start, yaw0 + 90f); yield return Shot(dir, "tp_stand_side", 0.4f); // the body still faces the old way: seen from the side
+            PlayerController.TestSprint = true; PlayerController.TestMove = new Vector2(-1, 0); // runs to the left across the screen
+            for (int i = 0; i < 6; i++) yield return Shot(dir, "tp_side_run_" + i, i == 0 ? 1.2f : 0.13f);
+            PlayerController.TestSprint = false; PlayerController.TestMove = Vector2.zero; yield return new WaitForSeconds(0.8f);
+            pl.Teleport(start, yaw0);
+            PlayerController.TestSprint = true; PlayerController.TestMove = new Vector2(1, 0);
+            yield return Shot(dir, "tp_run_right", 1.0f);
+            PlayerController.TestMove = new Vector2(0, -1);
+            yield return Shot(dir, "tp_run_back", 1.0f);
+            PlayerController.TestMove = new Vector2(0, 1);
+            yield return Shot(dir, "tp_run_fwd", 1.4f);
+            PlayerController.TestSprint = false; PlayerController.TestMove = Vector2.zero;
+            yield return new WaitForSeconds(1f);
+            // the jump: how high, how long
+            foreach (var hh in Physics.RaycastAll(pl.transform.position + Vector3.up * 1.0f, Vector3.up, 6f, ~0, QueryTriggerInteraction.Ignore)) if (!hh.collider.transform.IsChildOf(pl.transform)) Debug.Log($"JUMPTEST above: {hh.collider.name} ({hh.collider.GetType().Name}) at {hh.distance:0.00} m, parent {(hh.collider.transform.parent ? hh.collider.transform.parent.name : "-")}");
+            float y0 = pl.transform.position.y, top = y0, air = 0; PlayerController.TestJump = true; yield return null; yield return null;
+            while (!pl.Grounded || air < 0.1f) { air += Time.deltaTime; top = Mathf.Max(top, pl.transform.position.y); if (air > 0.5f && air < 0.55f) ScreenCapture.CaptureScreenshot(Path.Combine(dir, "tp_jump.png")); if (air > 4) break; yield return null; }
+            Debug.Log($"JUMPTEST height {top - y0:0.00} m, air time {air:0.00} s");
+            // a trail of boot prints: walk a curve, then look back at it
+            PlayerController.TestMove = new Vector2(0.4f, 1);
+            yield return new WaitForSeconds(4f);
+            PlayerController.TestMove = Vector2.zero; yield return new WaitForSeconds(0.6f);
+            var back = pl.transform.position - pl.transform.forward * 5f; back.y = MarsTerrain.H(back.x, back.z);
+            pl.LookAt(back); yield return Shot(dir, "prints_tp", 0.6f);
+            PlayerController.ThirdPerson = false; pl.LookAt(back); yield return Shot(dir, "prints_fp", 0.8f);
+            Application.Quit();
+        }
+
+        /// <summary>The whole intro film and the hatch: two pictures of every shot (early and late), then a few on the ground; quits.</summary>
+        IEnumerator IntroShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            D_Intro.Watch = true;
+            int last = -1, lastPage = -1; float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 300f)
+            {
+                if (D_Intro.BeatNo != last && D_Intro.BeatNo >= 0)
+                {
+                    last = D_Intro.BeatNo;
+                    string n = $"{last:00}_{D_Intro.BeatName}"; float len = D_Intro.BeatLen;
+                    StartCoroutine(SnapAt(dir, n + "_a", len * 0.3f, last));
+                    StartCoroutine(SnapAt(dir, n + "_b", len * 0.78f, last));
+                }
+                if (NovaTalk.Page != lastPage) { lastPage = NovaTalk.Page; if (lastPage >= 0 && last >= 0) StartCoroutine(SnapAt(dir, $"{last:00}_{D_Intro.BeatName}_nova{lastPage}", 2.4f, last)); }
+                if (last >= 13 && Game.Player && !UIState.Cinematic) break;
+                yield return null;
+            }
+            yield return Shot(dir, "14_ground_nova", 5f);
+            yield return Shot(dir, "15_ground_later", 6f);
+            if (D_LanderRig.Map && Game.Player)
+            {   // the lander as a landmark: seen from the side, then from the front (door and ladder)
+                var L = D_LanderRig.Map.transform; var o = D_LanderRig.Map.OutW; var sd = Vector3.Cross(Vector3.up, o);
+                var from = L.position + o * 9f + sd * 7f;
+                Game.Player.Teleport(MarsWorld.G(from.x, from.z, 0.1f), 0); Game.Player.LookAt(L.position + Vector3.up * 2.4f);
+                yield return Shot(dir, "16_lander_front", 1.2f);
+                from = L.position - o * 8f + sd * 9f;
+                Game.Player.Teleport(MarsWorld.G(from.x, from.z, 0.1f), 0); Game.Player.LookAt(L.position + Vector3.up * 2.4f);
+                yield return Shot(dir, "17_lander_back", 1.2f);
+            }
+            Application.Quit();
+        }
+        IEnumerator SnapAt(string dir, string name, float wait, int beat)
+        {
+            yield return new WaitForSeconds(wait);
+            if (D_Intro.BeatNo != beat) yield break; // the shot is already over
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
+        }
+
         IEnumerator TitleShot(string file)
         {
             yield return new WaitForSeconds(6f);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(file);
+            yield return new WaitForSeconds(0.23f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_b.png")); // a moment later: the waving hand has moved 
+            yield return new WaitForSeconds(0.3f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_c.png"));
+            yield return new WaitForSeconds(0.3f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_d.png"));
+            foreach (var tw in new[] { 160f, 180f, 200f })
+                foreach (var pi in new[] { -30f, 0f, 30f })
+                {   // the palm test: which wrist turn and tilt shows the palm best to the player?
+                    AstroRig.WaveHandTwist = tw; AstroRig.WaveHandPitch = pi; yield return new WaitForSeconds(0.4f); yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(file.Replace(".png", "_tw" + (int)tw + "_p" + (int)pi + ".png"));
+                }
             yield return new WaitForSeconds(1f);
             Application.Quit();
         }

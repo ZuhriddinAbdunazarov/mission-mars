@@ -51,6 +51,7 @@ namespace MissionMars.EditorTools
             SetF("m_ShadowDistance", 160);
             SetF("m_ShadowCascadeCount", 4);
             SetF("m_MainLightShadowmapResolution", 4096);
+            SetF("m_ShadowDepthBias", 0.35f); SetF("m_ShadowNormalBias", 0.25f); // low bias: shadows touch the boots (higher = the astronaut seems to float)
             SetB("m_MainLightShadowsSupported", true);
             SetB("m_SoftShadowsSupported", true);
             SetF("m_AdditionalLightsRenderingMode", 1);
@@ -126,6 +127,8 @@ namespace MissionMars.EditorTools
             Mat("Holo", "MissionMars/Holo", m => { });
             Mat("ParticleAdd", "MissionMars/ParticleAdd", m => { });
             Mat("ParticleAlpha", "MissionMars/ParticleAlpha", m => { });
+            Mat("DustLayer", "MissionMars/DustLayer", m => { });
+            Mat("SuitDust", "MissionMars/SuitDust", m => { });
             AssetDatabase.SaveAssets();
 
             // ---------- scene ----------
@@ -270,12 +273,13 @@ namespace MissionMars.EditorTools
             if (tiny) { ti.filterMode = FilterMode.Point; ti.textureCompression = TextureImporterCompression.Uncompressed; return; }
             bool normal = assetPath.EndsWith("_Normal.png");
             if (normal) ti.textureType = TextureImporterType.NormalMap;
-            ti.maxTextureSize = 1024;
+            bool rocket = assetPath.Contains("/Artemis/"); // the 34 m launch rocket fills the screen in the intro: keep it sharper
+            ti.maxTextureSize = rocket ? 2048 : 1024;
             ti.textureCompression = TextureImporterCompression.Compressed;
             bool alpha = assetPath.Contains("MetallicSmoothness"); // smoothness lives in alpha
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "WebGL", overridden = true, maxTextureSize = 512,
+                name = "WebGL", overridden = true, maxTextureSize = rocket ? 1024 : 512,
                 format = normal || alpha ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
                 crunchedCompression = true, compressionQuality = 50,
             });

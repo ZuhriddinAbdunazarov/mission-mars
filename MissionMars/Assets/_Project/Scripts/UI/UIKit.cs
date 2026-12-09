@@ -185,6 +185,19 @@ namespace MissionMars
             }
         }
 
+        static Sprite _vgrad;
+        /// <summary>Opaque at the bottom, smoothly clear at the top.</summary>
+        public static Sprite VGradient
+        {
+            get
+            {
+                if (_vgrad) return _vgrad;
+                int w = 4, h = 128; var t = NewTex(w, h); var px = new Color32[w * h];
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float f = 1 - y / (float)(h - 1); px[y * w + x] = new Color32(255, 255, 255, (byte)(255 * f * f * (3 - 2 * f))); }
+                t.SetPixels32(px); t.Apply();
+                return _vgrad = Sprite.Create(t, new Rect(0, 0, w, h), Vector2.one * 0.5f);
+            }
+        }
         public static Sprite HGradient
         {
             get
@@ -349,6 +362,8 @@ namespace MissionMars
     {
         Image bg; TextMeshProUGUI label; Color accent; bool hover; float t; Image bar;
         Color baseBg; public bool Locked;
+        /// <summary>A button that ends something (QUIT): it turns RED under the mouse.</summary>
+        public bool Danger;
         public void Init(Image b, TextMeshProUGUI l, Color a)
         {
             bg = b; label = l; accent = a; baseBg = b.color;
@@ -363,8 +378,9 @@ namespace MissionMars
         {
             t = Mathf.MoveTowards(t, hover && !Locked ? 1 : 0, Time.unscaledDeltaTime * 8);
             float e = t * t * (3 - 2 * t);
-            if (bg) bg.color = Color.Lerp(baseBg, new Color(accent.r * 0.35f, accent.g * 0.35f, accent.b * 0.35f, 0.9f), e);
-            if (bar) { bar.color = new Color(accent.r, accent.g, accent.b, e); }
+            var hov = Danger ? new Color(0.78f, 0.12f, 0.09f, 0.97f) : new Color(accent.r * 0.35f, accent.g * 0.35f, accent.b * 0.35f, 0.9f);
+            if (bg) bg.color = Color.Lerp(baseBg, hov, e);
+            if (bar) { var bc = Danger ? new Color(1f, 0.45f, 0.4f) : accent; bar.color = new Color(bc.r, bc.g, bc.b, e); }
             if (label) label.color = Color.Lerp(Pal.Text, Color.white, e);
             transform.localScale = Vector3.one * (1 + 0.025f * e);
         }
@@ -373,6 +389,7 @@ namespace MissionMars
     /// <summary>Lightweight coroutine tweening on unscaled time.</summary>
     public static class Tween
     {
+        public static float EaseIn(float t) { t = Mathf.Clamp01(t); return t * t * t; }
         public static float EaseOut(float t) => 1 - Mathf.Pow(1 - Mathf.Clamp01(t), 3);
         public static float EaseInOut(float t) { t = Mathf.Clamp01(t); return t < 0.5f ? 4 * t * t * t : 1 - Mathf.Pow(-2 * t + 2, 3) / 2; }
         public static float Back(float t) { t = Mathf.Clamp01(t); const float c1 = 1.70158f, c3 = c1 + 1; return 1 + c3 * Mathf.Pow(t - 1, 3) + c1 * Mathf.Pow(t - 1, 2); }

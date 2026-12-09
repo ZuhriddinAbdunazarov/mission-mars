@@ -5,6 +5,27 @@ namespace MissionMars
     /// <summary>Particle effect factory.</summary>
     public static class FX
     {
+        /// <summary>Picking something up, like in survival games: the object lifts, spins and flies into your bag (toward the bottom
+        /// of the view), shrinking away. Lights and beams on it switch off first. The caller hides it afterwards.</summary>
+        public static System.Collections.IEnumerator FlyToBag(Transform t, float d = 0.55f)
+        {
+            if (!t) yield break;
+            foreach (var l in t.GetComponentsInChildren<Light>()) l.enabled = false;
+            foreach (Transform c in t) if (c.name == "Beacon") c.gameObject.SetActive(false);
+            Vector3 p0 = t.position, s0 = t.localScale; var r0 = t.rotation;
+            for (float k = 0; k < 1 && t; k += Time.deltaTime / d)
+            {
+                var cam = Game.Cam ? Game.Cam.transform : null;
+                var to = cam ? cam.position - cam.up * 0.55f + cam.forward * 0.35f : p0;
+                float e = k * k * (3 - 2 * k);
+                t.position = Vector3.Lerp(p0, to, e) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 0.5f;
+                t.rotation = r0 * Quaternion.Euler(0, 540f * e, 0);
+                t.localScale = s0 * Mathf.Lerp(1f, 0.05f, e);
+                yield return null;
+            }
+            if (t) t.localScale = s0;
+        }
+
         static Texture2D _puff, _dot;
         static Material _add, _alpha;
 
@@ -71,7 +92,7 @@ namespace MissionMars
             return ps;
         }
 
-        static ParticleSystem.MinMaxGradient Grad(params (Color c, float t)[] keys)
+        public static ParticleSystem.MinMaxGradient Grad(params (Color c, float t)[] keys)
         {
             var g = new Gradient();
             var ck = new GradientColorKey[keys.Length]; var ak = new GradientAlphaKey[keys.Length];
@@ -262,6 +283,25 @@ namespace MissionMars
                 col.color = Grad((new Color(1, 1, 1, 0.9f), 0), (new Color(1, 1, 1, 0.6f), 0.5f), (new Color(1, 1, 1, 0), 1));
                 var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 2.2f));
             });
+        }
+
+        /// <summary>A small puff of fine dust from a brush: a few grains that drift and fall slowly (Mars gravity is 38% of Earth's).</summary>
+        public static ParticleSystem BrushDust(Vector3 pos, Vector3 dir, int count = 12)
+        {
+            var ps = Make("BrushDust", pos, null, Alpha, p =>
+            {
+                var m = p.main; m.loop = false; m.duration = 0.3f; m.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
+                m.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.9f); m.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.18f);
+                m.startColor = new Color(0.82f, 0.56f, 0.4f, 0.6f); m.maxParticles = 40; m.gravityModifier = 0.38f;
+                m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.stopAction = ParticleSystemStopAction.Destroy;
+                var e = p.emission; e.rateOverTime = 0; e.SetBursts(new[] { new ParticleSystem.Burst(0, count) });
+                var s = p.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 35; s.radius = 0.15f;
+                var col = p.colorOverLifetime; col.enabled = true;
+                col.color = Grad((new Color(1, 1, 1, 0.9f), 0), (new Color(1, 1, 1, 0.5f), 0.6f), (new Color(1, 1, 1, 0), 1));
+                var sz = p.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.8f, 1, 1.8f));
+            });
+            if (dir.sqrMagnitude > 0) ps.transform.rotation = Quaternion.LookRotation(dir);
+            return ps;
         }
 
         public static ParticleSystem Exhaust(Transform parent, Vector3 localPos, float scale)

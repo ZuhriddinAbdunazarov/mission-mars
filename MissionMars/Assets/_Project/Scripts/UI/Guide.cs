@@ -16,11 +16,13 @@ namespace MissionMars
     public class Guide : MonoBehaviour
     {
         public static Guide I;
-        public const int Total = 6;
+        public const int Total = 8;
         /// <summary>Test mode: the cards close by themselves.</summary>
         public static bool AutoClose;
         /// <summary>Where the door out of the current room is (set by the story). Used when the next place is outside.</summary>
         public static Func<Vector3> Exit;
+        /// <summary>Where the green arrow points right now (NOVA flies ahead toward it); null when there is nowhere to go.</summary>
+        public static Vector3? WayPoint;
         /// <summary>What the arrow calls that place ("EXIT DOOR").</summary>
         public static Func<string> ExitName;
         /// <summary>True when no mission card is waiting or open.</summary>
@@ -30,7 +32,7 @@ namespace MissionMars
         bool rewardPending;
 
         // the medal for each mission (the "nomination" kids get when they finish it)
-        static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER" };
+        static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER", "HEAT SHIELD HUNTER", "HAPPY FACE EXPLORER" };
         // the REAL NASA DATA behind each mission (shown on its MISSION COMPLETE card)
         static readonly string[] NasaFacts = { "",
             "REAL NASA DATA: the solar flare came from NASA DONKI. In May 2024 NASA Curiosity measured a storm on Mars like 30 chest X-rays.",
@@ -38,10 +40,14 @@ namespace MissionMars
             "REAL NASA DATA: NASA ice maps (SWIM) show ice in the top metres of the ground. NASA Phoenix dug it up in 2008.",
             "REAL NASA DATA: NASA Veggie grew food on the Space Station. Mars gets only about 43% of the sunlight Earth gets.",
             "REAL NASA DATA: dust cut NASA InSight solar power from about 5,000 to 500 Wh per sol and ended the mission in 2022.",
-            "REAL NASA DATA: NASA JPL Horizons shows Earth and Mars line up about every 26 months: your launch window." };
+            "REAL NASA DATA: NASA JPL Horizons shows Earth and Mars line up about every 26 months: your launch window.",
+            "REAL NASA DATA: in 2012 NASA's Curiosity rover found round pebbles from an old river in Gale crater: Mars once had flowing water.",
+            "REAL NASA DATA: NASA's Mars Global Surveyor photographed Galle, the 230 km wide 'Happy Face' crater." };
 
         // ---- state ----
         public int Num { get; private set; }
+        /// <summary>The mission's name and its job list (NOVA reads them out in her big speech box).</summary>
+        public string MissionTitle => title; public System.Collections.Generic.IReadOnlyList<string> Rows => rows;
         public string Key { get; private set; }
         string title; readonly List<string> rows = new List<string>(); readonly List<bool> done = new List<bool>(); int focus = -1;
         string hint;
@@ -69,23 +75,24 @@ namespace MissionMars
         void Build(RectTransform root)
         {
             // the short goal line, top right: the mission and the ONE thing to do now
-            panel = Hud.Glass(root, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(520, 150)).rectTransform;
+            panel = Hud.Glass(Game.Hud.OnFootLayer, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(520, 158)).rectTransform;
             panel.pivot = new Vector2(1, 1); panel.anchoredPosition = new Vector2(-40, -36);
             panelGroup = panel.gameObject.AddComponent<CanvasGroup>(); panelGroup.alpha = 0;
             var acc = UIX.Img(panel, "Acc", HC.Cyan); acc.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(4, -24));
             head = UIX.Text(panel, "", 18, HC.Cyan, R.Bold); head.characterSpacing = 6;
             head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -14), new Vector2(-40, 24));
-            titleTxt = UIX.Text(panel, "", 28, HC.Text, R.Kid);
+            titleTxt = UIX.Text(panel, "", 28, HC.Text, R.Kid); titleTxt.enableWordWrapping = false; titleTxt.enableAutoSizing = true; titleTxt.fontSizeMin = 17; titleTxt.fontSizeMax = 28; // one line, never on top of the step
             titleTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -36), new Vector2(-40, 38));
             stepIcon = UIX.Img(panel, "Now", HC.Cyan, Icons.Get("play"));
             stepIcon.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -82), new Vector2(24, 24));
             stepTxt = UIX.Text(panel, "", 23, Color.white, R.KidBody); stepTxt.fontStyle = FontStyles.Bold;
-            stepTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(58, -78), new Vector2(-76, 60));
+            stepTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(58, -78), new Vector2(-76, 48));
+            stepTxt.enableAutoSizing = false; stepTxt.enableWordWrapping = true; // the panel GROWS to fit the step (see FitPanel), so it never runs into the help line below
             foot = UIX.Text(panel, "Stuck? Press  <b>H</b>  and NOVA helps", 16, HC.Dim, R.KidBody);
             foot.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(24, 8), new Vector2(-40, 22));
 
             // the big arrow, under the compass
-            arrowGroup = UIX.Go("GuideArrow", root).AddComponent<CanvasGroup>(); var ag = (RectTransform)arrowGroup.transform;
+            arrowGroup = UIX.Go("GuideArrow", Game.Hud.OnFootLayer).AddComponent<CanvasGroup>(); var ag = (RectTransform)arrowGroup.transform;
             ag.At(new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(420, 150)); ag.pivot = new Vector2(0.5f, 1); ag.anchoredPosition = new Vector2(0, -92);
             var disc = UIX.Img(ag, "Disc", new Color(0.015f, 0.03f, 0.045f, 0.55f), UISprites.Circle);
             disc.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(92, 92));
@@ -133,7 +140,7 @@ namespace MissionMars
 
         static Sprite arrowSprite;
         /// <summary>A fat arrow pointing up (drawn once, no image file needed).</summary>
-        static Sprite ArrowSprite()
+        internal static Sprite ArrowSprite()
         {
             if (arrowSprite) return arrowSprite;
             const int N = 128, SS = 4; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
@@ -226,7 +233,7 @@ namespace MissionMars
             string fact = n < NasaFacts.Length ? NasaFacts[n] : "";
             ovHead = $"MISSION {n} COMPLETE!"; ovTitle = "MEDAL: " + medal; ovStep = stars; ovUntil = Time.unscaledTime + 7f; dirty = true;
             Bump(panel);
-            if (!string.IsNullOrEmpty(fact) && Game.Hud) Game.Hud.Toast("REAL NASA DATA", fact.Replace("REAL NASA DATA: ", ""), "science", HC.Green);
+            if (!string.IsNullOrEmpty(fact) && Game.Hud) { var f = Loc.T(fact); Game.Hud.Toast("REAL NASA DATA", f.Substring(f.IndexOf(':') + 1).Trim(), "science", HC.Green); } // translate the whole line, then drop its "REAL NASA DATA:" start
         }
 
         void Card(string h, string t, string step, string why, string icon, Color col, string key, bool modal, int mission = -1)
@@ -306,10 +313,22 @@ namespace MissionMars
         }
 
         // ------------------------------------------------------------------
+        /// <summary>The goal panel grows with its text: a step on 2 or 3 lines (Russian is longer) pushes the
+        /// "Stuck? Press H" line down instead of writing over it.</summary>
+        void FitPanel()
+        {
+            if (!panel || !stepTxt) return;
+            float w = stepTxt.rectTransform.rect.width; if (w < 10) return;
+            float h = string.IsNullOrEmpty(stepTxt.text) ? 28 : Mathf.Clamp(stepTxt.GetPreferredValues(stepTxt.text, w, 0).y, 28, 170);
+            stepTxt.rectTransform.sizeDelta = new Vector2(stepTxt.rectTransform.sizeDelta.x, h + 4);
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, Mathf.Max(158, 78 + h + 42));
+        }
+
         void Update()
         {
             if (ovUntil > 0 && Time.unscaledTime > ovUntil) { ovUntil = 0; dirty = true; }
             if (dirty) Redraw();
+            FitPanel();
             var p = Game.Player; var cam = Game.Cam; var hud = Game.Hud;
 
             // the big card: open it when the player is free (not during a film, a menu or another window)
@@ -348,6 +367,7 @@ namespace MissionMars
                 }
             }
             float dist = has ? Vector3.Distance(Flat(p.transform.position), Flat(tp)) : 0;
+            WayPoint = has ? tp : (Vector3?)null;
             arrowGroup.alpha = Mathf.MoveTowards(arrowGroup.alpha, has ? 1 : 0, Time.unscaledDeltaTime * 4);
             if (has)
             {
@@ -357,7 +377,9 @@ namespace MissionMars
                 bool here = dist < 3.5f;
                 float pulse = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 5);
                 arrowImg.color = (here ? HC.Amber : Mathf.Abs(ang) < 20 ? HC.Green : Color.Lerp(HC.Green, HC.Amber, 0.4f)) * new Color(1, 1, 1, pulse);
-                arrowTxt.text = here ? $"{name}: HERE! Press <b>E</b>" : $"{name}  <color=#B8FFC8>{dist:0} m</color>";
+                // "Press E" only when E really does something here (something to use is in front of you)
+                bool canUse = hud && hud.Interactor && hud.Interactor.Current;
+                arrowTxt.text = here ? (canUse ? $"{name}: HERE! Press <b>E</b>" : $"{name}: HERE!") : $"{name}  <color=#B8FFC8>{dist:0} m</color>"; // Russian: Loc template "{0}  … {1} m" → "… м"
             }
 
             // the beam over the place (only outside, not too close)
