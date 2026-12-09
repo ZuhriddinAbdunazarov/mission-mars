@@ -81,36 +81,36 @@ namespace MissionMars
         // ------------------------------------------------------------------ the questions (all answers are in the Handbook)
         public static readonly Puzzle SolarPanel = new Puzzle("Why do solar panels make LESS power on Mars than on Earth?",
             new[] { "Mars is farther from the Sun, and dust covers the panels", "Mars has two suns", "The panels are smaller", "Mars is too hot" }, 0,
-            "How far is Mars from the Sun?", "Mars gets only about half of Earth's sunlight, and dust storms make it even less. Dust ended the Opportunity and InSight missions.");
+            "How far is Mars from the Sun?", "Mars gets half of Earth's sunlight. Dust makes it even less!");
         public static readonly Puzzle Battery = new Puzzle("What does the BATTERY do at night?",
             new[] { "It makes sunlight", "It keeps the power from the day for the night", "It makes oxygen", "It heats the soil" }, 1,
-            "Solar panels make no power in the dark…", "The battery stores the solar power of the day, so the base has power all night.");
+            "Solar panels make no power in the dark…", "The battery stores daytime sun power for the night.");
         public static readonly Puzzle Moxie = new Puzzle("What is Mars air mostly made of?",
             new[] { "Oxygen", "Carbon dioxide", "Helium", "Water" }, 1,
-            "It is the gas we breathe OUT.", "Mars air is about 95% carbon dioxide. MOXIE splits it to make oxygen. NASA tested it on Mars in 2021!");
+            "It is the gas we breathe OUT.", "MOXIE splits carbon dioxide to make oxygen. NASA did it in 2021!");
         public static readonly Puzzle Water = new Puzzle("Where do astronauts find water on Mars?",
             new[] { "In rivers", "From rain", "Ice under the ground", "In the oceans" }, 2,
-            "NASA's orbiters found it with radar.", "Mars has lots of ice under the ground. Phoenix found ice just a few centimetres down!");
+            "NASA's orbiters found it with radar.", "NASA's Phoenix found ice just a few centimetres down!");
         public static readonly Puzzle Ice = new Puzzle("Why does Mars ice hide UNDER the ground?",
             new[] { "The air is so thin that ice on top turns into gas", "Robots buried it", "Ice is heavy and sinks", "It rains ice" }, 0,
-            "Mars air is less than 1% as thick as Earth's.", "In thin, dry air, ice in the open turns straight into gas. A layer of soil keeps it safe and frozen.");
+            "Mars air is less than 1% as thick as Earth's.", "In the open, ice turns into gas. Soil keeps it frozen.");
         public static readonly Puzzle Rover = new Puzzle("How tall a rock can NASA's Perseverance rover drive over?",
             new[] { "As tall as a house", "About as tall as its wheel (half a metre)", "Only flat ground", "Any rock" }, 1,
-            "Look at the wheels!", "Its rocker-bogie wheels climb rocks about as tall as one wheel: 52 cm. Bigger rocks: drive around!");
+            "Look at the wheels!", "The wheels climb rocks as tall as a wheel. Bigger: drive around!");
         public static readonly Puzzle Plants = new Puzzle("Which light colours do plants use the most?",
             new[] { "Green and yellow", "Red and blue", "Only white", "Black" }, 1,
-            "Mix red and blue and you get… pink!", "Plants use mostly red and blue light. That is why NASA's Veggie garden glows pink.");
+            "Mix red and blue and you get… pink!", "Plants use red and blue light, so NASA's garden glows pink.");
         public static readonly Puzzle Food = new Puzzle("With less gravity on Mars, what pushes food through your body?",
             new[] { "Gravity only", "The muscles of your stomach and gut", "Nothing: you can't eat on Mars", "Your spacesuit" }, 1,
-            "Astronauts on the Space Station eat in zero gravity!", "Muscles squeeze food along in waves. Astronauts eat normal food even in zero gravity.");
+            "Astronauts on the Space Station eat in zero gravity!", "Your muscles move food, so astronauts can eat in zero gravity.");
         public static readonly Puzzle Shield = new Puzzle("Why is the shelter covered with Mars soil?",
             new[] { "To keep it warm only", "Soil blocks space radiation", "It looks nice", "To hide it from robots" }, 1,
-            "Mars has no magnetic shield like Earth.", "About 1 to 2 metres of soil blocks most space radiation. Glass does NOT stop it.");
+            "Mars has no magnetic shield like Earth.", "2 metres of soil block radiation. Glass does NOT!");
         public static readonly Puzzle Sol = new Puzzle("What do we call one day on Mars?",
             new[] { "A moon", "A sol", "An orbit", "A week" }, 1,
-            "It sounds like the Latin word for Sun.", "A sol is 24 hours and 39 minutes, a little longer than an Earth day.");
+            "It sounds like the Latin word for Sun.", "A sol is 24 hours 39 minutes: a bit longer than ours.");
         public static readonly Puzzle Weather = new Puzzle("How thick is Mars air compared to Earth's?",
             new[] { "The same", "Twice as thick", "Less than 1%", "Half" }, 2,
-            "A storm on Mars feels like a light breeze.", "Mars air is less than 1% as thick as Earth's. That is why you need a spacesuit outside.");
+            "A storm on Mars feels like a light breeze.", "Mars air is 100 times thinner than Earth's. Wear a spacesuit!");
     }
 }

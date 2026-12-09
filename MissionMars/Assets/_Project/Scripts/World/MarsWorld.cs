@@ -1216,7 +1216,7 @@ namespace MissionMars
                 var api = NasaApi.I; var hud = Game.Hud; if (!api || !hud) return;
                 var w = api.LastSol;
                 hud.Toast("MARS WEATHER (NASA InSight)", $"Night {w.tempMinC:0} °C, day {w.tempMaxC:0} °C. Air pressure {w.pressurePa:0} Pa: less than 1% of Earth's!", "sun", HC.Amber);
-                hud.Say($"This is real weather that NASA's InSight lander measured on Mars (sol {w.sol}). The air is so thin that water boils away and ice turns straight into gas!", 6);
+                hud.Say($"Real Mars weather from NASA's InSight lander, sol {w.sol}!", 6);
                 AstroPass.Award("weather", "Weather watcher", 1);
             });
             use.Range = 6f;

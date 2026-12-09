@@ -84,8 +84,17 @@ namespace MissionMars
 
         public void Shake(float amt, float dur) { ShakeAmt = Mathf.Max(ShakeAmt, amt); shakeT = Mathf.Max(shakeT, dur); }
 
+        /// <summary>A quick right click this frame (eat). A long hold is the 360° look instead.</summary>
+        public static bool RightTap;
+        /// <summary>True while the right mouse button is held: the camera circles the astronaut.</summary>
+        public static bool Orbiting;
+        /// <summary>Test only: acts like holding the right mouse button; the orbit angle is set from outside.</summary>
+        public static bool FakeOrbit; public static float FakeOrbitYaw, FakeOrbitPitch = 15f;
+        float rmbT, orbitYaw, orbitPitch = 15f, orbitBack; bool rmbMoved;
+
         void Update()
         {
+            RightTap = false;
             bool canControl = !Frozen && !UIState.Modal;
             float dt = Time.deltaTime;
 
@@ -105,9 +114,21 @@ namespace MissionMars
                 float mx = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25);
                 float my = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
                 if (skipMouse > 0) skipMouse--;
-                yaw += mx; pitch -= my;
+                // HOLD the RIGHT mouse button and move the mouse: the camera flies all the way round you (360°), you see yourself
+                // and the land from any side. A quick right click still eats (RightTap).
+                if (Input.GetMouseButtonDown(1)) { rmbT = 0; rmbMoved = false; }
+                if (Input.GetMouseButton(1)) { rmbT += Time.unscaledDeltaTime; if (Mathf.Abs(mx) + Mathf.Abs(my) > 1.5f) rmbMoved = true; }
+                if (Input.GetMouseButtonUp(1) && rmbT < 0.25f && !rmbMoved) RightTap = true;
+                bool roverOn = MarsWorld.TheRover && MarsWorld.TheRover.Driving;
+                bool orbitNow = ((Input.GetMouseButton(1) && (rmbT > 0.2f || rmbMoved)) || FakeOrbit) && !UIState.Cinematic && !Resting && !roverOn && HeadHeight > 1.2f;
+                if (orbitNow && !Orbiting) { orbitYaw = 0; orbitPitch = Mathf.Clamp(pitch + 12f, -20f, 60f); }
+                Orbiting = orbitNow;
+                if (Orbiting && FakeOrbit) { orbitYaw = FakeOrbitYaw; orbitPitch = FakeOrbitPitch; orbitBack = 1; }
+                else if (Orbiting) { orbitYaw += mx; orbitPitch = Mathf.Clamp(orbitPitch - my, -35f, 80f); orbitBack = 1; }
+                else { yaw += mx; pitch -= my; }
                 pitch = Mathf.Clamp(pitch, -85, 85);
             }
+            else Orbiting = false;
 
             Vector3 input = Vector3.zero;
             if (canControl)
@@ -143,7 +164,7 @@ namespace MissionMars
                     if (!jumpFactSaid && Game.Hud && !(Game.Suit && (Game.Suit.Inside || Game.Suit.Underground)))
                     {
                         jumpFactSaid = true;
-                        Game.Hud.Say("Mars gravity is only 38% of Earth's: you fly almost 2 metres high and float for 2 seconds! On Earth the same jump is only 70 cm.", 6);
+                        Game.Hud.Say("Mars gravity is weak: you jump almost 2 metres high!", 6);
                     }
                 }
             }
@@ -250,7 +271,9 @@ namespace MissionMars
             {
                 ThirdPerson = !ThirdPerson; Sfx.Play("click", 0.5f, ThirdPerson ? 1.2f : 0.9f);
             }
-            bool tp = ThirdPerson && !UIState.Cinematic && !Resting && !roverDriving && HeadHeight > 1.2f;
+            if (!Orbiting) orbitBack = Mathf.MoveTowards(orbitBack, 0, Time.unscaledDeltaTime / 0.35f); // let go: the camera slides back
+            bool look360 = (Orbiting || orbitBack > 0) && !UIState.Cinematic && !Resting && !roverDriving && HeadHeight > 1.2f;
+            bool tp = (ThirdPerson && !UIState.Cinematic && !Resting && !roverDriving && HeadHeight > 1.2f) || look360;
             if (tp && !UIState.Modal && !Game.Paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 0.5f, 1.6f, 7f);
             if (tp && !body)
             {
@@ -281,7 +304,19 @@ namespace MissionMars
                 var dir = want - from; float d = dir.magnitude; dir /= Mathf.Max(0.001f, d);
                 foreach (var h in Physics.SphereCastAll(from, 0.22f, dir, d, ~0, QueryTriggerInteraction.Ignore))
                     if (!h.collider.transform.IsChildOf(transform) && h.distance > 0) d = Mathf.Min(d, Mathf.Max(0.3f, h.distance - 0.05f));
-                Cam.transform.position = from + dir * d; Cam.transform.rotation = Head.rotation;
+                Vector3 camP = from + dir * d; Quaternion camR = Head.rotation;
+                if (!ThirdPerson) { camP = Head.position; camR = Head.rotation; } // first person: the 360° look starts and ends at the eyes
+                if (look360)
+                {   // the 360° look: the camera circles the astronaut at the zoom distance, always looking at him
+                    var centre = transform.position + Vector3.up * (HeadHeight * 0.8f);
+                    var oRot = Quaternion.Euler(orbitPitch, yaw + orbitYaw, 0); var oDir = oRot * Vector3.back; float od = Mathf.Max(zoom, 3.2f);
+                    foreach (var h in Physics.SphereCastAll(centre, 0.22f, oDir, od, ~0, QueryTriggerInteraction.Ignore))
+                        if (!h.collider.transform.IsChildOf(transform) && h.distance > 0) od = Mathf.Min(od, Mathf.Max(0.4f, h.distance - 0.05f));
+                    var oPos = centre + oDir * od; var oLook = Quaternion.LookRotation(centre - oPos);
+                    float k = Orbiting ? 1f : Tween.EaseInOut(orbitBack);
+                    camP = Vector3.Lerp(camP, oPos, k); camR = Quaternion.Slerp(camR, oLook, k);
+                }
+                Cam.transform.position = camP; Cam.transform.rotation = camR;
                 camMoved = true;
             }
             else if (camMoved && !roverDriving)

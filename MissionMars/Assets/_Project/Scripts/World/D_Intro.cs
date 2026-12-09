@@ -312,11 +312,11 @@ namespace MissionMars
                 {
                     novaStarted = novaOn = true;
                     Cinema.I.StartCoroutine(NovaTalk.Film(cam, "EARTH  ·  OUR HOME",
-                        (NovaMood.Kind.Happy, "Hi, I'm NOVA! Look down there: that blue ball is EARTH, our HOME! Everyone we love lives there."),
-                        (NovaMood.Kind.Wow, "Wow, see the big pieces of land? They are called CONTINENTS: AFRICA, EUROPE, ASIA, AUSTRALIA... seven of them!"),
-                        (NovaMood.Kind.Happy, "The blue is OCEAN: it covers most of our planet. The white swirls are CLOUDS. And at night the cities shine like little stars!"),
-                        (NovaMood.Kind.Sad, "Today we leave home for a long, long trip. Mars is very far away... I will miss Earth a little bit."),
-                        (NovaMood.Kind.Brave, "But we are a BRAVE team! We will fix our rocket, grow food on Mars... and then we WILL come back HOME. Promise!")));
+                        (NovaMood.Kind.Happy, "Hi, I'm NOVA! That blue ball is EARTH, our HOME!"),
+                        (NovaMood.Kind.Wow, "See the big lands? Those are CONTINENTS. There are seven!"),
+                        (NovaMood.Kind.Happy, "The blue is OCEAN. The white swirls are CLOUDS."),
+                        (NovaMood.Kind.Sad, "Today we fly far away to Mars... I'll miss Earth."),
+                        (NovaMood.Kind.Brave, "But we're a BRAVE team! And we WILL come back HOME!")));
                 }
                 if (novaStarted && novaOn && !NovaTalk.Open) { novaOn = false; endT = t; }
                 if (novaStarted && !novaOn && t > endT + 1.6f) break;
@@ -396,18 +396,18 @@ namespace MissionMars
                 if (step == 0 && t > 3.5f && !Talking)
                 {
                     step++; rocket.DropBoosters(); Sfx.Play("thud", 0.8f, 0.8f); Cinema.I.Caption("BOOSTERS AWAY", 2f);
-                    Say(NovaMood.Kind.Talk, "The two side BOOSTERS are empty now. We drop them, so our rocket is lighter and goes faster!");
+                    Say(NovaMood.Kind.Talk, "The side BOOSTERS are empty. Drop them: now we're lighter!");
                 }
                 if (step == 1 && t > 6.5f && !Talking)
                 {
                     step++; rocket.DropTower(); Sfx.Play("whoosh", 0.6f, 1.3f); Cinema.I.Caption("ESCAPE TOWER AWAY", 2f);
-                    Say(NovaMood.Kind.Talk, "The little tower on top is the ESCAPE TOWER: it could pull us to safety if something went wrong. All is fine, so bye-bye!");
+                    Say(NovaMood.Kind.Talk, "The ESCAPE TOWER keeps us safe. All is fine, so bye-bye!");
                 }
                 if (step == 2 && t > 9.5f && !Talking)
                 {
                     step++; rocket.DropCore(); Sfx.Play("thud", 0.9f, 0.7f);
                     Cinema.I.Caption("CORE STAGE AWAY  ·  UPPER STAGE ENGINE ON", 2.8f);
-                    Say(NovaMood.Kind.Brave, "The big CORE STAGE is empty too. Now the small UPPER STAGE engine pushes us the rest of the way to space!");
+                    Say(NovaMood.Kind.Brave, "The CORE STAGE is empty too. The UPPER STAGE takes over!");
                     if (loop) { loop.pitch = 1.15f; AudioManager.I.FadeSource(loop, 0.3f, 0.6f); }
                 }
                 if (loop && step < 3) { loop.volume = Mathf.Lerp(0.95f, 0.5f, u); loop.pitch = Mathf.Lerp(0.8f, 0.68f, u); }
@@ -465,7 +465,7 @@ namespace MissionMars
             craft.position = E + (Mathf.Cos(a0) * u0 + Mathf.Sin(a0) * v0) * R0; trail.Clear();
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.5f));
             Cinema.I.Caption("PARKING ORBIT  ·  ONE LAP AROUND EARTH", 4f);
-            Say(NovaMood.Kind.Happy, "See that little rocket going around Earth? That is US! We fly once around our home and wait for the perfect moment to start.");
+            Say(NovaMood.Kind.Happy, "That little rocket circling Earth is US! We wait for the moment.");
             float burnT = 0;
             while ((!burn || t - burnT < 3f || Talking) && t < 40f)
             {
@@ -485,7 +485,7 @@ namespace MissionMars
                     {
                         burn = true; burnAt = p; burnT = t; Sfx.Play("thud", 0.8f, 0.6f); tang = toMarsDir;
                         rocket.UpperF.Play(); Cinema.I.Caption("ENGINE BURN  ·  NEXT STOP: MARS", 3f);
-                        Say(NovaMood.Kind.Brave, "NOW! The engine fires: a big PUSH! It throws us out of our circle around Earth... toward MARS!");
+                        Say(NovaMood.Kind.Brave, "NOW! A big engine PUSH sends us toward MARS!");
                         trail.colorGradient = Gradient2(new Color(1f, 0.75f, 0.35f, 0.9f), new Color(1f, 0.4f, 0.1f, 0f)); trail.widthMultiplier = 9f;
                     }
                     float e = t - burnT; p = burnAt + toMarsDir * Mathf.Min(ER * 2.2f, 60 * e + 110 * e * e); // straight along the dotted path, toward MARS
@@ -521,7 +521,7 @@ namespace MissionMars
                 if (!sep && t > 2.0f && !Talking)
                 {
                     sep = true; sepT = t; rocket.DropUpper(); Sfx.Play("click", 0.9f, 0.6f); Sfx.Play("thud", 0.5f, 1.4f); Cinema.I.Caption("UPPER STAGE AWAY  ·  SOLAR WINGS OPEN: THE SUN POWERS OUR TRIP", 2.6f); Loop("hum", 0.15f);
-                    Say(NovaMood.Kind.Happy, "The UPPER STAGE is empty, so it lets go. Now our ship opens its SOLAR WINGS: sunlight gives us electricity!");
+                    Say(NovaMood.Kind.Happy, "Bye, UPPER STAGE! Our SOLAR WINGS open: sunlight gives us power!");
                 }
                 if (sep) ship.SetPanels(Smooth(sepT + 0.3f, sepT + 1.5f, t));
                 // the camera flies beside us, straight from the side: the rocket goes straight across the picture
@@ -554,8 +554,8 @@ namespace MissionMars
             Beat(6, "cruise", 8.5f);
             Cinema.I.Caption("CRUISE TO MARS  ·  7 MONTHS ON SOLAR POWER", 4.5f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.6f));
-            Say(NovaMood.Kind.Wow, "MARS is SO far away: about 480 MILLION km along our path! Even flying 100,000 km every hour, the trip takes 7 MONTHS.");
-            Say(NovaMood.Kind.Talk, "See the glowing dotted line? That is our PATH. We fly straight along it, to the place where Mars WILL be when we arrive!");
+            Say(NovaMood.Kind.Wow, "MARS is SO far: the trip takes 7 MONTHS!");
+            Say(NovaMood.Kind.Talk, "The dotted line is our PATH to where Mars WILL be!");
             // our PATH TO MARS: a glowing dotted line from the ship's nose to Mars; the dots stream toward Mars (we are moving!)
             var path = Line(tmp, FX.Add, 0.45f, new Color(1f, 0.7f, 0.4f, 0.8f), false); path.useWorldSpace = true; path.positionCount = 2;
             path.textureMode = LineTextureMode.Tile; path.sharedMaterial = DashMat();
@@ -609,7 +609,7 @@ namespace MissionMars
             Beat(7, "mars_orbit", 8f);
             Cinema.I.Caption("MARS ORBIT  ·  THE SOLAR WINGS FOLD AWAY FOR THE HOT ENTRY", 4f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.6f));
-            Say(NovaMood.Kind.Happy, "We made it to MARS! First we fly around it and fold our solar wings away: in the hot air they would burn.");
+            Say(NovaMood.Kind.Happy, "We reached MARS! We fold our solar wings so they won't burn.");
             float t = 0, dur = 8f; bool shown = false;
             const float th0 = -Mathf.PI * 2 - 0.55f, th1 = -0.3f;
             Vector3 P(float th) => c + (Mathf.Cos(th) * u0 + Mathf.Sin(th) * v0) * R0;
@@ -637,7 +637,7 @@ namespace MissionMars
                 {
                     shown = true; mk.gameObject.SetActive(true); name.gameObject.SetActive(true); glow.Clear(); glow.Play(); Sfx.Play("notify", 0.6f, 1.1f);
                     Cinema.I.Caption("OUR LANDING SITE  ·  NEXT TO THE BASE, NEAR THE HAPPY FACE CRATER", 4f);
-                    Say(NovaMood.Kind.Wow, "See the blue light? That is our LANDING SITE, right next to our base, near the HAPPY FACE crater!");
+                    Say(NovaMood.Kind.Wow, "The blue light is our LANDING SITE, next to our base!");
                 }
                 if (shown)
                 {
@@ -674,7 +674,7 @@ namespace MissionMars
             Loop("wind", 0.8f, 1.6f, 1.2f);
             Sfx.Play("whoosh", 0.9f, 0.6f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.4f));
-            Say(NovaMood.Kind.Brave, "Hold on! We dive into the Mars air, super fast. The air rubs on us and gets RED-HOT, but our HEAT SHIELD keeps us safe.");
+            Say(NovaMood.Kind.Brave, "Hold on! The air gets RED-HOT, but our HEAT SHIELD protects us!");
             float t = 0, dur = 7f, tornT = 99f; bool torn = false;
             var rnd = new System.Random(7);
             var vel = new Vector3[3]; var spin = new Vector3[3]; var p0 = new Vector3[3];
@@ -693,7 +693,7 @@ namespace MissionMars
                 {
                     torn = true; tornT = t;
                     Sfx.Play("explosion", 0.55f, 1.4f); Sfx.Play("alarm", 0.6f, 1f); Sfx.Play("thud", 0.9f, 0.8f);
-                    Say(NovaMood.Kind.Sad, "Oh no! Three parts broke off: the ENGINE, the FUEL PUMP and the FLIGHT COMPUTER! We will have to find them on Mars...");
+                    Say(NovaMood.Kind.Sad, "Oh no! Three parts broke off! We must find them on Mars...");
                     for (int i = 0; i < ship.Parts.Count && i < 3; i++)
                     {
                         var part = ship.Parts[i]; if (!part) continue;
@@ -747,7 +747,7 @@ namespace MissionMars
             Cinema.I.StartCoroutine(Cinema.I.WhiteIn(0.6f));
             Transform shield = null; Vector3 shieldVel = Vector3.zero, shieldSpin = new Vector3(40, 10, 25);
             var flames = new List<ParticleSystem>(); Light retro = null;
-            Say(NovaMood.Kind.Talk, "The fire is over! Our HEAT SHIELD came off and fell far away, into a canyon. We will need to find it later!");
+            Say(NovaMood.Kind.Talk, "The fire is over! Our HEAT SHIELD falls away.");
             float t = 0, dur = 8f, alt = 0; bool legsSaid = false;
             while ((t < dur || Talking) && t < 30f)
             {
@@ -773,7 +773,7 @@ namespace MissionMars
                     retro.type = LightType.Point; retro.range = 22; retro.intensity = 3.5f; retro.color = new Color(1f, 0.6f, 0.3f); onLander.Add(retro.gameObject);
                     Loop("rocket", 0.7f, 1.25f, 0.3f); Sfx.Play("thud", 0.6f, 0.9f);
                     Cinema.I.Caption("RETRO ROCKETS ON  ·  NO PARACHUTE: THE ROCKETS SLOW US DOWN", 3.5f);
-                    Say(NovaMood.Kind.Wow, "Mars air is too thin for a parachute to stop us. So little ROCKETS push UP against our fall and slow us down!");
+                    Say(NovaMood.Kind.Wow, "Mars air is too thin to stop us. ROCKETS slow us down!");
                 }
                 if (shield && shield.gameObject.activeSelf)
                 {
@@ -783,7 +783,7 @@ namespace MissionMars
                     if (shield.position.y < home.y - 5) shield.gameObject.SetActive(false);
                 }
                 L.SetLegs(Smooth(3.2f, 4.8f, t));
-                if (!legsSaid && t > 3.2f && retro != null) { legsSaid = true; Say(NovaMood.Kind.Talk, "LANDING LEGS out! Four legs, like a table, so we stand steady on the rocky ground."); }
+                if (!legsSaid && t > 3.2f && retro != null) { legsSaid = true; Say(NovaMood.Kind.Talk, "LANDING LEGS out! Four legs, like a table."); }
                 // camera: under the lander looking up at its belly and rockets, then above it looking down at the base
                 float kc = Smooth(1.6f, 6.5f, t);
                 var lp = L.transform.position;
@@ -796,7 +796,7 @@ namespace MissionMars
             // ---- 9. the last metres and touchdown
             Beat(10, "touchdown", 10.5f);
             Cinema.I.Caption("SLOWING DOWN  ·  STRAIGHT DOWN TO THE LANDING SITE", 3f);
-            Say(NovaMood.Kind.Talk, "Slower... slower... we come STRAIGHT down, very gently, right to the landing site.");
+            Say(NovaMood.Kind.Talk, "Slower... slower... gently STRAIGHT down.");
             ParticleSystem dust = null; bool down = false, inside = false, outAgain = false; float tDown = 0;
             t = 0; dur = 10.5f; const float tLand = 5.6f, alt0 = 80f, tInside = 3.2f, tOut = 6.8f, tWings = 7.2f;
             var camBase = home - toBase * 21f + sideH * 12f;

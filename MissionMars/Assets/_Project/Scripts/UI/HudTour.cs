@@ -12,7 +12,7 @@ namespace MissionMars
     /// the astronaut pass, a card flies into the album, the view turns so the compass turns, the bag slots light up.</summary>
     public static class HudTour
     {
-        enum Fx { None, Pulse, Stars, Card, Compass, Bar, Storm, Bag }
+        enum Fx { None, Pulse, Stars, Card, Compass, Bar, Storm, Bag, Suit }
         struct Step
         {
             public string Panel, Find, Text; public NovaMood.Kind Mood; public Vector2 Nova, Box; public Fx Fx;
@@ -23,31 +23,19 @@ namespace MissionMars
         static readonly Vector2 TopBox = new Vector2(0, 70), LeftLowBox = new Vector2(330, 300), BagBox = new Vector2(-300, 190);
         static readonly Vector2 NovaTL = new Vector2(0.42f, 0.6f), NovaLow = new Vector2(0.36f, 0.33f);
         static readonly Step[] Steps =
-        {
-            new Step(null, null, NovaMood.Kind.Happy, new Vector2(0.5f, 0.5f), TopBox, Fx.None,
-                "This is your SCREEN, Commander! Every part of it helps you stay safe and finish the mission. Let me show you, one by one!"),
-            new Step("Clock", "Clock#top", NovaMood.Kind.Talk, NovaTL, TopBox, Fx.Pulse,
-                "SOL 1 means our FIRST day on Mars. A Mars day is called a SOL: 24 hours and 39 minutes, a bit longer than a day on Earth. Then: the time on Mars, and the date on Earth."),
-            new Step("Clock", "Clock#bot", NovaMood.Kind.Wow, NovaTL, TopBox, Fx.Pulse,
-                "This line is REAL! The temperature measured by NASA's InSight lander on Mars, and how the real Sun is doing today. An angry Sun sends SOLAR STORMS!"),
+        {   // short pages: kids read little (6 parts, 12 words or fewer each)
+            new Step("Clock", "Clock", NovaMood.Kind.Happy, NovaTL, TopBox, Fx.Pulse,
+                "SOL 1: your first day on Mars. Below: real NASA weather."),
             new Step("AstroPass", "AstroPass", NovaMood.Kind.Happy, NovaTL, TopBox, Fx.Stars,
-                "Your ASTRONAUT PASS. Every job you finish gives you STARS. Collect them to go from CADET up to COMMANDER and unlock prizes!"),
+                "Finish jobs, get STARS, become COMMANDER!"),
             new Step("Cards", "Cards", NovaMood.Kind.Wow, NovaTL, TopBox, Fx.Card,
-                "Your CARD ALBUM. Find the glowing golden NASA cards on Mars and answer their questions: each card unlocks an UPGRADE. Press C to open it!"),
-            new Step("Compass", "Compass", NovaMood.Kind.Talk, new Vector2(0.5f, 0.6f), TopBox, Fx.Compass,
-                "The COMPASS shows where you are looking: N is north, E east, S south, W west. Watch: when you turn, it turns with you!"),
+                "Find golden NASA cards. Press C to see them."),
             new Step("Objective", "Objective", NovaMood.Kind.Brave, new Vector2(0.6f, 0.6f), TopBox, Fx.Pulse,
-                "YOUR JOB: what to do RIGHT NOW. Follow the glowing arrow on the screen. Lost? Press H and I will give you a hint!"),
-            new Step("Vitals", "AIR", NovaMood.Kind.Brave, NovaLow, LeftLowBox, Fx.Bar,
-                "AIR. Mars air is too thin to breathe, so your suit carries air. It goes DOWN all the time. When it is low, hurry back inside to fill up!"),
-            new Step("Vitals", "WATER", NovaMood.Kind.Talk, NovaLow, LeftLowBox, Fx.Bar,
-                "WATER. Astronauts need to drink! When it is low, drink at the shelter. On Mars our water comes from ICE that we dig and melt."),
-            new Step("Vitals", "ENERGY", NovaMood.Kind.Happy, NovaLow, LeftLowBox, Fx.Bar,
-                "ENERGY: the fuel of your body. Walking and working use it up. EAT at the shelter, for example the potatoes we grow!"),
-            new Step("Vitals", "Vitals", NovaMood.Kind.Wow, NovaLow, LeftLowBox, Fx.Storm,
-                "In a SOLAR STORM, RADIATION shows up here: hide in the shelter fast! If you get hurt, HEALTH shows up too. Go to the shelter to get better."),
+                "Your job right now. Follow the arrow. Stuck? Press H!"),
+            new Step("Vitals", "Vitals", NovaMood.Kind.Brave, NovaLow, LeftLowBox, Fx.Suit,
+                "AIR, WATER, ENERGY. Running low? Go back to the shelter!"),
             new Step("Hotbar", "Hotbar", NovaMood.Kind.Happy, new Vector2(0.75f, 0.33f), BagBox, Fx.Bag,
-                "YOUR BAG: the things you carry. Press 1, 2, 3… or turn the mouse wheel to pick one, then use it. That's all: let's explore Mars!"),
+                "Your bag. Press 1 to 6 to pick a thing."),
         };
         static float yawBack, pitchBack;
         static readonly string[] Panels = { "Clock", "AstroPass", "Cards", "Compass", "Objective", "Vitals", "Hotbar" };
@@ -60,7 +48,19 @@ namespace MissionMars
 
         // ---- pretend values for the HUD bars (Hud asks for them)
         static string demoId; static float demoVal; static readonly HashSet<string> demoShow = new HashSet<string>();
-        public static bool Demo(string id, out float v) { v = demoVal; return Running && demoId != null && demoId == id; }
+        static float suitT = -1; // the SUIT show: AIR, WATER and ENERGY run low and fill up, one after the other
+        public static bool Demo(string id, out float v)
+        {
+            v = demoVal;
+            if (Running && suitT >= 0) { int k = id == "AIR" ? 0 : id == "WATER" ? 1 : id == "ENERGY" ? 2 : -1; if (k >= 0) { v = BarShow(suitT - k * 0.5f); return true; } }
+            return Running && demoId != null && demoId == id;
+        }
+        static float BarShow(float st)
+        {   // low (red), then full again
+            float c = Mathf.Repeat(Mathf.Max(0, st), 6.5f);
+            if (c < 0.8f) return 0.8f; if (c < 2.6f) return Mathf.Lerp(0.8f, 0.12f, (c - 0.8f) / 1.8f);
+            if (c < 3.6f) return 0.12f; if (c < 4.8f) return Mathf.Lerp(0.12f, 1f, (c - 3.6f) / 1.2f); return 1f;
+        }
         public static bool Shows(string id) => Running && demoShow.Contains(id);
 
         public static IEnumerator Run()
@@ -137,7 +137,7 @@ namespace MissionMars
                     var prt = Find(hud, kv.Key); var c = kv.Value;
                     if (!prt || !prt.gameObject.activeInHierarchy) { c.color = new Color(0.01f, 0.02f, 0.04f, 0); continue; }
                     var r = ScreenRect(prt, root); c.rectTransform.anchoredPosition = r.position - new Vector2(4, 4); c.rectTransform.sizeDelta = r.size + new Vector2(8, 8);
-                    bool dark = cur > 0 && lit && prt != lit;
+                    bool dark = cur >= 0 && lit && prt != lit;
                     c.color = new Color(0.01f, 0.02f, 0.04f, Mathf.MoveTowards(c.color.a, dark ? 0.86f : 0, Time.unscaledDeltaTime * 3));
                 }
                 // the dotted arrow: from NOVA's side to the edge of the part, the dots flow toward it
@@ -220,6 +220,9 @@ namespace MissionMars
                         player.Teleport(player.transform.position, yaw0 + 360f * Tween.EaseInOut(u), pitch0);
                     }
                     break;
+                case Fx.Suit:
+                    suitT = st; if (st - dt < 3.6f && st >= 3.6f) Sfx.Play("powerup", 0.3f, 1.4f);
+                    break;
                 case Fx.Bar: // the bar runs low (red), then fills up again
                 {
                     float c = Mathf.Repeat(st, 6.5f), v;
@@ -251,7 +254,7 @@ namespace MissionMars
         /// <summary>A part is done: everything back to normal.</summary>
         static void EndFx(Step[] steps, int cur, Hud hud, RectTransform lit)
         {
-            demoId = null; demoShow.Clear();
+            demoId = null; demoShow.Clear(); suitT = -1;
             if (lit) lit.localScale = Vector3.one;
             if (cur < 0 || cur >= steps.Length) return;
             if (steps[cur].Fx == Fx.Bag) hud.RefreshHotbar(false);

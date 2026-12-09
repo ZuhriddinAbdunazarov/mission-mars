@@ -35,14 +35,14 @@ namespace MissionMars
         static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER", "HEAT SHIELD HUNTER", "HAPPY FACE EXPLORER" };
         // the REAL NASA DATA behind each mission (shown on its MISSION COMPLETE card)
         static readonly string[] NasaFacts = { "",
-            "REAL NASA DATA: the solar flare came from NASA DONKI. In May 2024 NASA Curiosity measured a storm on Mars like 30 chest X-rays.",
-            "REAL NASA DATA: MOXIE on NASA Perseverance really made oxygen from Mars air: 122 grams from 2021 to 2023.",
-            "REAL NASA DATA: NASA ice maps (SWIM) show ice in the top metres of the ground. NASA Phoenix dug it up in 2008.",
-            "REAL NASA DATA: NASA Veggie grew food on the Space Station. Mars gets only about 43% of the sunlight Earth gets.",
-            "REAL NASA DATA: dust cut NASA InSight solar power from about 5,000 to 500 Wh per sol and ended the mission in 2022.",
-            "REAL NASA DATA: NASA JPL Horizons shows Earth and Mars line up about every 26 months: your launch window.",
-            "REAL NASA DATA: in 2012 NASA's Curiosity rover found round pebbles from an old river in Gale crater: Mars once had flowing water.",
-            "REAL NASA DATA: NASA's Mars Global Surveyor photographed Galle, the 230 km wide 'Happy Face' crater." };
+            "REAL NASA DATA: the solar flares come from NASA DONKI.",
+            "REAL NASA DATA: MOXIE made 122 grams of oxygen on Mars.",
+            "REAL NASA DATA: NASA SWIM maps show ice under the ground.",
+            "REAL NASA DATA: NASA Veggie grew food on the Space Station.",
+            "REAL NASA DATA: dust ended NASA's InSight mission in 2022.",
+            "REAL NASA DATA: your launch window comes from NASA JPL Horizons.",
+            "REAL NASA DATA: Curiosity found pebbles from an old Mars river.",
+            "REAL NASA DATA: Mars Global Surveyor photographed the 'Happy Face' crater." };
 
         // ---- state ----
         public int Num { get; private set; }

@@ -70,6 +70,8 @@ namespace MissionMars
             if (dshot != null) { Application.runInBackground = true; StartCoroutine(DataShot(dshot)); }
             string tour = Arg("-tourshot");
             if (tour != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(TourShot(tour)); }
+            string oshot = Arg("-orbitshot");
+            if (oshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(OrbitShot(oshot)); }
             string ushot = Arg("-uishot");
             if (ushot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(UiShot(ushot)); }
             string shshot = Arg("-sheltershot");
@@ -644,6 +646,32 @@ namespace MissionMars
             Application.Quit();
         }
 
+        /// <summary>Test of the 360 look (hold right mouse): the camera goes all round the astronaut outside, in the shelter and in the mine.</summary>
+        IEnumerator OrbitShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; HudTour.AutoNext = true; NovaTalk.AutoNextDelay = 0.2f; // click through NOVA and the screen tour
+            { float t = 0, calm = 0; bool toured = false; // wait: the screen tour ran, then 2 quiet seconds
+              while (t < 150 && calm < 2f) { t += Time.unscaledDeltaTime; if (HudTour.Running) toured = true; bool quiet = toured && Game.Player && !Game.Player.Frozen && !UIState.Cinematic && !NovaTalk.Open && !HudTour.Running; calm = quiet ? calm + Time.unscaledDeltaTime : 0; yield return null; } }
+            var pl = Game.Player;
+            string[] spots = { "out", "mine", "shelter" };
+            foreach (var s0 in spots)
+            {
+                var s = (name: s0, at: Vector3.zero, yaw: 0f);
+                if (s0 == "out") pl.Teleport(MarsWorld.BunkerOutside, MarsWorld.BunkerOutsideYaw, 0);
+                if (s0 == "mine") { Game.Story.StartCoroutine("EnterMine"); yield return new WaitForSecondsRealtime(4f); NovaTalk.SkipAll = true; yield return new WaitForSecondsRealtime(0.5f); NovaTalk.SkipAll = false; }
+                if (s0 == "shelter") { MarsWorld.SetSurface(false); MarsWorld.Interior.SetActive(true); Game.Sky.Mode = SkyMode.Interior; MarsWorld.SetPower(1); Game.Sky.Apply(); pl.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw, 0); }
+                yield return new WaitForSecondsRealtime(1f);
+                yield return Shot(dir, s.name + "_0_firstperson", 0.5f);
+                PlayerController.FakeOrbit = true;
+                float[] yaws = { 0, 90, 180, 270 };
+                foreach (var y in yaws) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 15f; yield return Shot(dir, s.name + "_yaw" + (int)y, 0.6f); }
+                PlayerController.FakeOrbitYaw = 180; PlayerController.FakeOrbitPitch = 65f; yield return Shot(dir, s.name + "_high", 0.6f);
+                PlayerController.FakeOrbit = false; yield return Shot(dir, s.name + "_back", 0.8f);
+            }
+            Application.Quit();
+        }
+
         IEnumerator UiShot(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -927,7 +955,7 @@ namespace MissionMars
             int big = 0; foreach (var tr in FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (tr.name.Contains("SF_Rocks")) big++;
             Debug.Log("FEAT bigrocks " + big);
             yield return Shot(dir, "f_hud", 0.5f);
-            if (hud) { hud.Say("This is PERSEVERANCE, a real NASA rover on Mars since 2021. It is slow: only 4 cm a second! Its MOXIE machine made oxygen from Mars air."); yield return Shot(dir, "f_nova_box", 1.5f); }
+            if (hud) { hud.Say("This is PERSEVERANCE, a real NASA rover on Mars since 2021!"); yield return Shot(dir, "f_nova_box", 1.5f); }
             if (Computers.I) { Computers.I.OpenPower(); yield return Shot(dir, "f_planner", 1.2f); Computers.I.Close(); yield return new WaitForSeconds(0.5f); }
             var scr = FindAnyObjectByType<Screens>();
             if (scr) { scr.ShowControls(true); yield return Shot(dir, "f_controls", 1.0f); scr.ShowControls(false); yield return new WaitForSeconds(0.5f); }

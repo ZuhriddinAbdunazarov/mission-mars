@@ -92,7 +92,7 @@ namespace MissionMars
             wrong++; typed = ""; Show();
             Sfx.Play("alarm", 0.4f, 1.4f); StartCoroutine(Flash());
             help.text = wrong >= 3 ? "Look at the yellow note: the code is 1 1 2 2" : "Wrong code. Look at the end of your Handbook!";
-            if (wrong == 3 && Game.Hud) Game.Hud.Say("The code is at the END of your Junior Astronaut Handbook: 1, 1, 2, 2!", 5);
+            if (wrong == 3 && Game.Hud) Game.Hud.Say("The code is in your Handbook: 1, 1, 2, 2!", 5);
         }
 
         IEnumerator Flash()

@@ -59,8 +59,8 @@ namespace MissionMars
         IEnumerator ChiliFact(Hud hud)
         {
             yield return new WaitForSeconds(1.2f);
-            yield return hud.SayWait("Why CHILI? In space, food tastes plain! Without gravity, body fluids move up into the head, so astronauts get a stuffy nose, like a cold. Less smell means less taste.", 7);
-            yield return hud.SayWait("So astronauts love SPICY food: the hot feeling of chili still comes through. In 2021 astronauts on the Space Station grew real Hatch chile peppers and made TACOS with them!", 7);
+            yield return hud.SayWait("Why CHILI? In space, a stuffy nose makes food taste plain!", 7);
+            yield return hud.SayWait("Astronauts grew real chili peppers in space and made TACOS!", 7);
         }
         /// <summary>One go of picking on a bed: a third of the plants come out, potatoes go into the bag.</summary>
         void Pick(int bed)
@@ -89,7 +89,7 @@ namespace MissionMars
                 state = 1; pump.enabled = false; sown[0] = sown[1] = false;
                 foreach (var b in beds) { b.enabled = modelMode; b.Verb = "Plant seeds in"; }
                 if (!modelMode) { foreach (var b in beds) b.enabled = false; pump.enabled = true; }
-                hud.Say($"All picked: {Game.Suit.CountOf("POTATO")} potatoes and {Game.Suit.CountOf("CHILI")} chili peppers! Raw potatoes are not tasty. Take them to the MARS KITCHEN in the shelter and COOK them. Chili you can eat right away.", 6);
+                hud.Say($"Picked {Game.Suit.CountOf("POTATO")} potatoes, {Game.Suit.CountOf("CHILI")} chilis! COOK them in the shelter kitchen.", 6);
             }
         }
         public Vector3 TargetPos()
@@ -340,14 +340,14 @@ namespace MissionMars
         /// <summary>Called by the story each time the player walks in.</summary>
         public IEnumerator OnEnter(Hud hud)
         {
-            if(Game.ExploreBase){hud.Say("The grow beds need power and water. Load ice at the melt system, then use the pump.");yield break;}
+            if(Game.ExploreBase){hud.Say("The beds need power and water. Bring ice, then use the pump.");yield break;}
             Objective(hud);
             if (told) yield break;
             told = true;
-            yield return hud.SayWait("Welcome to the PLANTATION! Plants need LIGHT, WATER and good SOIL. On Mars all three are hard to get!", 4);
-            yield return hud.SayWait("LIGHT: this room is under 2 metres of Mars soil to block radiation, so no sunlight comes in. Pink LED GROW LIGHTS give the plants light.", 5);
-            yield return hud.SayWait("SOIL: Mars dirt has a salt called perchlorate that is bad for plants and people, so astronauts WASH it first.", 5);
-            yield return hud.SayWait("WATER: we melt Mars ice. And the plants give back FOOD and OXYGEN. Let's grow POTATOES on one side and CHILI PEPPERS on the other!", 5);
+            yield return hud.SayWait("Welcome to the PLANTATION! Plants need LIGHT, WATER and SOIL.", 4);
+            yield return hud.SayWait("No sunlight down here, so pink LED lamps give the LIGHT.", 5);
+            yield return hud.SayWait("Mars soil has a harmful salt, so we WASH it first.", 5);
+            yield return hud.SayWait("WATER comes from Mars ice. Let's grow POTATOES and CHILI PEPPERS!", 5);
         }
 
         void Objective(Hud hud)
@@ -377,13 +377,13 @@ namespace MissionMars
                     foreach (var b in beds) b.Verb = "Harvest";
                     pump.enabled = true; foreach (var b in beds) b.enabled = false;
                     Objective(hud);
-                    hud.Say("Seeds planted! Now they need WATER. Turn on the WATER PUMP at the back.", 4);
+                    hud.Say("Seeds planted! Now turn on the WATER PUMP at the back.", 4);
                     break;
                 case 1: // water
                     state = 2; pump.enabled = false; Sfx.Play("powerup", 0.5f);
                     waterMat.SetColor("_BaseColor", new Color(0.25f, 0.6f, 1f)); waterMat.SetFloat("_Smoothness", 0.95f);
                     Objective(hud);
-                    yield return hud.SayWait("Water from melted Mars ice flows to the plants. Now watch them grow in the sunlight!", 3);
+                    yield return hud.SayWait("Water flows to the plants. Now watch them grow!", 3);
                     for (int stage = 1; stage <= 2; stage++)
                     {
                         yield return new WaitForSeconds(4f);
@@ -412,8 +412,8 @@ namespace MissionMars
                     hud.Toast("YUM! FRESH MARS POTATOES", "Food gives you energy. Life support +40", "food", HC.Green);
                     AstroPass.Award("farm", "Grew your own food", 3); Ate?.Invoke();
                     Objective(hud);
-                    yield return hud.SayWait("Real fact: in 2015 astronauts on the Space Station ate lettuce they grew in NASA's Veggie garden, under the same pink LED lights!", 5);
-                    yield return hud.SayWait("And in 2017 scientists in Peru grew potatoes in a box that copied Mars conditions. Potatoes could really feed astronauts on Mars!", 5);
+                    yield return hud.SayWait("In 2015, space astronauts ate lettuce grown under pink LED lights!", 5);
+                    yield return hud.SayWait("Scientists grew potatoes in Mars-like soil. They could feed astronauts!", 5);
                     break;
             }
         }
@@ -471,7 +471,7 @@ namespace MissionMars
             switch (state)
             {
                 case 0: // LED grow lights on
-                    if (!HasPower()) { hud.Say("No power! The LED lamps need electricity. Lay a CABLE from the solar JUNCTION BOX to the PLANTATION socket outside.", 5); Sfx.Play("error", 0.5f); yield break; }
+                    if (!HasPower()) { hud.Say("No power! Lay a CABLE to the PLANTATION socket outside.", 5); Sfx.Play("error", 0.5f); yield break; }
                     if (calibrating) yield break;
                     if (BeforeLights != null && !lightsCalibrated) { calibrating = true; yield return BeforeLights(); calibrating = false; lightsCalibrated = true; }
                     state = 1; ledSwitch.enabled = false; pump.enabled = false; Sfx.Play("powerup", 0.6f);
@@ -480,12 +480,12 @@ namespace MissionMars
                     sown[0] = sown[1] = false;
                     foreach (var b in beds) { b.enabled = true; b.Verb = "Plant seeds in"; }
                     Objective(hud);
-                    hud.Say("Pink LED light! Plants use mostly RED and BLUE light, so that is all we give them. Now PLANT: press E on the POTATO bed and on the CHILI bed.", 5);
+                    hud.Say("Plants love RED and BLUE light! Press E on both beds.", 5);
                     break;
                 case 1: // water
                     state = 2; pump.enabled = false; Sfx.Play("powerup", 0.5f, 0.8f);
                     Objective(hud);
-                    yield return hud.SayWait("Water from melted Mars ice flows through the channels to every plant. Now they grow!", 3);
+                    yield return hud.SayWait("Melted Mars ice waters every plant. Now they grow!", 3);
                     float[] size = { 0.4f, 0.72f, 1f };
                     for (int g = 1; g <= 3; g++)
                     {
@@ -503,7 +503,7 @@ namespace MissionMars
                     picked[0] = picked[1] = 0;
                     state = 3; foreach (var b in beds) { b.enabled = true; b.Verb = $"Harvest (1 of {PicksPerBed})"; }
                     Objective(hud);
-                    hud.Say("Ready! Press E on the POTATO bed 3 times, then on the CHILI bed 3 times.", 5);
+                    hud.Say("Ready! Press E 3 times on each bed.", 5);
                     break;
                 case 3: // harvest happens bed by bed (Pick)
                     break;
@@ -514,8 +514,8 @@ namespace MissionMars
                     hud.Toast("YUM! FRESH MARS POTATOES", "Food gives you energy. Life support +40", "food", HC.Green);
                     AstroPass.Award("farm", "Grew your own food", 3); Ate?.Invoke();
                     Objective(hud);
-                    yield return hud.SayWait("Real fact: in 2015 astronauts on the Space Station ate lettuce they grew in NASA's Veggie garden, under pink LED lights!", 5);
-                    yield return hud.SayWait("And in 2017 scientists in Peru grew potatoes in a box that copied Mars conditions. Potatoes could really feed astronauts!", 5);
+                    yield return hud.SayWait("In 2015, space astronauts ate lettuce grown under pink LED lights!", 5);
+                    yield return hud.SayWait("Scientists grew potatoes in Mars-like soil. They could feed astronauts!", 5);
                     break;
             }
         }
@@ -591,7 +591,7 @@ namespace MissionMars
             }
             yield return new WaitForSeconds(0.6f);
             hud.Toast(chili ? "CHILI SEEDS PLANTED" : "SEED POTATOES PLANTED", chili ? "Tiny chili seeds go 1 cm deep into the soil." : "Farmers plant small pieces of potato: every piece grows a new plant!", chili ? "chili" : "food", HC.Green);
-            if (sown[0] && sown[1]) { pump.enabled = true; Objective(hud); hud.Say("Both beds are planted! Now turn on the WATER PUMP at the big tank.", 4); }
+            if (sown[0] && sown[1]) { pump.enabled = true; Objective(hud); hud.Say("Both beds planted! Turn on the WATER PUMP at the tank.", 4); }
             else hud.Say(chili ? "Now plant the POTATO bed too!" : "Now plant the CHILI bed too!", 3);
         }
         IEnumerator DropSeed(Transform s, Transform p)

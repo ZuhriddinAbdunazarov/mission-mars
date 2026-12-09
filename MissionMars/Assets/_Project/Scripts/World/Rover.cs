@@ -194,9 +194,9 @@ namespace MissionMars
             // the battery: faster = more power used. Empty: only a slow crawl on the emergency reserve.
             Battery = Mathf.Max(0f, Battery - (0.02f + 0.55f * Mathf.Abs(speed) / MaxSpeed) * dt);
             if (Battery <= 0f) max = Mathf.Min(MaxSpeed, 3f) * Mathf.Lerp(1f, 0.55f, dust); // crawl on the reserve (no turbo): slow, but you are never stuck
-            if (Battery < 25f && !lowSaid && Game.Hud) { lowSaid = true; Game.Hud.Warn("ROVER BATTERY LOW", 4, false); Game.Hud.Say(ChargePad.Powered ? "The rover battery is low! Follow the green CHARGING PAD marker and park on the pad by the solar panels." : "The rover battery is low! The charger has no power yet, so drive back home slowly.", 6); }
+            if (Battery < 25f && !lowSaid && Game.Hud) { lowSaid = true; Game.Hud.Warn("ROVER BATTERY LOW", 4, false); Game.Hud.Say(ChargePad.Powered ? "Low battery! Follow the green marker to the CHARGING PAD." : "Low battery! Drive back home slowly.", 6); }
             if (Battery > 40f) lowSaid = false;
-            if (Battery <= 0f && !emptySaid && Game.Hud) { emptySaid = true; Game.Hud.Warn("ROVER BATTERY EMPTY", 4); Game.Hud.Say(ChargePad.Powered ? "Battery empty! The emergency reserve lets us crawl slowly. Crawl onto the green CHARGING PAD and stop: it charges by itself." : "Battery empty! We can only crawl slowly. The charger needs its cable first (mission 2). Crawl home slowly!", 6); }
+            if (Battery <= 0f && !emptySaid && Game.Hud) { emptySaid = true; Game.Hud.Warn("ROVER BATTERY EMPTY", 4); Game.Hud.Say(ChargePad.Powered ? "Battery empty! Crawl slowly onto the green CHARGING PAD." : "Battery empty! We can only crawl home slowly.", 6); }
             if (Battery > 5f) emptySaid = false;
             float target = th > 0 ? max : th < 0 ? -max * 0.45f : 0;
             float rate = Mathf.Abs(target) > Mathf.Abs(speed) ? 6f : 11f;

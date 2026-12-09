@@ -143,7 +143,7 @@ namespace MissionMars
             if (!toldPower && dist < 14f && Time.timeSinceLevelLoad > 90f && Game.Hud)
             {
                 nearT += dt;
-                if (nearT > 1.5f) { toldPower = true; Game.Hud.Say("Our lander gets its power from SUNLIGHT with its two solar wings: lots at noon, less when they are dusty, none at night. Look at the meter above it!", 7); }
+                if (nearT > 1.5f) { toldPower = true; Game.Hud.Say("The lander's solar wings make power from SUNLIGHT. See the meter!", 7); }
             }
         }
 
@@ -152,7 +152,7 @@ namespace MissionMars
             yield return new WaitForSeconds(6f);
             if (toldDust || !Game.Hud) yield break;
             toldDust = true;
-            Game.Hud.Say("The storm left red dust on our lander's solar wings, so its power went down! NASA's InSight lander stopped working because of dust like this. Go to the lander and press E at a wing to brush it clean.", 9);
+            Game.Hud.Say("Dust covers the lander's wings! Press E at a wing to clean.", 9);
         }
 
         /// <summary>Brush one wing clean: the brush sweeps along the wing in 3 rows, the dust puffs off.</summary>

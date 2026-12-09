@@ -58,7 +58,7 @@ namespace MissionMars
             if (show && !wayOutSaid && !busy && !hud.Talking && !UIState.Modal)
             {
                 wayOutSaid = true;
-                hud.Say("To leave the crater, go to its LOW WEST side: follow the WAY OUT marker. Stuck? Press H and I pull you out!", 6);
+                hud.Say("Follow the WAY OUT marker. Stuck? Press H and I'll pull you!", 6);
             }
             if (!show && wayOutSaid && !InHappyCrater()) wayOutSaid = false;
         }
@@ -78,7 +78,7 @@ namespace MissionMars
             UIState.Cinematic = false; UIState.Refresh();
             yield return Cinema.I.FromBlack(0.6f);
             busy = false; rescuing = false;
-            hud.Say("Hup! NOVA pulled you out of the crater. The easy way in and out is the LOW WEST side of the rim.", 5);
+            hud.Say("Hup! I pulled you out. Use the LOW WEST side next time.", 5);
         }
 
         // ------------------------------------------------------------------ side missions
@@ -161,11 +161,11 @@ namespace MissionMars
             }
             var wp = hud.AddWaypoint("SPOTTED ROCK", () => at + Vector3.up * 2f, col);
             hud.Toast("SIDE MISSION: THE SPOTTED ROCK", "Scan the strange rock, then tell Earth by radio.", "science", HC.Amber);
-            yield return hud.SayWait("Commander, look! My camera found a rock with strange SPOTS, like a leopard. Let's scan it and tell Earth!", 6);
+            yield return hud.SayWait("Look! A rock with leopard SPOTS! Let's scan it and tell Earth!", 6);
             float hintT = Time.time + 75f;
             while (!taken)
             {
-                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("The SPOTTED ROCK is waiting! Follow the purple marker, get out of the rover and HOLD E to scan it.", 5); }
+                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Follow the purple marker to the SPOTTED ROCK. HOLD E to scan.", 5); }
                 yield return null;
             }
             while (busy) yield return null;
@@ -173,12 +173,12 @@ namespace MissionMars
             hud.Toast("LASER SCAN: SPOTTED ROCK", "Little pale rings with dark edges. Earth must see this!", "science", col);
             Computers.PendingReport = "We found a rock with leopard spots near the base!";
             Computers.PendingReply = "WOW! In 2024 NASA's Perseverance rover found spots like these on a rock called CHEYAVA FALLS. On Earth, tiny living things can make spots like that. Maybe a sign of very old life! Keep it safe.";
-            yield return hud.SayWait("Now we tell Earth! Go into the SHELTER, press E on the RADIO TO EARTH and press SEND REPORT.", 6);
+            yield return hud.SayWait("Now tell Earth! Use the RADIO TO EARTH in the shelter.", 6);
             yield return WaitForEarth("Earth is waiting for our news! Go to the RADIO TO EARTH in the shelter and press SEND REPORT.");
             SideDone |= 1;
             AstroPass.Award("side_radio", "Reported a discovery to Earth", 2);
             hud.Toast("SIDE MISSION DONE!", "Earth got your report. Real scientists do exactly this!", "check", HC.Green);
-            yield return hud.SayWait("Did you notice? Earth's answer took a while. Radio is as fast as light, but Mars is SO far: a message needs 3 to 22 minutes each way!", 6);
+            yield return hud.SayWait("Earth's answer was slow: radio needs up to 22 minutes!", 6);
         }
 
         // ---- 2. WEATHER: a dust storm is coming
@@ -186,18 +186,18 @@ namespace MissionMars
         {
             Computers.StormForecast = true;
             hud.Toast("SIDE MISSION: A DUST STORM IS COMING", "Read the forecast at the WEATHER COMPUTER.", "dust", HC.Amber);
-            yield return hud.SayWait("Beep beep! A weather satellite sees a big DUST STORM. Let's read the forecast on the WEATHER COMPUTER in the shelter!", 6);
+            yield return hud.SayWait("Beep beep! A DUST STORM is coming! Check the WEATHER COMPUTER.", 6);
             bool read = false; System.Action a = () => read = true; Computers.WeatherOpened += a;
             var wp = hud.AddWaypoint("WEATHER COMPUTER", InShelter(() => MarsWorld.WeatherComputer ? MarsWorld.WeatherComputer.transform.position : MarsWorld.InteriorSpawn), HC.Amber);
             float hintT = Time.time + 75f;
             while (!read)
             {
-                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Go into the SHELTER and press E on the WEATHER COMPUTER to read the forecast.", 5); }
+                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Press E on the WEATHER COMPUTER in the SHELTER.", 5); }
                 yield return null;
             }
             Computers.WeatherOpened -= a; hud.RemoveWaypoint(wp);
             while (UIState.Modal) yield return null;
-            yield return hud.SayWait("The forecast says: DUST STORM IN 2 SOLS! Dust hides the Sun, so the solar panels will make almost no power. Let's get ready!", 6);
+            yield return hud.SayWait("DUST STORM IN 2 SOLS! No sun, no power. Let's get ready!", 6);
             // a. fill the rover battery while the Sun still shines
             var rv = MarsWorld.TheRover; var pad = ChargePad.I;
             if (rv && rv.Battery < 80f)
@@ -207,7 +207,7 @@ namespace MissionMars
                 hintT = Time.time + 60f;
                 while (rv.Battery < 80f)
                 {
-                    if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Drive the rover onto the green CHARGING PAD and stop: it charges by itself. Wait for 80%.", 5); }
+                    if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Park the rover on the green CHARGING PAD. Wait for 80%.", 5); }
                     yield return null;
                 }
                 hud.RemoveWaypoint(wpC);
@@ -221,7 +221,7 @@ namespace MissionMars
             hintT = Time.time + 60f;
             while (!shut)
             {
-                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Go to the PLANTATION and press E on the yellow STORM SHUTTERS lever, so dust stays out of the air vents.", 5); }
+                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Press E on the yellow STORM SHUTTERS lever at the PLANTATION.", 5); }
                 yield return null;
             }
             hud.RemoveWaypoint(wpS);
@@ -229,7 +229,7 @@ namespace MissionMars
             SideDone |= 2;
             AstroPass.Award("side_storm", "Got the base ready for a dust storm", 2);
             hud.Toast("SIDE MISSION DONE!", "The base is ready for the dust storm.", "check", HC.Green);
-            yield return hud.SayWait("Ready for the storm! Real fact: in 2018 a dust storm covered ALL of Mars. NASA's Opportunity rover could not charge its batteries and went to sleep forever. Being ready saves missions!", 8);
+            yield return hud.SayWait("Ready for the storm! Being ready saves missions!", 8);
         }
         GameObject StormShutterLever(System.Action closed)
         {
@@ -261,14 +261,14 @@ namespace MissionMars
         {
             Computers.SeekWindow = true;
             hud.Toast("SIDE MISSION: WHEN CAN SUPPLIES COME?", "Find the next launch window on the NAVIGATION computer.", "rocket", HC.Amber);
-            yield return hud.SayWait("Earth wants to send us a supply rocket! But rockets can only fly when Earth and Mars are close. Let's find that day on the NAVIGATION computer.", 7);
+            yield return hud.SayWait("Earth sends a supply rocket! Find the launch day on NAVIGATION.", 7);
             bool found = false; System.DateTime when = default;
             System.Action<System.DateTime> f = d => { found = true; when = d; }; Computers.WindowFound += f;
             var wp = hud.AddWaypoint("NAVIGATION", InShelter(() => MarsWorld.NavComputer ? MarsWorld.NavComputer.transform.position : MarsWorld.InteriorSpawn), HC.Amber);
             float hintT = Time.time + 75f;
             while (!found)
             {
-                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("Go into the SHELTER, press E on the NAVIGATION computer and press FAST FORWARD. Watch Earth catch up with Mars!", 5); }
+                if (Time.time > hintT && SideCalm()) { hintT = Time.time + 75f; hud.Say("On the NAVIGATION computer, press FAST FORWARD. Watch Earth move!", 5); }
                 yield return null;
             }
             Computers.WindowFound -= f; hud.RemoveWaypoint(wp);
@@ -276,7 +276,7 @@ namespace MissionMars
             string day = when.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
             Computers.PendingReport = $"The next launch window is {day}. Please send supplies!";
             Computers.PendingReply = "Thank you, navigator! A supply rocket will launch in that window. It reaches Mars about 7 months later.";
-            yield return hud.SayWait("You found it! Earth is faster and catches up with Mars only about every 26 months. Now press SEND REPORT on the RADIO TO EARTH: the computer has the radio button too!", 7);
+            yield return hud.SayWait("You found it! Now press SEND REPORT to tell Earth.", 7);
             yield return WaitForEarth("Send the launch window date to Earth: RADIO TO EARTH in the shelter, then SEND REPORT.");
             SideDone |= 4;
             AstroPass.Award("side_nav", "Found the next launch window", 2);

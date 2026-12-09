@@ -122,9 +122,9 @@ namespace MissionMars
 
         void TakePlug()
         {
-            if (!Powered) { if (Game.Hud) Game.Hud.Say("The charger has no power yet! In mission 2 you lay a CABLE from our OLD LANDER to the ROVER CHARGER socket. After that you can charge any time.", 6); Sfx.Play("error", 0.5f); return; }
+            if (!Powered) { if (Game.Hud) Game.Hud.Say("No power yet! Lay a CABLE from the OLD LANDER first.", 6); Sfx.Play("error", 0.5f); return; }
             // no carrying: the cable plugs in by itself when the rover stops on the pad
-            if (Game.Hud) Game.Hud.Say("Easy! Just DRIVE the rover onto this green pad and stop. The cable plugs in by itself and charging starts.", 5);
+            if (Game.Hud) Game.Hud.Say("Easy! DRIVE the rover onto this green pad and stop.", 5);
             Sfx.Play("click", 0.7f, 0.8f);
         }
         void UsePort()
@@ -132,7 +132,7 @@ namespace MissionMars
             var rv = MarsWorld.TheRover; if (!rv) return;
             if (plugAt == PlugAt.Rover) { Unplug("Unplugged."); return; }
             if (plugAt != PlugAt.Hand) return;
-            if (Vector3.Distance(plug.position, port.position) > CordLen - 1f) { if (Game.Hud) Game.Hud.Say("The cable is too short! Park the rover on the CHARGING PAD first.", 4); return; }
+            if (Vector3.Distance(plug.position, port.position) > CordLen - 1f) { if (Game.Hud) Game.Hud.Say("Too short! Park the rover on the CHARGING PAD first.", 4); return; }
             LeaveHand(); plugAt = PlugAt.Rover; Sfx.Play("build", 0.6f); Sfx.Play("powerup", 0.45f, 1.5f);
             if (Game.Hud) Game.Hud.Toast("CHARGER PLUGGED IN", "Power from the lander's solar wings flows into the rover battery.", "power", HC.Green);
         }
@@ -160,7 +160,7 @@ namespace MissionMars
                 LeaveHand(); plugAt = PlugAt.Rover; Sfx.Play("build", 0.6f); Sfx.Play("powerup", 0.45f, 1.5f);
                 if (Game.Hud && rv.Battery < 99.9f) Game.Hud.Toast("CHARGER PLUGGED IN", "The rover is parked on the pad: the lander's solar wings fill its battery.", "power", HC.Green);
             }
-            if (parked && !Powered && !noPowerSaid && Game.Hud) { noPowerSaid = true; Game.Hud.Say("The charger has no power yet! Lay a CABLE from our OLD LANDER's power box to the ROVER CHARGER socket (mission 2). Then just park here to charge.", 6); Sfx.Play("error", 0.5f); }
+            if (parked && !Powered && !noPowerSaid && Game.Hud) { noPowerSaid = true; Game.Hud.Say("No power yet! Lay a CABLE from the OLD LANDER first.", 6); Sfx.Play("error", 0.5f); }
             if (!OnDeck(rv.transform.position)) noPowerSaid = false;
             if (plugAt == PlugAt.Rover && (!OnDeck(rv.transform.position) || Vector3.Distance(plug.position, port.position) > CordLen))
                 Unplug(rv.Battery < 99.9f ? "Unplugged: you drove off the charging pad." : "");
@@ -174,7 +174,7 @@ namespace MissionMars
             if (blocked && !blockSaid && Game.Hud && !Game.Hud.Talking)
             {
                 blockSaid = true; Sfx.Play("error", 0.5f);
-                Game.Hud.Say(wingsFolded ? "The rover can't charge now: the lander folded its solar wings to hide from the dust storm. Wait until the storm is over!"
+                Game.Hud.Say(wingsFolded ? "No charging in the dust storm. Wait until it's over!"
                     : "Oh no! The dust storm covered our LANDER's solar wings with dust, so the rover can't charge. Go to the lander and press E at each wing to brush it clean!", 8);
             }
             if (!blocked) blockSaid = false;
@@ -192,7 +192,7 @@ namespace MissionMars
                 if (!factSaid && Game.Hud && !Game.Hud.Talking)
                 {
                     factSaid = true;
-                    Game.Hud.Say("Charging! The power comes from our OLD LANDER's solar wings. Mars gets less than half the sunlight Earth gets, so filling the rover's 20 kWh battery really takes many hours. We speed it up!", 7);
+                    Game.Hud.Say("Charging from the OLD LANDER's solar wings! We speed it up.", 7);
                 }
             }
             // the orange cord: from the holder to your hand, or to the rover's charge port (it sags down toward the ground)

@@ -106,7 +106,7 @@ namespace MissionMars
             var w = NasaApi.I ? NasaApi.I.LastSol : null;
             string weather = w != null ? $" Tonight: {w.tempMinC:0} °C (NASA InSight)." : "";
             RobotNPC.Tell("Perseverance rover",
-                "This is PERSEVERANCE, a real NASA rover on Mars since 2021. It is slow: only 4 cm a second! Its MOXIE machine made oxygen from Mars air." + weather,
+                "This is PERSEVERANCE, a real NASA rover on Mars since 2021!" + weather,
                 "percy", "Met the Perseverance rover");
         }
 
@@ -158,7 +158,7 @@ namespace MissionMars
             foreach (var x in GetComponentsInChildren<Transform>(true))
                 if (x.name.StartsWith("rotors")) { rotors.Add(x); rotor0.Add(x.localRotation); } // the upper and the lower rotor
             RobotNPC.AddUse(gameObject, "INGENUITY", () => RobotNPC.Tell("Ingenuity helicopter",
-                "This is INGENUITY, the first helicopter on another planet! Its blades spin 2,500 times a minute. It flew 72 times on Mars.",
+                "This is INGENUITY, the first helicopter on another planet!",
                 "ingenuity", "Met the Ingenuity helicopter"));
         }
 

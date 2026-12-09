@@ -20,33 +20,33 @@ namespace MissionMars
         {
             new[] { // Engine Nozzle (book: "Parts of a Rocket" + "How to Build a Rocket")
                 new Puzzle("What does the ENGINE NOZZLE do?", new[]{ "Pushes gas DOWN, rocket goes UP", "Keeps the astronauts warm", "Stores food", "Talks to Earth" }, 0,
-                    "Look at the bottom of a rocket during launch: fire comes out!", "Hot gas shoots down out of the nozzle, and that pushes the rocket up. Push down, go up!"),
+                    "Look at the bottom of a rocket during launch: fire comes out!", "Hot gas shoots DOWN out of the nozzle. Push down, go up!"),
                 new Puzzle("Where do the ENGINES go on a rocket?", new[]{ "On the top", "At the bottom", "In the middle", "On the side door" }, 1,
-                    "Fire comes out of the engines. Where does the fire come out?", "Engines always go at the BOTTOM. That's step 1 of building a rocket."),
+                    "Fire comes out of the engines. Where does the fire come out?", "Engines always go at the BOTTOM. That's step 1!"),
                 new Puzzle("A rocket flies like a balloon when you let it go. Why?", new[]{ "Air rushes out the back and pushes it forward", "Balloons are magic", "The wind blows it", "It is very light" }, 0,
-                    "Look at page 6 of the book: Push Down, Go Up!", "Gas rushes out one way, and the rocket goes the other way. Scientists call it Newton's Third Law."),
+                    "Look at page 6 of the book: Push Down, Go Up!", "Gas goes one way, the rocket goes the other: Newton's Third Law!"),
                 new Puzzle("Rockets are built…", new[]{ "From the top down", "From the bottom up", "Lying on the side", "In any order" }, 1,
-                    "Like a tower of blocks!", "Rockets are built from the bottom up: engines first, then fuel, then the computer on top."),
+                    "Like a tower of blocks!", "Bottom up: engines first, then fuel, then the computer on top."),
             },
             new[] { // Fuel Pump
                 new Puzzle("What does the FUEL PUMP of a rocket engine do?", new[]{ "Turns on the lights", "Pushes LOTS of fuel into the engine, very fast", "Makes oxygen", "Steers the rocket" }, 1,
-                    "A big engine is very thirsty!", "A rocket turbopump pushes tonnes of fuel into the engine every second. It is spun by a small turbine, as powerful as many car engines."),
+                    "A big engine is very thirsty!", "The pump pushes TONNES of fuel into the engine every second!"),
                 new Puzzle("Which machine makes OXYGEN from Mars air?", new[]{ "MOXIE", "The fuel tank", "The radio", "The parachute" }, 0,
-                    "It's the machine you carried into the bunker!", "MOXIE turns Mars air (carbon dioxide) into oxygen. NASA tested it on the Perseverance rover!"),
+                    "It's the machine you carried into the bunker!", "MOXIE turns Mars air into oxygen. NASA tested it on Mars!"),
                 new Puzzle("What is Mars air mostly made of?", new[]{ "Oxygen", "Carbon dioxide", "Helium", "Water" }, 1,
-                    "It is the gas we breathe OUT.", "Mars air is about 95% carbon dioxide. We can't breathe it, so we need MOXIE."),
+                    "It is the gas we breathe OUT.", "Mars air is 95% carbon dioxide. We can't breathe it!"),
                 new Puzzle("Where can astronauts find water on Mars?", new[]{ "In rivers", "From rain", "Ice under the ground", "In the oceans" }, 2,
-                    "NASA's orbiters found it with radar.", "Mars has lots of ice hidden under the ground. We melt it into drinking water."),
+                    "NASA's orbiters found it with radar.", "Mars has ice under the ground. We melt it into water."),
             },
             new[] { // Flight Computer
                 new Puzzle("The FLIGHT COMPUTER is like the rocket's…", new[]{ "Legs", "Lunchbox", "Brain", "Wheels" }, 2,
-                    "Which part of YOU thinks and decides?", "The flight computer is the rocket's brain. It steers and decides when to turn the engines on."),
+                    "Which part of YOU thinks and decides?", "The flight computer is the rocket's BRAIN. It steers the rocket."),
                 new Puzzle("How often do Earth and Mars line up for the trip home?", new[]{ "Every day", "Every week", "About every 2 years", "Never" }, 2,
-                    "Look at the timer on top of the bunker!", "Earth and Mars line up about every 26 months. That's the 2-year timer above your base."),
+                    "Look at the timer on top of the bunker!", "Earth and Mars line up about every 26 months."),
                 new Puzzle("What do we call one day on Mars?", new[]{ "A moon", "A sol", "An orbit", "A week" }, 1,
-                    "It sounds like the Latin word for Sun.", "A sol is 24 hours and 39 minutes, a little longer than an Earth day."),
+                    "It sounds like the Latin word for Sun.", "A sol is 24 hours 39 minutes: a bit longer than ours."),
                 new Puzzle("How long does a radio message take from Mars to Earth?", new[]{ "1 second", "3 to 22 minutes", "1 whole day", "1 year" }, 1,
-                    "Mars is VERY far away. Look at page 4.", "Radio is super fast, but Mars is so far away that a message takes 3 to 22 minutes."),
+                    "Mars is VERY far away. Look at page 4.", "Mars is SO far: a radio message takes 3 to 22 minutes."),
             },
         };
     }
@@ -173,7 +173,7 @@ namespace MissionMars
 
             // ---------------- CONTROLS ----------------
             controls = Layer("Controls", true);
-            string[,] rows = { { "W A S D", "Walk" }, { "MOUSE", "Look around (arrow keys turn too)" }, { "SHIFT", "Tap: run (tap again: walk)" }, { "SPACE", "Jump: 2 seconds in the air (Mars gravity is 38%)" }, { "E", "Use / pick up / close a card" }, { "V", "See your astronaut (back view)" }, { "WHEEL", "Zoom in the back view" }, { "1 – 6", "Choose an item in your bag" }, { "F / RIGHT MOUSE", "Eat the food in your bag" }, { "C", "Open your NASA card album" }, { "H", "Stuck? NOVA helps" }, { "ENTER", "Skip NOVA's message" }, { "HOLD SPACE", "Skip a film" }, { "ESC", "Pause" } };
+            string[,] rows = { { "W A S D", "Walk" }, { "MOUSE", "Look around (arrow keys turn too)" }, { "SHIFT", "Tap: run (tap again: walk)" }, { "SPACE", "Jump: 2 seconds in the air (Mars gravity is 38%)" }, { "E", "Use / pick up / close a card" }, { "V", "See your astronaut (back view)" }, { "HOLD RIGHT MOUSE", "Look all around you (360°)" }, { "WHEEL", "Zoom in the back view" }, { "1 – 6", "Choose an item in your bag" }, { "F / RIGHT CLICK", "Eat the food in your bag" }, { "C", "Open your NASA card album" }, { "H", "Stuck? NOVA helps" }, { "ENTER", "Skip NOVA's message" }, { "HOLD SPACE", "Skip a film" }, { "ESC", "Pause" } };
             int nRows = rows.GetLength(0); const float RowH = 50;
             var cc = Card(controls.transform, new Vector2(1060, 130 + nRows * RowH + 110), HC.Cyan);
             cc.color = new Color(0.02f, 0.035f, 0.05f, 1f); // solid: the pause menu never shows through

@@ -64,7 +64,7 @@ namespace MissionMars
             if (!brushTaught)
             {
                 brushTaught = true;
-                hud.Say("HOLD the MOUSE BUTTON (or E) and move the mouse over the panel, like sweeping with a broom. Brush the dust DOWN: it slides off the low edge!", 7);
+                hud.Say("HOLD the MOUSE BUTTON and sweep the dust DOWN, like a broom!", 7);
             }
             float t = 0, lastSign = 1, puff = 0; PanelDust last = null;
             while (!panelsClean)
