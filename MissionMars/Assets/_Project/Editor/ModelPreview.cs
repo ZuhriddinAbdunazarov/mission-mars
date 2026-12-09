@@ -81,5 +81,40 @@ namespace MissionMars.EditorTools
             }
             EditorApplication.Exit(0);
         }
+
+        /// <summary>Pictures of many models in one go: -previewModels "Paid/Models/A,Paid/Models/B" -previewOut C:/path
+        /// (a 3/4 view and a top view of each, plus sizes in info.txt).</summary>
+        public static void RunMany()
+        {
+            string outDir = Arg("-previewOut") ?? "Temp/preview"; Directory.CreateDirectory(outDir);
+            var names = (Arg("-previewModels") ?? "").Split(',');
+            var log = new StringBuilder();
+            var light = new GameObject("L").AddComponent<Light>(); light.type = LightType.Directional; light.intensity = 1.3f; light.transform.rotation = Quaternion.Euler(40, 150, 0);
+            RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
+            var cam = new GameObject("C").AddComponent<Camera>(); cam.backgroundColor = new Color(0.3f, 0.32f, 0.38f); cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = 35;
+            var rt = new RenderTexture(800, 800, 24); cam.targetTexture = rt;
+            foreach (var model in names)
+            {
+                var prefab = Resources.Load<GameObject>(model.Trim());
+                if (!prefab) { log.AppendLine("not found: " + model); continue; }
+                var go = Object.Instantiate(prefab);
+                var b = new Bounds(go.transform.position, Vector3.zero); bool any = false; int tris = 0;
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                foreach (var mf in go.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh) tris += mf.sharedMesh.triangles.Length / 3;
+                log.AppendLine($"{model}: size {b.size:F2} centre {b.center:F2} min {b.min:F2} tris {tris}");
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) foreach (var m in r.sharedMaterials) if (m) log.AppendLine($"   MAT {m.name} {m.shader.name}" + (m.mainTexture ? $" tex {m.mainTexture.width}" : ""));
+                float dist = b.size.magnitude * 1.5f; string shortName = Path.GetFileName(model.Trim());
+                foreach (var (view, dir) in new[] { ("a", new Vector3(0.7f, 0.45f, 1f)), ("b", new Vector3(-0.8f, 0.3f, -0.7f)), ("top", new Vector3(0.01f, 1, 0.2f)) })
+                {
+                    cam.transform.position = b.center + dir.normalized * dist; cam.transform.LookAt(b.center);
+                    cam.Render();
+                    RenderTexture.active = rt; var tex = new Texture2D(800, 800, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 800, 800), 0, 0); tex.Apply(); RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, shortName + "_" + view + ".png"), tex.EncodeToPNG());
+                }
+                Object.DestroyImmediate(go);
+            }
+            File.WriteAllText(Path.Combine(outDir, "info.txt"), log.ToString());
+            EditorApplication.Exit(0);
+        }
     }
 }

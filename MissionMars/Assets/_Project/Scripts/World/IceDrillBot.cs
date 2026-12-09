@@ -86,11 +86,11 @@ namespace MissionMars
             iceTex.SetPixels(px); iceTex.Apply(true, true);
             return iceTex;
         }
-        /// <summary>Dirty Mars ice: matte, white frost with red dust in it.</summary>
+        /// <summary>Dirty Mars ice: frost with red dust in it, a little blue and glassy.</summary>
         public static Material DirtyIce()
         {
             if (dirtyIce) return dirtyIce;
-            dirtyIce = R.Lit(Color.white, 0.28f, 0f); dirtyIce.mainTexture = IceTex(); dirtyIce.name = "DirtyMarsIce";
+            dirtyIce = R.Lit(new Color(0.78f, 0.9f, 1f), 0.55f, 0f); dirtyIce.mainTexture = IceTex(); dirtyIce.name = "DirtyMarsIce"; // a little blue and glassy, like the ice cave
             return dirtyIce;
         }
         /// <summary>A flat, ragged patch of frost in the floor (not a shiny puddle).</summary>
@@ -213,7 +213,8 @@ namespace MissionMars
         {
             if (target.G) { target.G.SetActive(false); target.Back = Time.time + 75f; } // the ice here is gone (the radar finds more later)
             Glow(target, false);
-            core = ProcMesh.Prim(PrimitiveType.Cylinder, "IceCore", mine, target.P, new Vector3(0.2f, 0.3f, 0.2f), iceMat, null, false).transform;
+            var chunk = IceCave.Chunk(mine, target.P, 0.32f, 1); // the team's glassy ice when it is there
+            core = chunk ? chunk.transform : ProcMesh.Prim(PrimitiveType.Cylinder, "IceCore", mine, target.P, new Vector3(0.2f, 0.3f, 0.2f), iceMat, null, false).transform;
             coreFrom = target.P + Vector3.up * 0.2f; core.position = coreFrom; popT = 0; state = 5;
             FX.BrushDust(target.P + Vector3.up * 0.15f, Vector3.up, 24);
             Sfx.At("powerup", transform.position, 0.45f, 1.7f);

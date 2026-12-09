@@ -39,12 +39,13 @@ namespace MissionMars
             MarsWorld.PickHead = MarsWorld.PickHandle = MarsWorld.MineSwitch = null;
             var inst = Object.Instantiate(prefab, mine.transform, false); inst.name = "UndergroundIceTunnel";
             foreach (var l in inst.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l); // our own lamps below (the file's light units differ)
-            Transform cage = null;
+            Transform cage = null, rock = null;
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name;
                 if (n.StartsWith("Ice pick") || n.StartsWith("Lighting breaker") || n.StartsWith("Dusty ice seam")) { t.gameObject.SetActive(false); continue; } // not used any more (no hand digging: the AUTO DRILL finds the ice)
                 if (n.StartsWith("Tunnel steelwork")) NoShelves(t);
+                if (n == "Excavated rock") rock = t;
                 if (n.StartsWith("Excavated rock") || n.StartsWith("Tunnel steelwork"))
                     foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
                 else if (n.StartsWith("Dusty ice seam") || n.StartsWith("Main ice seam"))
@@ -73,6 +74,7 @@ namespace MissionMars
             // the ICE DRILL stands near the main ice seam at the end of the tunnel
             MarsWorld.PlaceIceDrill(mine.transform, MarsWorld.CaveIce ? MarsWorld.CaveIce.transform.position : mine.transform.position + Vector3.forward * 26f);
             MarsWorld.PlaceMineTools(mine.transform); // the hand-drill rack by the cage and the ice bin by the drill
+            IceCave.Build(mine.transform, rock); // the team's ICE CAVE models at the far end of the tunnel (when they are there)
             MarsWorld.LightMine(true);
             mine.SetActive(false);
             return true;

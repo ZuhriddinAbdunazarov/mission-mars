@@ -70,6 +70,8 @@ namespace MissionMars
             if (dshot != null) { Application.runInBackground = true; StartCoroutine(DataShot(dshot)); }
             string tour = Arg("-tourshot");
             if (tour != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(TourShot(tour)); }
+            string cshot = Arg("-caveshot");
+            if (cshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(CaveShot(cshot)); }
             string oshot = Arg("-orbitshot");
             if (oshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(OrbitShot(oshot)); }
             string ushot = Arg("-uishot");
@@ -643,6 +645,39 @@ namespace MissionMars
                 }
                 yield return null;
             }
+            Application.Quit();
+        }
+
+        /// <summary>Pictures of the ICE CAVE at the end of the mine tunnel (the team's ice models).</summary>
+        IEnumerator CaveShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; HudTour.AutoNext = true; NovaTalk.AutoNextDelay = 0.2f;
+            { float t = 0, calm = 0; bool toured = false;
+              while (t < 150 && calm < 2f) { t += Time.unscaledDeltaTime; if (HudTour.Running) toured = true; bool quiet = toured && Game.Player && !Game.Player.Frozen && !UIState.Cinematic && !NovaTalk.Open && !HudTour.Running; calm = quiet ? calm + Time.unscaledDeltaTime : 0; yield return null; } }
+            Game.Story.StartCoroutine("EnterMine"); yield return new WaitForSecondsRealtime(4f);
+            NovaTalk.SkipAll = true; yield return new WaitForSecondsRealtime(0.5f); NovaTalk.SkipAll = false;
+            var pl = Game.Player; var mine = MarsWorld.Mine.transform; float cx = IceCave.CentreX;
+            Debug.Log("[CaveShot] ice cave built: " + IceCave.Built + "  centre x " + cx.ToString("F2"));
+            Vector3 M(float x, float z) { var p = mine.TransformPoint(new Vector3(x, 0, z)); return p; }
+            var views = new (string n, Vector3 at, Vector3 look)[] {
+                ("c1_tunnel_end", M(cx, 24f), M(cx, 40f) + Vector3.up * 1.6f),
+                ("c2_mouth", M(cx, 30.5f), M(cx, 44f) + Vector3.up * 1.0f),
+                ("c3_in_arch", M(cx - 1.5f, 34f), M(cx + 0.5f, 44f) + Vector3.up * 2.5f),
+                ("c4_beam", M(cx + 2f, 39f), IceCave.BeamFloor + Vector3.up * 2.2f),
+                ("c5_look_up", M(cx - 0.6f, 42.5f), M(cx, 44f) + Vector3.up * 8f),
+                ("c6_end_wall", M(cx + 1f, 43f), M(cx - 0.5f, 48.5f) + Vector3.up * 1.6f),
+                ("c7_look_back", M(cx - 1f, 46f), M(cx, 30f) + Vector3.up * 1.5f),
+                ("c8_side_wall", M(cx + 1f, 35f), M(cx - 3.5f, 35.5f) + Vector3.up * 1.8f) };
+            foreach (var v in views)
+            {
+                pl.Teleport(v.at + Vector3.up * 0.2f, 0, 0); yield return new WaitForSecondsRealtime(0.4f); pl.LookAt(v.look);
+                yield return Shot(dir, v.n, 1.2f);
+            }
+            pl.Teleport(M(cx, 40f) + Vector3.up * 0.2f, 0, 0); yield return new WaitForSecondsRealtime(0.5f);
+            PlayerController.FakeOrbit = true;
+            foreach (var y in new[] { 30f, 160f, 250f }) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 18f; yield return Shot(dir, "c9_orbit" + (int)y, 0.8f); }
+            PlayerController.FakeOrbit = false;
             Application.Quit();
         }
 

@@ -892,7 +892,10 @@ namespace MissionMars
             var iceM = IceDrillBot.DirtyIce(); // frozen soil: white frost with red dust in it
             for (int i = 0; i < 6; i++)
             {   // the ice cores lie in the trailer side by side
-                var blk = ProcMesh.Prim(PrimitiveType.Cylinder, "IceCore", bin, new Vector3((i % 3 - 1) * 0.25f, 0.2f + (i / 3) * 0.19f, (i / 3 == 0 ? -0.06f : 0.06f)), new Vector3(0.19f, 0.27f, 0.19f), iceM, new Vector3(90, i * 9 - 20, 0), false);
+                var lp = new Vector3((i % 3 - 1) * 0.25f, 0.13f + (i / 3) * 0.17f, (i / 3 == 0 ? -0.06f : 0.06f));
+                var blk = IceCave.Chunk(bin, bin.TransformPoint(lp), 0.27f, i); // the team's glassy ice blocks when they are there
+                if (blk) blk.transform.localRotation = Quaternion.Euler(0, i * 47f, i % 2 == 0 ? 0 : 90);
+                else blk = ProcMesh.Prim(PrimitiveType.Cylinder, "IceCore", bin, lp + Vector3.up * 0.07f, new Vector3(0.19f, 0.27f, 0.19f), iceM, new Vector3(90, i * 9 - 20, 0), false);
                 blk.SetActive(false); binBlocks.Add(blk);
             }
             var bbc = bin.gameObject.AddComponent<BoxCollider>(); bbc.center = new Vector3(0, 0.4f, 0); bbc.size = new Vector3(1.1f, 0.9f, 0.9f); bbc.isTrigger = true;
