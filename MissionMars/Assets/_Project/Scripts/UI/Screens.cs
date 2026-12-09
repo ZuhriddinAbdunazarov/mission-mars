@@ -266,7 +266,7 @@ namespace MissionMars
                 int idx = i;
                 var b = UIX.Button(pc.transform, "", () => PzChoose(idx), 528, 86, 26, HC.Cyan);
                 var rt = (RectTransform)b.transform; rt.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i % 2 == 0 ? -1 : 1) * 274, -272 - (i / 2) * 102), new Vector2(528, 88));
-                var label = b.GetComponentInChildren<TextMeshProUGUI>(); label.alignment = TextAlignmentOptions.Center; label.characterSpacing = 0; label.font = R.Bold; label.fontSize = 27;
+                var label = b.GetComponentInChildren<TextMeshProUGUI>(); label.alignment = TextAlignmentOptions.Center; label.characterSpacing = 0; label.font = R.Bold; label.fontSize = label.fontSizeMax = 27;
                 pzBtns.Add((b, b.GetComponent<Image>(), label));
             }
             pzFeedback = UIX.Text(pc.transform, "", 24, HC.Text, R.Body, TextAlignmentOptions.Center); pzFeedback.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(-140, 80));
@@ -275,10 +275,11 @@ namespace MissionMars
             // ---------------- DATA ----------------
             // Made for kids 7-12: six big tiles (one big number + a few simple words each) and three big NASA photos.
             data = Layer("Data", true);
-            var dc = Card(data.transform, new Vector2(1500, 960), HC.Cyan);
+            var dc = Card(data.transform, new Vector2(1500, 990), HC.Cyan);
             dc.color = new Color(0.02f, 0.035f, 0.05f, 1f); // solid: nothing from the game shows through
+            var topBand = dc.transform.Find("Top"); if (topBand) ((RectTransform)topBand).sizeDelta = new Vector2(-4, 150); // the light top band holds the title AND the line under it
             var dh = UIX.Text(dc.transform, "REAL NASA DATA", 46, HC.Text, R.Title); dh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -34), new Vector2(-260, 60));
-            var dsub = UIX.Text(dc.transform, "These numbers come from NASA. Many are from TODAY!", 26, HC.Dim, R.KidBody); dsub.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -94), new Vector2(-260, 36));
+            var dsub = UIX.Text(dc.transform, "These numbers come from NASA. Many are from TODAY!", 26, HC.Dim, R.KidBody); dsub.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -98), new Vector2(-260, 36));
             dataStatus = UIX.Text(dc.transform, "", 1, Color.clear); dataStatus.gameObject.SetActive(false);
             string[] tileIcons = { "data", "clock", "sun", "dot", "flare", "rocket" };
             Color[] tileCols = { HC.Cyan, HC.Cyan, HC.Amber, HC.Green, HC.Amber, HC.Green };
@@ -286,7 +287,7 @@ namespace MissionMars
             {
                 int col = i % 3, row = i / 3;
                 var tile = UIX.Img(dc.transform, "Tile" + i, new Color(1, 1, 1, 0.055f), UISprites.Round);
-                tile.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + col * 470, -146 - row * 204), new Vector2(440, 186));
+                tile.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + col * 470, -176 - row * 204), new Vector2(440, 186));
                 var ic = UIX.Img(tile.transform, "Icon", tileCols[i], Icons.Get(tileIcons[i])); ic.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -22), new Vector2(46, 46));
                 tileTag[i] = UIX.Text(tile.transform, "", 16, HC.Green, R.Bold, TextAlignmentOptions.Right); tileTag[i].characterSpacing = 4;
                 tileTag[i].rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18, -16), new Vector2(200, 22));
@@ -294,21 +295,21 @@ namespace MissionMars
                 tileVal[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(82, -14), new Vector2(-100, 62));
                 tileLbl[i] = UIX.Text(tile.transform, "", 24, HC.Text, R.KidBody); tileLbl[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -86), new Vector2(-44, 90));
             }
-            var ph = UIX.Text(dc.transform, "REAL PHOTOS FROM NASA", 20, HC.Cyan, R.Bold); ph.characterSpacing = 8; ph.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -566), new Vector2(-120, 26));
+            var ph = UIX.Text(dc.transform, "REAL PHOTOS FROM NASA", 20, HC.Cyan, R.Bold); ph.characterSpacing = 8; ph.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -592), new Vector2(-120, 26));
             for (int k = 0; k < livePhotos.Length; k++)
             {
                 livePhotos[k] = new GameObject("Photo" + k).AddComponent<RawImage>(); livePhotos[k].transform.SetParent(dc.transform, false);
-                livePhotos[k].rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + k * 470, -598), new Vector2(440, 206));
+                livePhotos[k].rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + k * 470, -624), new Vector2(440, 206));
                 livePhotos[k].color = new Color(1, 1, 1, 0.06f);
             }
             liveText = UIX.Text(dc.transform, "", 17, HC.Dim, R.Body, TextAlignmentOptions.Center); liveText.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(-120, 26));
-            Btn(dc.transform, "HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(-547, 36), 240, 56, HC.Green, new Vector2(0.5f, 0));
-            Btn(dc.transform, "MARS & MOON EXPLORER", () => Application.OpenURL(NasaLive.ExplorerUrl), new Vector2(-246, 36), 330, 56, HC.Amber, new Vector2(0.5f, 0));
-            // NAVIGATION: the Earth & Mars orbit computer, open any time (not only in one mission)
-            Btn(dc.transform, "NAVIGATION", () => OpenNavigation(), new Vector2(65, 36), 260, 56, HC.Cyan, new Vector2(0.5f, 0));
-            Btn(dc.transform, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(321, 36), 220, 56, HC.Green, new Vector2(0.5f, 0));
-            Btn(dc.transform, "CLOSE", () => CloseData(), new Vector2(557, 36), 220, 56, HC.Cyan, new Vector2(0.5f, 0));
-            GithubQr(dc.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -16), 104);
+            // (no HANDBOOK button here: the book is on the website's home page)
+            Btn(dc.transform, "MARS & MOON EXPLORER", () => Application.OpenURL(NasaLive.ExplorerUrl), new Vector2(-470, 36), 440, 58, HC.Amber, new Vector2(0.5f, 0));
+            // NAVIGATION: the Earth & Mars orbit computer, open any time (also from the title menu)
+            Btn(dc.transform, "NAVIGATION", () => OpenNavigation(), new Vector2(-64, 36), 320, 58, HC.Cyan, new Vector2(0.5f, 0));
+            Btn(dc.transform, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(256, 36), 270, 58, HC.Green, new Vector2(0.5f, 0));
+            Btn(dc.transform, "CLOSE", () => CloseData(), new Vector2(550, 36), 270, 58, HC.Cyan, new Vector2(0.5f, 0));
+            GithubQr(dc.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -14), 100);
 
             // ---------------- ENDING ----------------
             ending = Layer("Ending", false);
@@ -321,6 +322,7 @@ namespace MissionMars
             Btn(ending.transform, "READ THE HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(-200, -256), 360, 60, HC.Green);
             Btn(ending.transform, "SEE US ON GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(200, -256), 360, 60, HC.Green);
             GithubQr(ending.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(560, -200), 150);
+            BuildHold();
         }
         TextMeshProUGUI dataStatus, liveText; readonly RawImage[] livePhotos = new RawImage[3]; bool liveHooked;
         readonly TextMeshProUGUI[] tileVal = new TextMeshProUGUI[6], tileLbl = new TextMeshProUGUI[6], tileTag = new TextMeshProUGUI[6];
@@ -480,7 +482,7 @@ namespace MissionMars
             if (on == PauseOpen) return;
             Show(pause, on);
             if (on) { UIState.Push(); Time.timeScale = 0; Game.Paused = true; AudioListener.pause = true; } // paused: total silence
-            else { UIState.Pop(); Time.timeScale = 1; Game.Paused = false; AudioListener.pause = false; }
+            else { UIState.Pop(); Time.timeScale = 1; Game.Paused = false; AudioListener.pause = false; ResumeFrame = Time.frameCount; }
         }
 
         public void OpenData(bool fromPause)
@@ -499,7 +501,8 @@ namespace MissionMars
         /// <summary>NASA DATA → NAVIGATION: close this screen (and the pause menu) and open the orbit computer.</summary>
         void OpenNavigation()
         {
-            if (!Computers.I || Game.InMenu) { Sfx.Play("error", 0.5f); return; }
+            if (!Computers.I) { Sfx.Play("error", 0.5f); return; }
+            if (Game.InMenu) { Computers.I.OpenOrbit(); return; } // title menu: the orbit computer opens on top; closing it shows this window again
             bool fromPause = dataFromPause;
             CloseData();
             if (fromPause || PauseOpen) TogglePause(false);
@@ -522,9 +525,68 @@ namespace MissionMars
                 bubble.anchoredPosition = lp + new Vector2(0, 26);
         }
 
+        // ---------------- the quick pause: the window lost focus (or ESC in a film / while NOVA talks) ----------------
+        // It sits on its own canvas above everything (films, NOVA), stops the time, the sound, NOVA's words and the captions.
+        CanvasGroup hold; float holdScale = 1; bool holdOn; static bool? noFocusPause;
+        /// <summary>The frame the game came back from a pause: a click on CONTINUE must not also click NOVA's NEXT.</summary>
+        public static int ResumeFrame = -10;
+        public bool HoldOpen => holdOn;
+        public void TestHold(bool on) => Hold(on); // pictures only
+        void BuildHold()
+        {
+            var g = UIX.Go("QuickPause", root).gameObject; ((RectTransform)g.transform).Fill(); // its own canvas, over the films and NOVA
+            var cv = g.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 3000;
+            g.AddComponent<GraphicRaycaster>();
+            hold = UIX.Go("Hold", g.transform).AddComponent<CanvasGroup>(); ((RectTransform)hold.transform).Fill();
+            var d = UIX.Img(hold.transform, "Dim", new Color(0.0f, 0.01f, 0.02f, 0.8f), null, true); d.rectTransform.Fill();
+            var v = UIX.Img(hold.transform, "Vig", new Color(0, 0, 0, 0.6f), UISprites.Vignette); v.rectTransform.Fill(-40);
+            var glow = UIX.Img(hold.transform, "Glow", new Color(1f, 0.45f, 0.15f, 0.08f), UISprites.Glow); glow.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1400, 1100));
+            var t = UIX.Text(hold.transform, "PAUSED", 104, Color.white, R.Title, TextAlignmentOptions.Center); t.characterSpacing = 16;
+            t.enableWordWrapping = false; t.enableAutoSizing = true; t.fontSizeMin = 50; t.fontSizeMax = 104;
+            t.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(1200, 130));
+            var sub = UIX.Text(hold.transform, "The game waits for you. Press CONTINUE when you are back!", 26, HC.Amber, R.Bold, TextAlignmentOptions.Center);
+            sub.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1200, 40));
+            var h = UIX.Go("Box", hold.transform).RT(); h.At(new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(520, 84));
+            TitleBtn(h, "CONTINUE", () => Hold(false), 520, 84, new Color(0.9f, 0.38f, 0.1f, 0.97f), HC.Amber, 34, "play");
+            hold.alpha = 0; hold.blocksRaycasts = false; hold.interactable = false; hold.gameObject.SetActive(false);
+        }
+        void Hold(bool on)
+        {
+            if (on == holdOn || !hold) return;
+            holdOn = on;
+            if (on)
+            {
+                holdScale = Time.timeScale; Time.timeScale = 0; Game.Paused = true; AudioListener.pause = true;
+                Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+                Show(hold, true);
+            }
+            else
+            {
+                Show(hold, false); ResumeFrame = Time.frameCount;
+                Game.Paused = false; AudioListener.pause = false; Time.timeScale = holdScale;
+            }
+        }
+        /// <summary>The player went to another window: stop everything and wait for CONTINUE.</summary>
+        void FocusPause()
+        {
+            if (noFocusPause == null)
+            {   // the picture tests run in the background: no pause for them
+                noFocusPause = false;
+                foreach (var a in Environment.GetCommandLineArgs()) if (a.StartsWith("-") && (a.EndsWith("shot") || a.EndsWith("test") || a.StartsWith("-shots"))) noFocusPause = true;
+            }
+            if (noFocusPause == true || Game.InMenu || PauseOpen || holdOn || Game.Paused) return;
+            if (!UIState.Cinematic && !UIState.Modal && !(Computers.I && Computers.I.IsOpen)) TogglePause(true); // in the game: the normal pause menu (RESUME)
+            else Hold(true);                                                                                       // in a film, NOVA talking, a computer: the quick pause
+        }
+        void OnApplicationFocus(bool focus) { if (!focus) FocusPause(); }
+        void OnApplicationPause(bool paused) { if (paused) FocusPause(); }
+
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (holdOn) { if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return)) Hold(false); return; }
+            // ESC in a film or while NOVA talks: the quick pause (the big pause menu is only for the game itself)
+            if (Input.GetKeyDown(KeyCode.Escape) && !Game.InMenu && !Game.Paused && (UIState.Cinematic || NovaTalk.Open) && !(Computers.I && Computers.I.IsOpen)) { Hold(true); return; }
+            if (Input.GetKeyDown(KeyCode.Escape) && !(Computers.I && Computers.I.IsOpen) && Time.frameCount != Computers.ClosedFrame)
             {
                 if (settings && settings.blocksRaycasts) { Show(settings, false); return; }
                 if (controls.blocksRaycasts) { Show(controls, false); return; }

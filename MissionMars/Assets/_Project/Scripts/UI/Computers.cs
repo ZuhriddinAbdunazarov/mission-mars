@@ -15,6 +15,7 @@ namespace MissionMars
     public class Computers : MonoBehaviour
     {
         public static Computers I; public static int ClosedFrame = -10;
+        public bool IsOpen => open;
         // ---- side missions (Story/A_SideMissions.cs) listen to these
         public static event Action OrbitOpened, WeatherOpened, TerminalOpened, ReportAnswered;
         /// <summary>Navigation side mission: the player found the next launch window (the date when Earth and Mars are close).</summary>

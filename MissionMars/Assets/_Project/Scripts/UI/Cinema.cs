@@ -36,10 +36,14 @@ namespace MissionMars
             counter = UIX.Text(counterGroup.transform, "", 34, new Color(1f, 0.86f, 0.55f), R.Mono, TextAlignmentOptions.Center); counter.characterSpacing = 4;
             counter.rectTransform.Fill(); counterGroup.alpha = 0;
 
-            capGroup = UIX.Go("Caption", root).AddComponent<CanvasGroup>();
-            ((RectTransform)capGroup.transform).At(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1500, 60));
-            caption = UIX.Text(capGroup.transform, "", 28, new Color(0.9f, 0.92f, 0.95f), R.Body, TextAlignmentOptions.Center);
-            caption.rectTransform.Fill(); capGroup.alpha = 0;
+            // the caption: white words on a dark rounded plate, so it can be read over any picture
+            capGroup = UIX.Go("Caption", root).AddComponent<CanvasGroup>(); capGroup.blocksRaycasts = false; capGroup.interactable = false;
+            capRt = (RectTransform)capGroup.transform; capRt.At(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(1500, 60));
+            capBg = UIX.Img(capGroup.transform, "Plate", new Color(0.02f, 0.05f, 0.09f, 0.86f), UISprites.Round);
+            capBg.type = Image.Type.Sliced; capBg.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(400, 60));
+            var edge = UIX.Img(capBg.transform, "Edge", new Color(0.45f, 0.9f, 1f, 0.35f), UISprites.RoundOutline); edge.type = Image.Type.Sliced; edge.rectTransform.Fill();
+            caption = UIX.Text(capGroup.transform, "", 28, new Color(0.95f, 0.97f, 1f), R.Body, TextAlignmentOptions.Center);
+            caption.rectTransform.Fill(); caption.enableWordWrapping = false; capGroup.alpha = 0;
 
             titleGroup = UIX.Go("Title", root).AddComponent<CanvasGroup>();
             ((RectTransform)titleGroup.transform).Fill();
@@ -74,7 +78,8 @@ namespace MissionMars
         const float SkipHoldTime = 1.2f;
         void Update()
         {
-            bool film = UIState.Cinematic && !Game.InMenu && !Game.Paused;
+            if (Game.Paused) return; // a pause keeps the film exactly where it is (also a fast-forward)
+            bool film = UIState.Cinematic && !Game.InMenu;
             if (!film)
             {
                 SkipFilm = false; skipHold = 0;
@@ -122,14 +127,33 @@ namespace MissionMars
             Tween.Run(d, t => { float y = Mathf.Lerp(from, to, Tween.EaseInOut(t)); barTop.anchoredPosition = new Vector2(0, y); barBot.anchoredPosition = new Vector2(0, -y); });
         }
 
-        Coroutine capCo;
+        Coroutine capCo; RectTransform capRt; Image capBg;
         public void Caption(string s, float dur = 4f) { if (capCo != null) StopCoroutine(capCo); capCo = StartCoroutine(CapCo(s, dur)); }
         public void ClearCaption() { if (capCo != null) StopCoroutine(capCo); capCo = null; capGroup.alpha = 0; }
         IEnumerator CapCo(string s, float dur)
         {
-            caption.text = s; Tween.Fade(capGroup, 1, 0.5f);
-            yield return new WaitForSecondsRealtime(dur);
-            Tween.Fade(capGroup, 0, 0.6f);
+            caption.text = s; PlaceCaption(true);
+            for (float a = capGroup.alpha; a < 1; a += Time.unscaledDeltaTime / 0.4f) { capGroup.alpha = a; PlaceCaption(false); yield return null; }
+            capGroup.alpha = 1;
+            for (float t = 0; t < dur;) { if (!Game.Paused) t += Time.unscaledDeltaTime; PlaceCaption(false); yield return null; } // the pause stops its clock too
+            for (float a = 1; a > 0; a -= Time.unscaledDeltaTime / 0.5f) { capGroup.alpha = a; PlaceCaption(false); yield return null; }
+            capGroup.alpha = 0; capCo = null;
+        }
+        /// <summary>Where the caption goes: in the bottom black bar during a film, above the hotbar in the game,
+        /// and at the top of the screen while NOVA talks (her box is at the bottom).</summary>
+        void PlaceCaption(bool snap)
+        {
+            bool bars = barBot.anchoredPosition.y > -60;   // the film bars are in
+            bool top = NovaTalk.Open;
+            caption.enableWordWrapping = false; caption.fontSize = 28; caption.enableAutoSizing = true; caption.fontSizeMin = 18; caption.fontSizeMax = 28;
+            float w = Mathf.Min(1500, caption.GetPreferredValues(caption.text, 3000, 60).x + 64);
+            capBg.rectTransform.sizeDelta = new Vector2(w, 56);
+            capRt.sizeDelta = new Vector2(1500 - 40, 56);
+            var anchor = top ? new Vector2(0.5f, 1) : new Vector2(0.5f, 0);
+            float y = top ? (bars ? -150 : -120) : (bars ? 38 : Game.Hud && Game.Hud.Talking ? 272 : 196); // above NOVA's small box when it is there
+            if (capRt.anchorMin != anchor) { capRt.anchorMin = capRt.anchorMax = anchor; capRt.pivot = new Vector2(0.5f, top ? 1 : 0); snap = true; }
+            var want = new Vector2(0, y);
+            capRt.anchoredPosition = snap ? want : Vector2.Lerp(capRt.anchoredPosition, want, Mathf.Clamp01(Time.unscaledDeltaTime * 10f));
         }
 
         public IEnumerator TitleCard(string small, string big, string sub, float hold = 2.8f)
@@ -139,7 +163,7 @@ namespace MissionMars
             Sfx.Play("whoosh", 0.5f);
             Tween.Run(hold + 1.2f, t => titleBig.characterSpacing = Mathf.Lerp(30, 10, Tween.EaseOut(t)));
             yield return FadeGroup(titleGroup, 1, 0.8f);
-            yield return new WaitForSecondsRealtime(hold);
+            for (float t = 0; t < hold;) { if (!Game.Paused) t += Time.unscaledDeltaTime; yield return null; }
             yield return FadeGroup(titleGroup, 0, 0.8f);
         }
 

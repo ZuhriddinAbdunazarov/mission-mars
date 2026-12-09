@@ -125,6 +125,15 @@ namespace MissionMars
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.numCapVertices = 2;
             return lr;
         }
+        /// <summary>A glowing dotted line (for "our path to Mars"): use with LineTextureMode.Tile.</summary>
+        static Material DashMat()
+        {
+            var tx = new Texture2D(8, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            for (int x = 0; x < 8; x++) tx.SetPixel(x, 0, new Color(1, 1, 1, x < 4 ? 1 : 0));
+            tx.Apply();
+            var m = new Material(FX.Add) { mainTexture = tx }; m.mainTextureScale = new Vector2(0.25f, 1); // one dot every 4 line-widths
+            return m;
+        }
         static TextMeshPro Label(Transform parent, string text, float size, Color col)
         {
             var t = MarsWorld.World3DText(parent, Vector3.zero, text, size, col);
@@ -422,13 +431,24 @@ namespace MissionMars
             s.Earth.position = E; s.Earth.localScale = Vector3.one * ER * 2; s.Earth.localRotation = Quaternion.Euler(0, 0, 23);
             Cinema.I.Counter(null);
             Vector3 camDir = (Sun + Vector3.up * 0.45f + Vector3.Cross(Vector3.up, Sun) * 0.35f).normalized;
-            var axis = Vector3.Cross(camDir, Vector3.up).normalized;
-            var nrm = Quaternion.AngleAxis(64, axis) * camDir;
-            Vector3 u0 = axis, v0 = Vector3.Cross(nrm, u0).normalized; float R0 = ER * 1.3f;
+            // the orbit is seen FACE-ON: a clean circle around Earth on the screen (no tilted, crooked path)
+            var fwdC = -camDir; var rightC = Vector3.Cross(Vector3.up, fwdC).normalized; var upC = Vector3.Cross(fwdC, rightC).normalized;
+            Vector3 u0 = rightC, v0 = upC; float R0 = ER * 1.25f;
+            // MARS on the right of the picture, with a dotted path: the burn sends us straight along it
+            float marsAng = 30f * Mathf.Deg2Rad; // up and to the right: above NOVA, never behind her
+            Vector3 toMarsDir = (rightC * Mathf.Cos(marsAng) + upC * Mathf.Sin(marsAng)).normalized;
+            float burnA = marsAng - Mathf.PI / 2; // the point of the orbit where we fly exactly toward Mars
+            Vector3 burnPt = E + (Mathf.Cos(burnA) * u0 + Mathf.Sin(burnA) * v0) * R0;
+            Vector3 marsPt = burnPt + toMarsDir * ER * 2.6f;
+            var marsDot = Ball("MarsDot", tmp, ER * 0.16f, PMat(R.Tex("Mars"), Color.white, new Color(1f, 0.55f, 0.35f), 0.8f)); marsDot.position = marsPt;
+            var marsName = Label(tmp, "MARS", 70, new Color(1f, 0.6f, 0.4f)); marsName.transform.position = marsPt + upC * ER * 0.3f; marsName.transform.rotation = Quaternion.LookRotation(fwdC, upC);
+            var path = Line(tmp, FX.Add, 9f, new Color(1f, 0.65f, 0.35f, 0f), false); path.useWorldSpace = true; path.positionCount = 2;
+            path.SetPosition(0, burnPt); path.SetPosition(1, marsPt - toMarsDir * ER * 0.2f);
+            path.textureMode = LineTextureMode.Tile; path.sharedMaterial = DashMat();
             // OUR ROCKET, small and real: the upper stage with our lander on top (the big stages are gone)
             rocket.gameObject.SetActive(true);
             foreach (var st in new[] { rocket.Core, rocket.BoosterL, rocket.BoosterR, rocket.Tower }) if (st) st.gameObject.SetActive(false);
-            const float RS = 12f; // bigger than real, so we can see it is a rocket from far away
+            const float RS = 18f; // bigger than real, so we can see it is a rocket from far away
             var craft = rocket.transform; craft.localScale = Vector3.one * RS;
             var um = rocket.UpperF.main; um.scalingMode = ParticleSystemScalingMode.Hierarchy;
             rocket.UpperF.Stop(); if (rocket.Glow) rocket.Glow.enabled = false;
@@ -441,7 +461,8 @@ namespace MissionMars
             Beat(4, "parking_orbit", 12f);
             Loop("hum", 0.15f, 1f);
             float t = 0, lap = 8f, dur = 11f; bool burn = false; Vector3 p = Vector3.zero, tang = Vector3.zero, burnAt = Vector3.zero;
-            craft.position = E + u0 * R0; trail.Clear();
+            float a0 = burnA - Mathf.PI * 2 * 0.85f, aNow = a0; // start most of a lap before the burn point
+            craft.position = E + (Mathf.Cos(a0) * u0 + Mathf.Sin(a0) * v0) * R0; trail.Clear();
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.5f));
             Cinema.I.Caption("PARKING ORBIT  ·  ONE LAP AROUND EARTH", 4f);
             Say(NovaMood.Kind.Happy, "See that little rocket going around Earth? That is US! We fly once around our home and wait for the perfect moment to start.");
@@ -449,30 +470,36 @@ namespace MissionMars
             while ((!burn || t - burnT < 3f || Talking) && t < 40f)
             {
                 t += Time.deltaTime;
-                if (!burn && (t < lap || Talking))
+                float marsA = Mathf.Clamp01((t - 1.5f) / 1.5f); // Mars and its dotted path fade in
+                path.startColor = path.endColor = new Color(1f, 0.65f, 0.35f, 0.75f * marsA);
+                path.sharedMaterial.mainTextureOffset = new Vector2(-t * 1.5f, 0); // the dots flow toward Mars
+                bool atBurnPoint = Mathf.Repeat(aNow - burnA + 0.05f, Mathf.PI * 2) < 0.12f;
+                if (!burn && !(t > lap * 0.8f && !Talking && atBurnPoint))
                 {
-                    float a = t / lap * Mathf.PI * 2; // a real orbit: always the same speed
-                    p = E + (Mathf.Cos(a) * u0 + Mathf.Sin(a) * v0) * R0; tang = (-Mathf.Sin(a) * u0 + Mathf.Cos(a) * v0);
+                    aNow += Time.deltaTime / lap * Mathf.PI * 2; // a real orbit: always the same speed (counter-clockwise on the screen)
+                    p = E + (Mathf.Cos(aNow) * u0 + Mathf.Sin(aNow) * v0) * R0; tang = (-Mathf.Sin(aNow) * u0 + Mathf.Cos(aNow) * v0);
                 }
                 else
                 {
                     if (!burn)
                     {
-                        burn = true; burnAt = p; burnT = t; Sfx.Play("thud", 0.8f, 0.6f);
+                        burn = true; burnAt = p; burnT = t; Sfx.Play("thud", 0.8f, 0.6f); tang = toMarsDir;
                         rocket.UpperF.Play(); Cinema.I.Caption("ENGINE BURN  ·  NEXT STOP: MARS", 3f);
                         Say(NovaMood.Kind.Brave, "NOW! The engine fires: a big PUSH! It throws us out of our circle around Earth... toward MARS!");
                         trail.colorGradient = Gradient2(new Color(1f, 0.75f, 0.35f, 0.9f), new Color(1f, 0.4f, 0.1f, 0f)); trail.widthMultiplier = 9f;
                     }
-                    float e = t - burnT; p = burnAt + tang * (60 * e + 110 * e * e) + (p - E).normalized * 25 * e * e;
+                    float e = t - burnT; p = burnAt + toMarsDir * Mathf.Min(ER * 2.2f, 60 * e + 110 * e * e); // straight along the dotted path, toward MARS
                     SetGlow(spark, (9 + 6 * Mathf.Clamp01(e * 3)) * (0.85f + 0.15f * Mathf.Sin(t * 40)), new Color(1f, 0.8f, 0.5f, 1f));
                 }
-                craft.position = p; craft.rotation = Quaternion.LookRotation((p - E).normalized, tang); // the nose points where it goes
-                var cp = E + camDir * ER * 2.7f; ct.position = cp;
-                ct.rotation = Quaternion.LookRotation(Vector3.Lerp(E, p, burn ? 0.5f + 0.2f * Smooth(0, 2f, t - burnT) : 0.45f) - cp);
+                craft.position = p; craft.rotation = Quaternion.LookRotation(camDir, tang); // side view; the nose points exactly where it goes
+                var cp = E + camDir * ER * 4.1f; ct.position = cp;
+                var frame0 = E + rightC * ER * 0.9f - upC * ER * 0.4f; // Earth a bit high: the bottom of the picture is NOVA's box
+                var look = burn ? Vector3.Lerp(frame0, (p + marsPt) * 0.5f - upC * ER * 0.25f, Smooth(0, 2.5f, t - burnT)) : frame0; // Earth AND Mars both in the picture
+                ct.rotation = Quaternion.LookRotation(look - cp, upC);
                 yield return null;
             }
             yield return Cinema.I.ToBlack(0.35f);
-            Object.Destroy(nozzle.gameObject);
+            Object.Destroy(nozzle.gameObject); Object.Destroy(marsDot.gameObject); Object.Destroy(marsName.gameObject); Object.Destroy(path.gameObject);
             rocket.UpperF.Stop(); um.scalingMode = ParticleSystemScalingMode.Local; craft.localScale = Vector3.one;
 
             // close up: the upper stage fires, then lets go of our lander
@@ -528,7 +555,10 @@ namespace MissionMars
             Cinema.I.Caption("CRUISE TO MARS  ·  7 MONTHS ON SOLAR POWER", 4.5f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.6f));
             Say(NovaMood.Kind.Wow, "MARS is SO far away: about 480 MILLION km along our path! Even flying 100,000 km every hour, the trip takes 7 MONTHS.");
-            Say(NovaMood.Kind.Talk, "We fly on a curve, not straight: Mars moves around the Sun too, so we aim at the place where Mars WILL be!");
+            Say(NovaMood.Kind.Talk, "See the glowing dotted line? That is our PATH. We fly straight along it, to the place where Mars WILL be when we arrive!");
+            // our PATH TO MARS: a glowing dotted line from the ship's nose to Mars; the dots stream toward Mars (we are moving!)
+            var path = Line(tmp, FX.Add, 0.45f, new Color(1f, 0.7f, 0.4f, 0.8f), false); path.useWorldSpace = true; path.positionCount = 2;
+            path.textureMode = LineTextureMode.Tile; path.sharedMaterial = DashMat();
             float t = 0, dur = 9f;
             while ((t < dur || Talking) && t < 40f)
             {
@@ -537,16 +567,20 @@ namespace MissionMars
                 float dist = 26000f * Mathf.Pow(4200f / 26000f, k);
                 var p = c + dirM * dist;
                 ship.transform.position = p;
-                ship.transform.rotation = Quaternion.LookRotation(sideV, -T) * Quaternion.Euler(0, 20, 0); // steady, straight toward Mars
+                ship.transform.rotation = Quaternion.LookRotation(sideV, T); // the nose points STRAIGHT at Mars, no tilt
+                path.SetPosition(0, p + T * 3.2f); path.SetPosition(1, c + dirM * 1100f);
+                path.sharedMaterial.mainTextureOffset = new Vector2(-t * 6f, 0);
                 int day = Mathf.Clamp(Mathf.RoundToInt(k * 210), 1, 210);
                 int left = Mathf.RoundToInt(480f * (1f - k));
                 Cinema.I.Counter(string.Format(CultureInfo.InvariantCulture, "DAY {0}  ·  {1}  ·  MARS: {2} MILLION KM TO GO", day, D(launchDate.AddDays(day)), left));
-                var cp = p - T * 11.5f + sideV * 5.5f + upV * 2.2f;
+                // seen from the side and a little behind: the ship on the left, flying right, toward Mars on the right
+                var cp = p + sideV * 14f - T * 9f + upV * 2f;
                 ct.position = cp;
-                ct.rotation = Quaternion.LookRotation(((c - cp).normalized * 0.72f + (p - cp).normalized * 0.28f).normalized, upV);
+                ct.rotation = Quaternion.LookRotation(((p - cp).normalized + T).normalized, upV);
                 yield return null;
             }
             yield return Cinema.I.ToBlack(0.4f);
+            Object.Destroy(path.gameObject);
         }
 
         // ================================================================== 6. one lap around Mars, the landing site lights up

@@ -27,7 +27,7 @@ namespace MissionMars
         public Canvas Canvas; public RectTransform Root;
         public RectTransform OnFootLayer { get; private set; }
         public RoverDash DriveHud { get; private set; }
-        CanvasGroup group;
+        CanvasGroup group, vitG, hotG;
         // vitals
         class Bar { public TextMeshProUGUI Label; public RectTransform Fill; public Image FillImg; public TextMeshProUGUI Val; public Image Icon; public float Shown = 1; public Color Col; public CanvasGroup G; }
         Bar o2, water, health, rad, energy; RectTransform vitRt; TextMeshProUGUI lookHint;
@@ -128,6 +128,7 @@ namespace MissionMars
 
             // ---- bottom-left vitals ----
             var vit = Glass(Root, "Vitals", new Vector2(0, 0), new Vector2(40, 40), new Vector2(470, 200)); vit.rectTransform.pivot = Vector2.zero; vit.rectTransform.anchoredPosition = new Vector2(40, 40); vitRt = vit.rectTransform; // NOT in the on-foot layer: air, water and energy stay on screen in the rover too
+            vitG = vit.gameObject.AddComponent<CanvasGroup>(); // fades away while NOVA's big box is open (it would sit on top of it)
             var vh = UIX.Text(vit.transform, "MY SPACESUIT", 17, HC.Dim, R.Bold); vh.characterSpacing = 8; vh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -12), new Vector2(-30, 20));
             // one main colour: AIR, WATER and ENERGY are always there; RADIATION and HEALTH appear only when they matter
             o2 = MakeBar(vit.transform, 0, "AIR", "air", HC.Cyan);
@@ -141,6 +142,7 @@ namespace MissionMars
 
             // ---- bottom-centre hotbar ----
             hotbar = UIX.Go("Hotbar", OnFootLayer).RT(); hotbar.At(new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(Survival.Slots * 84, 76));
+            hotG = hotbar.gameObject.AddComponent<CanvasGroup>();
             for (int i = 0; i < Survival.Slots; i++)
             {
                 var s = Glass(hotbar, "Slot" + i, new Vector2(0, 0.5f), new Vector2(i * 84 + 4, 0), new Vector2(76, 76)); s.rectTransform.pivot = new Vector2(0, 0.5f); s.rectTransform.anchoredPosition = new Vector2(i * 84 + 4, 0);
@@ -340,6 +342,7 @@ namespace MissionMars
             bool onFoot = !MarsWorld.TheRover || !MarsWorld.TheRover.Driving;
             if (!OnFootLayer.gameObject.activeSelf) OnFootLayer.gameObject.SetActive(true);
             Layout(dt);
+            { float under = NovaTalk.Open && !HudTour.Running ? 0f : 1f; vitG.alpha = Mathf.MoveTowards(vitG.alpha, under, dt * 5f); hotG.alpha = Mathf.MoveTowards(hotG.alpha, under, dt * 5f); } // NOVA talks: her box has the bottom of the screen to itself
             var s = Game.Suit; var p = Game.Player; var cam = Game.Cam;
             if (s)
             {
@@ -351,7 +354,7 @@ namespace MissionMars
                 Set(energy, s.Energy / 100f, $"{s.Energy:0}%", s.Energy < 20);
                 Set(health, s.Health / 100f, $"{s.Health:0}%", s.Health < 30);
                 // RADIATION shows in a storm outside, HEALTH when it is low: then the panel grows, else only the 3 main bars
-                bool showRad = s.Storm > 0.05f && !s.Inside && !s.Underground, showHp = s.Health < 70;
+                bool showRad = (s.Storm > 0.05f && !s.Inside && !s.Underground) || HudTour.Shows("RADIATION"), showHp = s.Health < 70 || HudTour.Shows("HEALTH"); // (NOVA's tour shows them too)
                 int row = 3;
                 foreach (var (b, show) in new[] { (rad, showRad), (health, showHp) })
                 {
@@ -475,6 +478,11 @@ namespace MissionMars
         }
 
         void Set(Bar b, float v, string txt, bool warn)
+        {
+            if (HudTour.Demo(b.G.name, out var dv)) { v = dv; txt = $"{dv * 100:0}%"; warn = dv < 0.25f; } // NOVA's tour: a pretend value, to show what the bar does
+            SetBar(b, v, txt, warn);
+        }
+        void SetBar(Bar b, float v, string txt, bool warn)
         {
             b.Shown = Mathf.Lerp(b.Shown, Mathf.Clamp01(v), Time.unscaledDeltaTime * 6);
             b.Fill.anchorMax = new Vector2(b.Shown, 1);

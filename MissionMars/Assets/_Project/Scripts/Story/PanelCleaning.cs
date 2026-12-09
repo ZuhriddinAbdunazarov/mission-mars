@@ -64,7 +64,7 @@ namespace MissionMars
             if (!brushTaught)
             {
                 brushTaught = true;
-                hud.Say("HOLD E and move the mouse over the panel, like sweeping with a broom. Brush the dust DOWN: it slides off the low edge!", 7);
+                hud.Say("HOLD the MOUSE BUTTON (or E) and move the mouse over the panel, like sweeping with a broom. Brush the dust DOWN: it slides off the low edge!", 7);
             }
             float t = 0, lastSign = 1, puff = 0; PanelDust last = null;
             while (!panelsClean)
@@ -83,7 +83,7 @@ namespace MissionMars
                     var d = PanelDust.Get(p); if (!d || cleanSet.Contains(p)) continue;
                     if (d.Raycast(ray, best, out var h, out var u)) { on = d; hit = h; uv = u; best = Vector3.Distance(ray.origin, h); }
                 }
-                bool pressing = (Input.GetKey(KeyCode.E) || FakeBrush) && !UIState.Modal;
+                bool pressing = (Input.GetKey(KeyCode.E) || Input.GetMouseButton(0) || FakeBrush) && !UIState.Modal;
                 if (on)
                 {
                     last = on;
@@ -116,7 +116,7 @@ namespace MissionMars
                     float c = Mathf.Clamp01((last.Coverage - 0.15f) / 0.7f);
                     int power = Mathf.RoundToInt(100 - 70 * c); // thick dust lets through only about a third of the sunlight
                     brushSign.transform.position = last.PointAt(new Vector2(0.5f, 1f)) + Vector3.up * 0.8f;
-                    brushSign.text = $"DUST <color=#FF8A5C>{Mathf.RoundToInt(c * 100)}%</color>    POWER <color=#7FFF9F>{power}%</color>\n<size=60%>hold E + move the mouse</size>";
+                    brushSign.text = $"DUST <color=#FF8A5C>{Mathf.RoundToInt(c * 100)}%</color>    POWER <color=#7FFF9F>{power}%</color>\n<size=60%>hold the mouse button + move the mouse</size>";
                     brushSign.gameObject.SetActive(true);
                 }
                 else brushSign.gameObject.SetActive(false);

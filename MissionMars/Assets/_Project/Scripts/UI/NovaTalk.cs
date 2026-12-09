@@ -18,6 +18,8 @@ namespace MissionMars
         public static bool Open { get; private set; }
         /// <summary>Test mode: the pages turn by themselves.</summary>
         public static bool AutoNext;
+        /// <summary>Test mode: how long a page stays before it turns by itself.</summary>
+        public static float AutoNextDelay = 0.8f;
         const int Layer = 30;
         static readonly Vector3 Studio = new Vector3(0, 3200, 0); // far above the world: nothing else is there
 
@@ -25,6 +27,20 @@ namespace MissionMars
         public static int Page = -1;
         /// <summary>Ends a film talk at once (the film was skipped).</summary>
         public static bool Abort;
+
+        // ---------------- a GUIDED talk (the screen tour): NOVA flies next to what she explains and looks at it
+        /// <summary>Where NOVA floats (screen 0..1, from the bottom-left); null = her usual place at the right.</summary>
+        public static Vector2? GuideSpot;
+        /// <summary>The screen point (0..1) NOVA turns to look at; null = she looks at you.</summary>
+        public static Vector2? GuideLook;
+        /// <summary>Where her speech box goes (1920x1080 units, from the bottom centre); null = the usual place.</summary>
+        public static Vector2? GuideBox;
+        /// <summary>Her size in a guided talk (she flies around the screen, so a bit smaller).</summary>
+        public static float GuideScale = 0.55f;
+        /// <summary>Ends any talk at once (SKIP TOUR).</summary>
+        public static bool SkipAll;
+        /// <summary>NOVA's place on the screen now (0..1), for arrows that start at her.</summary>
+        public static Vector2 NovaScreen;
 
         public static IEnumerator Explain(params string[] pages) => Explain(null, pages);
 
@@ -103,6 +119,7 @@ namespace MissionMars
             var grp = g.AddComponent<CanvasGroup>(); grp.alpha = 0;
             var box = UIX.Img(root, "Box", new Color(0.035f, 0.06f, 0.13f, 0.93f), UISprites.Round, true);
             var brt = box.rectTransform; brt.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 70), new Vector2(1180, 240));
+            if (GuideBox.HasValue) brt.sizeDelta = new Vector2(960, 230); // the tour: a narrower box, it moves out of the way of what NOVA shows
             var glow = UIX.Img(brt, "Glow", new Color(0.3f, 0.85f, 1f, 0.22f), UISprites.Glow); glow.rectTransform.Fill(-40); glow.transform.SetAsFirstSibling();
             var edge = UIX.Img(brt, "Edge", new Color(0.35f, 0.9f, 1f, 0.95f), UISprites.RoundOutline); edge.rectTransform.Fill();
             // the name tab on top of the box
@@ -125,6 +142,7 @@ namespace MissionMars
             var nbTxt = UIX.Text(nb.transform, Loc.T("NEXT"), 30, Color.white, R.Bold, TextAlignmentOptions.Center); nbTxt.rectTransform.Fill(); nbTxt.characterSpacing = 4;
             var dots = UIX.Text(brt, "", 22, new Color(0.6f, 0.8f, 0.95f), R.Bold, TextAlignmentOptions.Right);
             dots.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-250, 36), new Vector2(200, 40));
+            if (GuideBox.HasValue) dots.rectTransform.anchoredPosition = new Vector2(-26, 98); // the tour's narrow box: the page count goes above NEXT
             var hint = UIX.Text(root, Loc.T("E / ENTER / CLICK"), 17, new Color(0.7f, 0.85f, 1f, 0.7f), R.Bold, TextAlignmentOptions.Center);
             hint.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 30), new Vector2(600, 28)); hint.characterSpacing = 5;
 
@@ -188,6 +206,7 @@ namespace MissionMars
             const float dist = 3.2f;
             Vector3 Spot(float vx, float vy) => cam ? cam.ViewportToWorldPoint(new Vector3(vx, vy, dist)) : Vector3.zero;
             float novaIn = 0, talkPulse = 0, wave = 0, nod = 0, moodPitch = 0, t0 = Time.unscaledTime;
+            Vector2 guideV = GuideSpot ?? new Vector2(0.83f, 0.33f); Vector3 guideLook = Vector3.zero;
             void Animate(float dt, float target)
             {
                 if (!nova || !cam) return;
@@ -195,9 +214,18 @@ namespace MissionMars
                 float k = target > 0.5f ? Tween.Back(novaIn) : Tween.EaseInOut(novaIn);
                 float t = Time.unscaledTime - t0;
                 float vx = Mathf.LerpUnclamped(1.25f, rig ? 0.83f : 0.84f, k), vy = (rig ? 0.33f : 0.36f) + Mathf.Sin(t * 2.2f) * 0.012f;
+                if (GuideSpot.HasValue)
+                {   // the tour: she flies smoothly from part to part, a bit smaller
+                    guideV = Vector2.Lerp(guideV, GuideSpot.Value, 1 - Mathf.Exp(-dt * 4f));
+                    vx = Mathf.LerpUnclamped(1.25f, guideV.x, k); vy = guideV.y + Mathf.Sin(t * 2.2f) * 0.012f;
+                    nova.localScale = Vector3.Lerp(nova.localScale, Vector3.one * GuideScale, 1 - Mathf.Exp(-dt * 4f));
+                }
+                NovaScreen = new Vector2(vx, vy);
                 nova.position = Spot(vx, vy);
                 float spin = (1 - Mathf.Clamp01(novaIn)) * 300f;                   // she spins in as she flies in
-                nova.rotation = Quaternion.LookRotation(Studio - nova.position - cam.transform.right * 0.9f) * Quaternion.Euler(-6 + nod * 12f + moodPitch, spin, Mathf.Sin(t * 1.3f) * 5f);
+                var face = (Studio - nova.position - cam.transform.right * 0.9f).normalized;
+                if (GuideLook.HasValue) { var at = (Spot(GuideLook.Value.x, GuideLook.Value.y) - nova.position).normalized; guideLook = Vector3.Slerp(guideLook == Vector3.zero ? face : guideLook, Vector3.Slerp(face, at, 0.42f), 1 - Mathf.Exp(-dt * 5f)); face = guideLook; } // she turns to what she shows
+                nova.rotation = Quaternion.LookRotation(face) * Quaternion.Euler(-6 + nod * 12f + moodPitch, spin, Mathf.Sin(t * 1.3f) * 5f);
                 moodPitch = Mathf.MoveTowards(moodPitch, mood ? (mood.Mood == NovaMood.Kind.Sad ? 18f : mood.Mood == NovaMood.Kind.Wow ? -10f : mood.Mood == NovaMood.Kind.Brave ? -6f : 0f) : 0f, dt * 40f);
                 nod = Mathf.MoveTowards(nod, 0, dt * 2.5f);
                 if (eye) eye.localScale = new Vector3(0.2f, 0.09f * (talkPulse > 0 ? 0.55f + Mathf.Abs(Mathf.Sin(t * 14)) * 0.6f : (Mathf.Repeat(t, 3.5f) < 0.12f ? 0.15f : 1f)), 0.04f);
@@ -224,7 +252,7 @@ namespace MissionMars
             // ---------------- stop the world
             bool stopped = false; float resume = Time.timeScale > 0 ? Time.timeScale : 1;
             void Freeze() { if (!film && !Game.Paused && Time.timeScale != 0) { Time.timeScale = 0; stopped = true; } }
-            bool Skip() => film && (Abort || Cinema.SkipFilm);
+            bool Skip() => (film && (Abort || Cinema.SkipFilm)) || SkipAll;
             Freeze();
             Sfx.Play("whoosh", 0.35f, 1.5f); Sfx.Play("beep", 0.5f, 1.5f);
             wave = 1.6f;
@@ -245,7 +273,7 @@ namespace MissionMars
                     Reading = false; float idle = i == 0 ? 99f : 0f;
                     while (i >= pages.Count && liveKeep && !Skip())
                     {
-                        float dt = Time.unscaledDeltaTime; idle += dt; bool away = idle > 2.0f;
+                        float dt = Game.Paused ? 0 : Time.unscaledDeltaTime; idle += dt; bool away = idle > 2.0f; // the pause stops NOVA too
                         grp.alpha = Mathf.MoveTowards(grp.alpha, away ? 0 : 1, dt / 0.35f);
                         Animate(dt, away ? 0 : 1); SlowTick(false);
                         yield return null;
@@ -276,23 +304,24 @@ namespace MissionMars
                 float blip = 0;
                 while (true)
                 {
-                    float dt = Time.unscaledDeltaTime; shown += dt; Freeze(); SlowTick(true);
+                    float dt = Game.Paused ? 0 : Time.unscaledDeltaTime; shown += dt; Freeze(); SlowTick(true); // paused: no typing, no going on
                     if (Skip()) break;
                     if (grp.alpha < 1) grp.alpha = Mathf.MoveTowards(grp.alpha, 1, dt / 0.3f);
                     bool press = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)
                                  || Input.GetMouseButtonDown(0); // a click anywhere (or on NEXT)
-                    if (Game.Paused) press = false;
+                    if (Game.Paused || Time.frameCount <= Screens.ResumeFrame + 1) press = false; // the click on CONTINUE is not a NEXT
                     if (text.maxVisibleCharacters < n)
                     {
                         typed += dt * 48f; text.maxVisibleCharacters = Mathf.Min(n, (int)typed); talkPulse = 0.2f;
                         blip -= dt; if (blip <= 0) { blip = 0.075f; Sfx.Play("type", 0.12f, 1.6f + Random.value * 0.3f); }
                         if (press && shown > 0.15f) { text.maxVisibleCharacters = n; press = false; }
                     }
-                    if (AutoNext && shown > 0.8f) press = true;
+                    if (AutoNext && shown > AutoNextDelay) press = true;
                     if (film && text.maxVisibleCharacters >= n && shown > Mathf.Max(3f, n / 17f + 1.6f)) press = true; // a film goes on by itself
                     if (press && shown > 0.3f && text.maxVisibleCharacters >= n) { Debug.Log($"[NovaTalk] next after {shown:F1}s (auto {AutoNext}, key/click {Input.anyKeyDown})"); break; }
                     nbEdge.color = text.maxVisibleCharacters >= n ? Color.Lerp(new Color(0.35f, 0.9f, 1f), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f)) : new Color(0.35f, 0.9f, 1f, 0.6f);
                     Animate(dt, 1);
+                    if (GuideBox.HasValue) { brt.anchoredPosition = Vector2.Lerp(brt.anchoredPosition, GuideBox.Value, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 6f)); hint.rectTransform.anchoredPosition = brt.anchoredPosition + new Vector2(0, -40); }
                     yield return null;
                 }
                 Sfx.Play("click", 0.5f, 1.2f);

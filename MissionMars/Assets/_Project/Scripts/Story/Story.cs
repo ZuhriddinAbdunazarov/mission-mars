@@ -932,9 +932,11 @@ namespace MissionMars
             yield return new WaitForSeconds(1.0f);
             yield return NovaTalk.Explain("WELCOME TO MARS!", "Commander! We made it: a soft landing on Mars! I'm NOVA, your helper robot.",
                 "But three parts broke off our lander on the way down: the ENGINE, the FUEL PUMP and the FLIGHT COMPUTER. We need them to fly home. We will find them later!");
-            if (NasaApi.I) { var ins = NasaApi.I.LastSol; yield return hud.SayWait($"Brrr! NASA's InSight lander measured real Mars weather: {ins.tempMaxC:0} °C in the day and {ins.tempMinC:0} °C at night. Your suit keeps you warm!", 5); }
             Guide.Exit = ExitPos; Guide.ExitName = ExitLabel;
             guide.Note("LOOK AROUND", "Move the MOUSE. Find EARTH: the blue dot in the sky!", "Move the mouse to look around. Earth is the small blue dot in the sky.");
+            yield return new WaitForSecondsRealtime(0.6f); // the mission panel slides in first
+            yield return HudTour.Run();                    // NOVA flies to every part of the screen and shows what it does
+            if (NasaApi.I) { var ins = NasaApi.I.LastSol; yield return hud.SayWait($"Brrr! NASA's InSight lander measured real Mars weather: {ins.tempMaxC:0} °C in the day and {ins.tempMinC:0} °C at night. Your suit keeps you warm!", 5); }
             yield return hud.SayWait("See that blue dot in the sky? That's EARTH, our home! The grey rock is PHOBOS, a moon of Mars.");
             float w = 0;
             var earthDir = MarsWorld.Earth.GetComponent<SkyBody>().Dir;
@@ -1052,7 +1054,7 @@ namespace MissionMars
             {
                 if (!p) continue; var pp = p;
                 MarsWorld.DustPanel(p, true);
-                var it = Interactable.Add(p, "HOLD E + move the mouse: brush", "the DUSTY SOLAR PANEL", () => StartBrushing(pp), 0f); it.Range = 4.5f; it.enabled = true;
+                var it = Interactable.Add(p, "E, then HOLD the MOUSE and move: brush", "the DUSTY SOLAR PANEL", () => StartBrushing(pp), 0f); it.Range = 4.5f; it.enabled = true;
             }
             ShowRolls(0, 5);
             int all = MarsWorld.SolarField.Count;
@@ -1067,7 +1069,7 @@ namespace MissionMars
                 {
                     GameObject best = null; float bd = 1e9f; foreach (var p in MarsWorld.SolarField) if (p && !cleanSet.Contains(p)) { float d = Dist(p.transform.position); if (d < bd) { bd = d; best = p; } }
                     var bp = best ? best.transform : MarsWorld.SolarPanel;
-                    guide.Focus(0, $"Walk up to a dusty SOLAR PANEL. HOLD E and move the mouse over it, like sweeping with a broom. Clean: {panelsDone} of {all}.", () => bp.position + Vector3.up * 2.6f, "DUSTY PANEL", () => MarsWorld.BunkerOutside);
+                    guide.Focus(0, $"Walk up to a dusty SOLAR PANEL and press E. Then HOLD the MOUSE BUTTON (or E) and move the mouse over it, like sweeping with a broom. Clean: {panelsDone} of {all}.", () => bp.position + Vector3.up * 2.6f, "DUSTY PANEL", () => MarsWorld.BunkerOutside);
                 }
                 else { var g = cableActive ? cableTarget : cableGoal; CableFocus(1, g == MarsWorld.ShelterSocket ? 2 : g == MarsWorld.FarmSocket ? 3 : g == MarsWorld.ChargerSocket ? 5 : 4, g); }
                 yield return null;

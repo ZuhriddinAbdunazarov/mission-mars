@@ -332,6 +332,10 @@ namespace MissionMars
             b.transition = Selectable.Transition.None;
             var txt = Text(bg.transform, label, fontSize, Pal.Text, R.Bold, TextAlignmentOptions.Center, "Label");
             txt.rectTransform.Fill(); txt.characterSpacing = 4;
+            // long words (Russian!) get a little smaller instead of spilling out of the button
+            txt.rectTransform.offsetMin = new Vector2(14, 0); txt.rectTransform.offsetMax = new Vector2(-14, 0);
+            // (answer buttons are made empty and filled later with whole sentences: those may still wrap onto 2 lines)
+            txt.enableWordWrapping = string.IsNullOrEmpty(label); txt.enableAutoSizing = true; txt.fontSizeMin = Mathf.Max(12, fontSize * 0.6f); txt.fontSizeMax = fontSize;
             var fx = bg.gameObject.AddComponent<UIButtonFx>();
             fx.Init(bg, txt, accent ?? Pal.Accent);
             b.onClick.AddListener(() => { Sfx.Play("click"); onClick?.Invoke(); });
@@ -367,8 +371,10 @@ namespace MissionMars
         public void Init(Image b, TextMeshProUGUI l, Color a)
         {
             bg = b; label = l; accent = a; baseBg = b.color;
-            bar = UIX.Img(b.transform, "HoverBar", a, UISprites.Round);
-            bar.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(6, 0), new Vector2(4, -18));
+            // hover: a glowing rounded outline around the whole button (in the button's own colour)
+            bar = UIX.Img(b.transform, "HoverLine", new Color(a.r, a.g, a.b, 0), UISprites.RoundOutline);
+            bar.rectTransform.Fill(); bar.rectTransform.offsetMin = new Vector2(-2, -2); bar.rectTransform.offsetMax = new Vector2(2, 2);
+            bar.raycastTarget = false;
         }
         public void SetBase(Color c) { baseBg = c; }
         public void OnPointerEnter(PointerEventData e) { if (Locked) return; hover = true; } // no sound on hover

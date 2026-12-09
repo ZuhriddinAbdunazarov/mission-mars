@@ -68,6 +68,8 @@ namespace MissionMars
             if (mtest != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(MissionTest(mtest)); }
             string dshot = Arg("-datashot");
             if (dshot != null) { Application.runInBackground = true; StartCoroutine(DataShot(dshot)); }
+            string tour = Arg("-tourshot");
+            if (tour != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(TourShot(tour)); }
             string ushot = Arg("-uishot");
             if (ushot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(UiShot(ushot)); }
             string shshot = Arg("-sheltershot");
@@ -613,6 +615,7 @@ namespace MissionMars
         {
             yield return new WaitForSeconds(12f);
             Screens.I.OpenData(false);
+            foreach (var fx in Screens.I.GetComponentsInChildren<UIButtonFx>()) if (fx.name.Contains("NAVIGATION")) fx.OnPointerEnter(null); // the hover glow in the picture
             yield return new WaitForSeconds(2f);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(file);
@@ -621,6 +624,26 @@ namespace MissionMars
         }
 
         /// <summary>Pictures of the weather computer and of a GOLD fact card (checks the screens in both languages), then quits.</summary>
+        /// <summary>Test: NOVA's tour of the screen, one picture per part (fast: no intro film).</summary>
+        IEnumerator TourShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; HudTour.AutoNext = true; // the story itself starts the tour after NOVA's welcome
+            NovaTalk.AutoNextDelay = 0.8f; while (!HudTour.Running) yield return null; NovaTalk.AutoNextDelay = 4.5f; // slow pages: the animations show
+            int step = -1; float tw = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - tw < 150f && (step < 0 || HudTour.Running))
+            {
+                if (HudTour.StepNo != step && HudTour.StepNo >= 0)
+                {
+                    step = HudTour.StepNo;
+                    yield return new WaitForSecondsRealtime(1.5f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"tour{step:00}_a.png"));
+                    yield return new WaitForSecondsRealtime(1.6f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"tour{step:00}_b.png"));
+                }
+                yield return null;
+            }
+            Application.Quit();
+        }
+
         IEnumerator UiShot(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -1325,12 +1348,23 @@ namespace MissionMars
                     string n = $"{last:00}_{D_Intro.BeatName}"; float len = D_Intro.BeatLen;
                     StartCoroutine(SnapAt(dir, n + "_a", len * 0.3f, last));
                     StartCoroutine(SnapAt(dir, n + "_b", len * 0.78f, last));
+                    if (last == 6) StartCoroutine(HoldShot(dir));
                 }
                 if (NovaTalk.Page != lastPage) { lastPage = NovaTalk.Page; if (lastPage >= 0 && last >= 0) StartCoroutine(SnapAt(dir, $"{last:00}_{D_Intro.BeatName}_nova{lastPage}", 2.4f, last)); }
                 if (last >= 13 && Game.Player && !UIState.Cinematic) break;
                 yield return null;
             }
             yield return Shot(dir, "14_ground_nova", 5f);
+            {   // NOVA's tour of the screen: one picture per part
+                NovaTalk.AutoNext = true; HudTour.AutoNext = true;
+                int step = -1; float tw = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - tw < 40f && (step < 0 || HudTour.Running))
+                {
+                    if (HudTour.StepNo != step && HudTour.StepNo >= 0) { step = HudTour.StepNo; yield return new WaitForSecondsRealtime(1.0f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"14_tour{step}.png")); }
+                    yield return null;
+                }
+                NovaTalk.AutoNext = false; HudTour.AutoNext = false;
+            }
             yield return Shot(dir, "15_ground_later", 6f);
             if (D_LanderRig.Map && Game.Player)
             {   // the lander as a landmark: seen from the side, then from the front (door and ladder)
@@ -1343,6 +1377,17 @@ namespace MissionMars
                 yield return Shot(dir, "17_lander_back", 1.2f);
             }
             Application.Quit();
+        }
+        /// <summary>The quick pause in the middle of a film: everything must stand still (two pictures 2 s apart).</summary>
+        IEnumerator HoldShot(string dir)
+        {
+            yield return new WaitForSecondsRealtime(3f);
+            Screens.I.TestHold(true);
+            yield return new WaitForSecondsRealtime(1f); yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "pause_a.png"));
+            yield return new WaitForSecondsRealtime(2f); yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "pause_b.png"));
+            Screens.I.TestHold(false);
         }
         IEnumerator SnapAt(string dir, string name, float wait, int beat)
         {

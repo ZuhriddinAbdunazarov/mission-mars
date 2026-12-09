@@ -63,6 +63,7 @@ namespace MissionMars
         {
             if (!Sun) return;
             if (Mode == SkyMode.Space) { ApplySpace(); return; }
+            if (Sun.shadows == LightShadows.None) Sun.shadows = LightShadows.Soft; // back on the ground (see ApplySpace)
 
             SunDir = SunPath(TimeOfDay);
             EarthDir = SunPath(TimeOfDay - 0.095f) ; // Earth trails the Sun: visible as an "evening star" after sunset
@@ -119,6 +120,9 @@ namespace MissionMars
             SunDir = SpaceSunDir.normalized;
             Sun.transform.rotation = Quaternion.LookRotation(-SunDir);
             Sun.color = new Color(1f, 0.97f, 0.92f); Sun.intensity = SpaceSunIntensity; Sun.enabled = true;
+            // the web player's shadow maps are not precise enough 12-40 km from the world's centre: the lander shadowed
+            // itself in black-and-white blotches ("camouflage"). In space the web version has no sun shadows (PC keeps them).
+            if (Application.platform == RuntimePlatform.WebGLPlayer) Sun.shadows = LightShadows.None;
             NightFill.enabled = false;
             Grade(-1);
             RenderSettings.ambientSkyColor = new Color(0.03f, 0.035f, 0.05f);
