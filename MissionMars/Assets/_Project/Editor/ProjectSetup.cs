@@ -210,7 +210,7 @@ namespace MissionMars.EditorTools
 
     public class TexImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 7; // bump to reimport textures when these rules change
+        public override uint GetVersion() => 8; // bump to reimport textures when these rules change
 
         static readonly System.Text.RegularExpressions.Regex ModelTex = new System.Text.RegularExpressions.Regex(@"_\d+_(color|normal|mr|occlusion|emissive)\.(jpg|png)$");
 
@@ -244,7 +244,10 @@ namespace MissionMars.EditorTools
         void ModelTexture(string role)
         {
             var ti = (TextureImporter)assetImporter;
-            ti.textureType = TextureImporterType.Default;
+            // normal maps MUST be NormalMap type: the web player reads them in the packed (AG) layout,
+            // a plain picture there turns the surface into black-and-white "camouflage" (seen on the lander)
+            bool normal = role == "normal";
+            ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             ti.sRGBTexture = role == "color" || role == "emissive";
             if (assetPath.Contains("/Quaternius/")) // a tiny 32x32 colour palette: compression or mipmaps would smear the colours
             {
@@ -263,7 +266,7 @@ namespace MissionMars.EditorTools
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "WebGL", overridden = true, maxTextureSize = globe ? 4096 : hero ? 2048 : role == "color" ? 1024 : 512,
-                format = alpha ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
+                format = alpha || normal ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
                 crunchedCompression = true, compressionQuality = 60,
             });
         }
