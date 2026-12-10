@@ -37,14 +37,14 @@ MODELS=(
 # The original .gltf/.bin are backed up and put back after the build.
 ASSETS="$ROOT/MissionMars/Assets"
 GLTFS=(
-  "Paid/Resources/Paid/MarsBaseCrewRover:0.35:0.002"
-  "_Project/Resources/MarsBase9/01_Habitat_Exterior:0.5:0.002"
-  "_Project/Resources/MarsBase9/02_Weather_Lab_Exterior:0.5:0.002"
-  "_Project/Resources/MarsBase9/04_Storm_Shelter_Entrance:0.5:0.002"
-  "_Project/Resources/MarsBase9/06_Habitat_Interior:0.5:0.002"
-  "_Project/Resources/MarsBase9/07_Weather_Lab_Interior:0.5:0.002"
-  "_Project/Resources/MarsBase9/08_Greenhouse_Interior:0.5:0.002"
-  "_Project/Resources/MarsBase9/09_Storm_Shelter_Interior:0.5:0.002"
+  "Paid/Resources/Paid/MarsBaseCrewRover:1:0.002"
+  "_Project/Resources/MarsBase9/01_Habitat_Exterior:1:0.002"
+  "_Project/Resources/MarsBase9/02_Weather_Lab_Exterior:1:0.002"
+  "_Project/Resources/MarsBase9/04_Storm_Shelter_Entrance:1:0.002"
+  "_Project/Resources/MarsBase9/06_Habitat_Interior:1:0.002"
+  "_Project/Resources/MarsBase9/07_Weather_Lab_Interior:1:0.002"
+  "_Project/Resources/MarsBase9/08_Greenhouse_Interior:1:0.002"
+  "_Project/Resources/MarsBase9/09_Storm_Shelter_Interior:1:0.002"
 )
 
 # put everything back as it was in git: remove the split files, bring back the original .glb (+ its .meta)
