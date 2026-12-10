@@ -817,17 +817,17 @@ namespace MissionMars
             }
             Debug.Log("STAND done " + n);
             yield return st.StartCoroutine((IEnumerator)st.GetType().GetMethod("ExitBunker", bf).Invoke(st, null)); yield return new WaitForSeconds(1f);
-            {   // the HEAT SHIELD and the PARACHUTE where they lie (canyon floor, Happy Face crater): two views each
-                var fp = GameObject.Find("FlightParts"); int k = 0;
+            {   // the MARS SAMPLES where they lie (canyon floor, Happy Face crater): two views each
+                var fp = GameObject.Find("MarsSamples"); int k = 0;
                 if (fp) foreach (Transform a in fp.transform)
                 {
                     k++; var p = a.position;
                     foreach (var (dx, dz, nm) in new[] { (-6f, -4f, "a"), (4f, 7f, "b") })
                     {
                         var stand = MarsWorld.G(p.x + dx, p.z + dz, 0.1f);
-                        if (a.name.Contains("HEAT")) { var cpt = MarsTerrain.CanyonPoint(nm == "a" ? 0.505f : 0.555f); stand = MarsWorld.G(cpt.x, cpt.y, 0.1f); } // on the canyon floor, not in its walls
+                        if (MarsTerrain.CanyonCut(p.x, p.z) > 3f) { float bs = 0, bd = 1e9f; for (float q = 0; q <= 1f; q += 0.002f) { var cq = MarsTerrain.CanyonPoint(q); float dd = (cq - new Vector2(p.x, p.z)).sqrMagnitude; if (dd < bd) { bd = dd; bs = q; } } var cpt = MarsTerrain.CanyonPoint(bs + (nm == "a" ? -0.012f : 0.012f)); stand = MarsWorld.G(cpt.x, cpt.y, 0.1f); } // on the canyon floor, not in its walls
                         for (int f = 0; f < 10; f++) { pl.Teleport(stand, 0); pl.LookAt(p + Vector3.up * 0.4f); yield return null; }
-                        yield return Shot(dir, "part_" + k + nm + "_" + a.name, 1.2f);
+                        yield return Shot(dir, "sample_" + k + nm + "_" + a.name, 1.2f);
                     }
                 }
             }
@@ -1284,7 +1284,7 @@ namespace MissionMars
             var cam = new GameObject("TestCineCam").AddComponent<Camera>(); cam.depth = 60; Game.Player.Cam.enabled = false; Game.Cam = cam; SpaceSet.I.Enter(cam);
             bool done = false; IEnumerator Run() { yield return SpaceSet.I.Ending(); done = true; }
             StartCoroutine(Run());
-            for (int k = 0; k < 70 && !done; k++) yield return Shot(dir, "h_" + k.ToString("00"), 1.0f);
+            for (int k = 0; k < 140 && !done; k++) yield return Shot(dir, "h_" + k.ToString("00"), 1.0f);
             Debug.Log("HOMETEST done " + done); Application.Quit();
         }
 

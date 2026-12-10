@@ -32,7 +32,7 @@ namespace MissionMars
         bool rewardPending;
 
         // the medal for each mission (the "nomination" kids get when they finish it)
-        static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER", "HEAT SHIELD HUNTER", "HAPPY FACE EXPLORER" };
+        static readonly string[] Medals = { "", "STORM SURVIVOR", "AIR & WATER ENGINEER", "ICE MINER", "MARS FARMER & CHEF", "POWER PLANNER", "ROCKET BUILDER", "CANYON GEOLOGIST", "CRATER SCIENTIST" };
         // the REAL NASA DATA behind each mission (shown on its MISSION COMPLETE card)
         static readonly string[] NasaFacts = { "",
             "REAL NASA DATA: the solar flares come from NASA DONKI.",

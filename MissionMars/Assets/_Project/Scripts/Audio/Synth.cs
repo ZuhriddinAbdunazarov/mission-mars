@@ -91,6 +91,8 @@ namespace MissionMars
             c["step"] = Clip("step", Step());
             // eating: three quick crackles (a crunchy bite), like biting into a fresh pepper
             c["crunch"] = Clip("crunch", Tone(0.2f, t => N() * (Env(t, 0.002f, 0.022f) + (t > 0.055f ? 0.75f * Env(t - 0.055f, 0.002f, 0.018f) : 0) + (t > 0.11f ? 0.5f * Env(t - 0.11f, 0.002f, 0.02f) : 0)) * 0.55f));
+            // a hand core drill biting into rock: a motor whine with a grinding rattle (played again and again while you drill)
+            c["drill"] = Clip("drill", Tone(0.3f, t => (Sin(310 + 25 * Mathf.Sin(t * 70), t) * 0.3f + Sin(620, t) * 0.12f + N() * 0.28f * (0.55f + 0.45f * Mathf.Sin(t * 95))) * Mathf.Clamp01(t * 60) * Mathf.Clamp01((0.3f - t) * 60) * 0.45f));
             c["brush"] = Clip("brush", Brush()); // soft bristles scraping dust off a solar panel
             c["explosion"] = Clip("explosion", Explosion());
             c["powerup"] = Clip("powerup", Tone(2.2f, t =>
