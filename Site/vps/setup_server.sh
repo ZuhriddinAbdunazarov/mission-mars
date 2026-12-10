@@ -12,7 +12,7 @@ if ! command -v caddy >/dev/null; then
   sudo apt-get install -y caddy
 fi
 sudo mkdir -p /etc/caddy/sites /var/www/missionmars
-sudo chown -R "$USER":"$USER" /var/www/missionmars
+sudo chown -R "$USER":"$(id -gn)" /var/www/missionmars
 # the main Caddyfile: just "load every project's file" (the old one is kept as a backup)
 if ! grep -q "import /etc/caddy/sites/\*.caddy" /etc/caddy/Caddyfile 2>/dev/null; then
   [ -f /etc/caddy/Caddyfile ] && sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.backup
