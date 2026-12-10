@@ -1,6 +1,8 @@
-# Mission Mars on your own server (Caddy web server: free, gets and renews the HTTPS lock by itself).
-# Replace YOURDOMAIN.com with the domain you bought (2 places), then: sudo cp Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
-YOURDOMAIN.com, www.YOURDOMAIN.com {
+# Mission Mars: ONE site on a server shared with other projects.
+# It goes to /etc/caddy/sites/missionmars.caddy; the main /etc/caddy/Caddyfile only says: import /etc/caddy/sites/*.caddy
+# (each project has its own file there, so changing one never touches the other).
+# Replace the address with your own domain when you have it (e.g. yourdomain.com, www.yourdomain.com).
+startup.vps.webdock.cloud {
 	root * /var/www/missionmars
 	file_server
 

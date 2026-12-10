@@ -6,4 +6,4 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [ -f "$ROOT/Build/Netlify/index.html" ] || { echo "No site in Build/Netlify: run bash Site/build_web.sh first"; exit 1; }
 scp -r "$ROOT/Build/Netlify/." "$1:/var/www/missionmars/"
-echo "Uploaded. Open https://YOURDOMAIN.com to check."
+echo "Uploaded. Open the site address from missionmars.caddy to check."
