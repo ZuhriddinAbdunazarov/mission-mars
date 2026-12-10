@@ -31,34 +31,43 @@ namespace MissionMars
             var r = g.AddComponent<Robot>(); r.Build(); Game.Bot = r; return r;
         }
 
+        /// <summary>false = the ORIGINAL NOVA from the first versions (a round white drone with a cyan eye, orange ring and side jets),
+        /// which the user wants; true = the orbit_guide robot model (Paid/Models), kept only as an option.</summary>
+        public static bool UseModel = false;
+
         void Build()
         {
             Body = new GameObject("Body").transform; Body.SetParent(transform, false);
-            if (!ModelBody()) Procedural();
+            if (!UseModel || !ModelBody()) Procedural();
             Lights();
         }
 
         void Procedural()
         {
+            Drone(Body, out eyeMat, out ringMat, out tipMat, out Eye, out tip);
+            rings.Add(ringMat);
+        }
+
+        /// <summary>The original NOVA drone (first versions): white shell, dark visor with a glowing cyan eye slit, an orange ring,
+        /// two side pods with glowing jets, and an antenna with an orange tip.</summary>
+        public static void Drone(Transform body, out Material eyeMat, out Material ringMat, out Material tipMat, out Transform eye, out Transform tip)
+        {
             var shell = R.Lit(new Color(0.88f, 0.89f, 0.9f), 0.75f, 0.1f);
             var dark = R.Lit(new Color(0.05f, 0.06f, 0.07f), 0.9f, 0.3f);
             eyeMat = R.Emissive(new Color(0.05f, 0.2f, 0.25f), new Color(0.3f, 2.4f, 3.2f));
-            ProcMesh.Prim(PrimitiveType.Sphere, "Shell", Body, Vector3.zero, new Vector3(0.62f, 0.56f, 0.62f), shell, null, false);
-            ProcMesh.Prim(PrimitiveType.Sphere, "Visor", Body, new Vector3(0, 0.03f, 0.17f), new Vector3(0.46f, 0.32f, 0.34f), dark, null, false);
-            Eye = ProcMesh.Prim(PrimitiveType.Sphere, "Eye", Body, new Vector3(0, 0.04f, 0.33f), new Vector3(0.2f, 0.09f, 0.04f), eyeMat, null, false).transform;
-            ringMat = R.Lit(new Color(0.95f, 0.45f, 0.12f), 0.4f); rings.Add(ringMat);
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Ring", Body, new Vector3(0, -0.05f, 0), new Vector3(0.7f, 0.025f, 0.7f), ringMat, null, false);
+            ProcMesh.Prim(PrimitiveType.Sphere, "Shell", body, Vector3.zero, new Vector3(0.62f, 0.56f, 0.62f), shell, null, false);
+            ProcMesh.Prim(PrimitiveType.Sphere, "Visor", body, new Vector3(0, 0.03f, 0.17f), new Vector3(0.46f, 0.32f, 0.34f), dark, null, false);
+            eye = ProcMesh.Prim(PrimitiveType.Sphere, "Eye", body, new Vector3(0, 0.04f, 0.33f), new Vector3(0.2f, 0.09f, 0.04f), eyeMat, null, false).transform;
+            ringMat = R.Lit(new Color(0.95f, 0.45f, 0.12f), 0.4f);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "Ring", body, new Vector3(0, -0.05f, 0), new Vector3(0.7f, 0.025f, 0.7f), ringMat, null, false);
             for (int s = -1; s <= 1; s += 2)
             {
-                var pod = ProcMesh.Prim(PrimitiveType.Capsule, "Pod", Body, new Vector3(s * 0.38f, -0.06f, 0), new Vector3(0.14f, 0.12f, 0.14f), shell, new Vector3(90, 0, 0), false);
-                ProcMesh.Prim(PrimitiveType.Sphere, "Jet", Body, new Vector3(s * 0.38f, -0.16f, 0), new Vector3(0.09f, 0.04f, 0.09f), eyeMat, null, false);
-                // a small floating hand (no arm, like a cartoon): she waves with it when she explains something
-                var hand = ProcMesh.Prim(PrimitiveType.Sphere, "Hand", Body, new Vector3(s * 0.5f, -0.2f, 0.1f), new Vector3(0.11f, 0.13f, 0.09f), shell, null, false);
-                ProcMesh.Prim(PrimitiveType.Sphere, "Thumb", hand.transform, new Vector3(-s * 0.45f, 0.25f, 0.2f), new Vector3(0.4f, 0.45f, 0.4f), shell, null, false);
+                ProcMesh.Prim(PrimitiveType.Capsule, "Pod", body, new Vector3(s * 0.38f, -0.06f, 0), new Vector3(0.14f, 0.12f, 0.14f), shell, new Vector3(90, 0, 0), false);
+                ProcMesh.Prim(PrimitiveType.Sphere, "Jet", body, new Vector3(s * 0.38f, -0.16f, 0), new Vector3(0.09f, 0.04f, 0.09f), eyeMat, null, false);
             }
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Antenna", Body, new Vector3(0.1f, 0.34f, -0.05f), new Vector3(0.015f, 0.12f, 0.015f), dark, new Vector3(0, 0, -12), false);
+            ProcMesh.Prim(PrimitiveType.Cylinder, "Antenna", body, new Vector3(0.1f, 0.34f, -0.05f), new Vector3(0.015f, 0.12f, 0.015f), dark, new Vector3(0, 0, -12), false);
             tipMat = R.Emissive(Color.black, new Color(3f, 0.9f, 0.2f));
-            tip = ProcMesh.Prim(PrimitiveType.Sphere, "Tip", Body, new Vector3(0.13f, 0.47f, -0.05f), Vector3.one * 0.05f, tipMat, null, false).transform;
+            tip = ProcMesh.Prim(PrimitiveType.Sphere, "Tip", body, new Vector3(0.13f, 0.47f, -0.05f), Vector3.one * 0.05f, tipMat, null, false).transform;
         }
 
         /// <summary>NOVA's 3D model (orbit_guide.glb): a little floating robot with a head, two eyes and arms with fingers.</summary>

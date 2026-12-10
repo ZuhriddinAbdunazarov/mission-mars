@@ -89,6 +89,7 @@ namespace MissionMars
         /// <summary>Before the world is built (the intro film) there is no NOVA robot yet: make her body from the model.</summary>
         static Transform LooseBody()
         {
+            if (!Robot.UseModel) { var drone = new GameObject("Body").transform; Robot.Drone(drone, out _, out _, out _, out _, out _); return drone; } // the original NOVA drone
             var pf = C_Models.Prefab("orbit_guide"); if (!pf) return null;
             var body = new GameObject("Body").transform;
             var m = Object.Instantiate(pf, body); m.name = "NOVA model";
@@ -190,7 +191,7 @@ namespace MissionMars
                     rig = nova.GetComponentInChildren<NovaRig>(true);
                     if (moods != null) { mood = nova.gameObject.AddComponent<NovaMood>(); eye = null; } // the mood moves her eyes now
                     if (rig) { rig.Unscaled = true; rig.Once("Wave"); }
-                    nova.localScale = Vector3.one * (rig ? 0.78f : 1.25f);
+                    nova.localScale = Vector3.one * (rig ? 0.78f : 0.72f); // the original drone is round and wide: smaller, so all of her shows
                     // her own lights (only near her: the studio is far from everything)
                     foreach (var (pos, inten, col) in new[] { (new Vector3(1.2f, 1.4f, 1.6f), 4f, new Color(1f, 0.97f, 0.92f)), (new Vector3(-1.6f, 0.6f, 4.5f), 3f, new Color(0.45f, 0.85f, 1f)) })
                     {
