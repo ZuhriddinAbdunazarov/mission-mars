@@ -253,7 +253,9 @@ namespace MissionMars
             var b = Util.Bounds(s.Rock.gameObject);
             var contact = new Vector3(b.center.x, b.max.y - 0.03f * b.size.y, b.center.z);
             var rp = g.transform.position; var away = Flat(player.transform.position - rp);
-            const float Reach = 0.48f; float k45 = Reach * 0.7071f;              // the drill's tip is this far from your eyes, 45 degrees down
+            // the drill is held LOW and small in your hands; its tip touches the rock a little below the middle of your view
+            var tipL = new Vector3(0.04f, -0.14f, 0.43f);                             // where the rock top is, seen from your eyes
+            float Reach = tipL.magnitude, k45 = Reach * 0.7071f;                     // your eyes are this far from it, 45 degrees up from it
             var feet = MarsWorld.G(contact.x + away.x * k45, contact.z + away.z * k45, 0.02f);
             float yaw = Quaternion.LookRotation(-away).eulerAngles.y, h0 = player.HeadHeight;
             float kneelH = Mathf.Clamp(contact.y + k45 - feet.y, 0.35f, 1.4f);
@@ -261,12 +263,17 @@ namespace MissionMars
             for (float t = 0; t < 0.45f; t += Time.deltaTime) { player.HeadHeight = Mathf.Lerp(h0, kneelH, Tween.EaseInOut(t / 0.45f)); player.LookAt(contact); yield return null; }
             player.HeadHeight = kneelH; yield return null; player.LookAt(contact); yield return null;
             var cam = player.Cam.transform;
+            {   // look a little ABOVE and to the left of the spot, so it sits right at the drill's tip
+                var d = contact - cam.position; float yaw0 = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, pitch0 = -Mathf.Asin(Mathf.Clamp(d.normalized.y, -1, 1)) * Mathf.Rad2Deg;
+                float yawOff = Mathf.Atan2(tipL.x, tipL.z) * Mathf.Rad2Deg, pitchOff = Mathf.Atan2(-tipL.y, new Vector2(tipL.x, tipL.z).magnitude) * Mathf.Rad2Deg;
+                player.LookAt(cam.position + Quaternion.Euler(pitch0 - pitchOff, yaw0 - yawOff, 0) * Vector3.forward * 2f); yield return null;
+            }
 
             // the HAND ICE DRILL from the ice mine (the same corer you dug the ice with) comes up into your hands, its bit on the rock
             var drill = DigTool.BuildModel(out var bit);
             foreach (var r in drill.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            drill.SetParent(cam, false); drill.localScale = Vector3.one * 0.62f;
-            var holdL = new Vector3(0.17f, -0.17f, 0.3f); var aimL = (new Vector3(0, 0, Vector3.Distance(cam.position, contact)) - holdL).normalized;
+            drill.SetParent(cam, false); drill.localScale = Vector3.one * 0.45f;           // smaller than in the mine: you kneel right at the rock
+            var holdL = new Vector3(0.14f, -0.24f, 0.26f); var aimL = (tipL - holdL).normalized; // low in your hands, the tip (0.22 m ahead) on the rock
             drill.localRotation = Quaternion.LookRotation(aimL, Vector3.up);
             for (float t = 0; t < 0.35f; t += Time.deltaTime) { drill.localPosition = holdL - Vector3.up * 0.25f * (1 - Tween.EaseOut(t / 0.35f)) - aimL * 0.08f * (1 - t / 0.35f); yield return null; }
             drill.localPosition = holdL;
