@@ -1,8 +1,8 @@
 # Mission Mars: ONE site on a server shared with other projects.
 # It goes to /etc/caddy/sites/missionmars.caddy; the main /etc/caddy/Caddyfile only says: import /etc/caddy/sites/*.caddy
 # (each project has its own file there, so changing one never touches the other).
-# Replace the address with your own domain when you have it (e.g. yourdomain.com, www.yourdomain.com).
-startup.vps.webdock.cloud {
+# The game answers on its own domain (missionmars.space) and on the server's Webdock address.
+missionmars.space, www.missionmars.space, startup.vps.webdock.cloud {
 	root * /var/www/missionmars
 	file_server
 
