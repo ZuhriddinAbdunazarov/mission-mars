@@ -1,0 +1,9 @@
+# The SECOND project on this server: an app (Node.js, Python, PHP...) that runs as its own program.
+# Caddy is the front door for both projects: it gets the HTTPS lock and passes this domain's visitors to the app.
+# Use: change the domain and the port, then on the server:
+#   sudo cp second_app.caddy.example /etc/caddy/sites/app.caddy && sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# The app itself must listen ONLY on 127.0.0.1 (not on 80/443), e.g. port 3000.
+app.YOURDOMAIN.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
