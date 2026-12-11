@@ -664,7 +664,8 @@ namespace MissionMars
             if (eatW > 0)
             {
                 float bite = 0.5f + 0.5f * Mathf.Sin(eatT * 12f); // the hand STAYS at the helmet (about 2 s): only small chewing moves
-                Clear(); SetArm(1, 58f - bite * 6f, -16f, 118f + bite * 10f, 0, 0, 40f);
+                // the right hand comes IN FRONT of the helmet's visor (the food goes to the mouth), small bites up and down
+                Clear(); SetArm(1, 30f, 0f, 60f, 0, 0, EatTwist); // a rough start: EatReach() then puts the hand exactly in front of the visor
                 Blend(S01(eatW), true, false, false);
                 A[Neck] += new Vector3(6f * bite * eatW, 0, 0);
             }
@@ -683,8 +684,32 @@ namespace MissionMars
                 A[Neck] += new Vector3(0, 0, -s * 3f * waveW); // a friendly head tilt
             }
             Apply();
+            EatReach();
             MeasureSoles();
         }
+        /// <summary>Eating: the RIGHT hand comes in front of the helmet's visor, the elbow down and out, with small bite moves.
+        /// A two-bone reach in world space, so it works whatever way the model's own bones are turned.</summary>
+        void EatReach()
+        {
+            if (eatW <= 0 || bones == null) return;
+            Transform up = bones[Arm(1, 1)], lo = bones[Arm(1, 2)], hd = bones[Arm(1, 3)], head = bones[Head];
+            if (!up || !lo || !hd || !head) return;
+            Vector3 fwd = transform.forward, right = transform.right, S = up.position, E0 = lo.position, H0 = hd.position;
+            float L1 = Vector3.Distance(S, E0), L2 = Vector3.Distance(E0, H0);
+            if (L1 < 0.01f || L2 < 0.01f) return;
+            float bite = 0.5f + 0.5f * Mathf.Sin(eatT * 12f);
+            var T = head.position + fwd * (EatReachFwd + 0.02f * bite) - Vector3.up * (EatReachDown + 0.03f * bite) + right * 0.03f;
+            var toT = T - S; float d = Mathf.Clamp(toT.magnitude, Mathf.Abs(L1 - L2) + 0.01f, L1 + L2 - 0.01f); var dir = toT.normalized;
+            float a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Mathf.Sqrt(Mathf.Max(0, L1 * L1 - a * a));
+            var pole = Vector3.ProjectOnPlane(-Vector3.up * 0.35f + right * 0.3f, dir); pole = pole.sqrMagnitude > 1e-6f ? pole.normalized : right;
+            var E = S + dir * a + pole * h; T = S + dir * d;
+            float w = S01(eatW);
+            up.rotation = Quaternion.Slerp(up.rotation, Quaternion.FromToRotation(E0 - S, E - S) * up.rotation, w);
+            Vector3 E1 = lo.position, H1 = hd.position;
+            lo.rotation = Quaternion.Slerp(lo.rotation, Quaternion.FromToRotation(H1 - E1, T - E1) * lo.rotation, w);
+        }
+        public static float EatReachFwd = 0.30f, EatReachDown = 0.08f;
+
         /// <summary>Turns every bone, parents first; then lowers the hips so the boots that stand on the ground stay on it.</summary>
         void Apply()
         {
@@ -729,6 +754,12 @@ namespace MissionMars
             sitOn = on; if (on) eatT = -1;
             if (instant) sitW = on ? 1 : 0;
         }
+        /// <summary>The eating pose of the right arm (tuned with the -eatshot test pictures).</summary>
+        public static float EatFwd = 78f, EatOut = -34f, EatElbow = 128f, EatYaw = 0f, EatTwist = 40f;
+        /// <summary>The hand bone (side -1 left, 1 right), for things held in the hand (the food when eating).</summary>
+        public Transform HandBone(int side) => bones != null ? bones[Arm(side, 3)] : null;
+        /// <summary>The player's own astronaut body (the back view), if it is there.</summary>
+        public static AstroRig OnPlayer() { var pl = Game.Player; if (!pl) return null; var r = pl.GetComponentInChildren<AstroRig>(true); return r && r.Human ? r : null; }
         /// <summary>The player's own astronaut (the back view), if it is there: e.g. PlayOnPlayer("Eating") when food is eaten.</summary>
         public static bool PlayOnPlayer(string name)
         {

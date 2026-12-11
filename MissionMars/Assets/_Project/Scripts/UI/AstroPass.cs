@@ -43,6 +43,7 @@ namespace MissionMars
             // badge under the mission clock (top-left)
             var bg = Hud.Glass(Game.Hud.OnFootLayer, "AstroPass", new Vector2(0, 1), new Vector2(40, -140), new Vector2(430, 86));
             panel = bg.rectTransform; panel.pivot = new Vector2(0, 1); panel.anchoredPosition = new Vector2(40, -140);
+            passG = bg.gameObject.AddComponent<CanvasGroup>(); passG.alpha = 0;
             var star = UIX.Img(panel, "Star", amber, Icons.Get("science")); star.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 4), new Vector2(50, 50));
             var head = UIX.Text(panel, "ASTRONAUT PASS", 15, HC.Dim, R.Bold); head.characterSpacing = 6; head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -10), new Vector2(-100, 20));
             rankTxt = UIX.Text(panel, "CADET", 28, HC.Text, R.Bold); rankTxt.characterSpacing = 4; rankTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -30), new Vector2(-100, 34));
@@ -66,8 +67,18 @@ namespace MissionMars
             Refresh();
         }
 
+        CanvasGroup passG; float shownUntil;
+        /// <summary>A simpler screen for kids: the pass shows only for a few seconds after new stars, in NOVA's screen tour, or while TAB is held.</summary>
+        void Update()
+        {
+            if (!passG) return;
+            bool want = Time.unscaledTime < shownUntil || HudTour.Running || Input.GetKey(KeyCode.Tab);
+            passG.alpha = Mathf.MoveTowards(passG.alpha, want ? 1 : 0, Time.unscaledDeltaTime * 3);
+        }
+
         void Refresh()
         {
+            shownUntil = Time.unscaledTime + 6f;
             int r = Rank;
             rankTxt.text = Ranks[r].name;
             starTxt.text = Stars.ToString();

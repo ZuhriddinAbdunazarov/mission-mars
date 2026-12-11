@@ -245,7 +245,7 @@ namespace MissionMars
         // ------------------------------------------------------------------ 2. DRILL (by hand) and 3. SEAL
         IEnumerator CollectSample(MarsSample s)
         {
-            busy = true; player.Frozen = true;
+            busy = true; player.Frozen = true; PlayerController.NoOrbit = true;
             var g = s.G;
             var lbl = g.GetComponentInChildren<TMPro.TextMeshPro>(); if (lbl) lbl.gameObject.SetActive(false);
             var itc = g.GetComponent<Interactable>(); if (itc) itc.enabled = false;
@@ -318,7 +318,7 @@ namespace MissionMars
             s.Taken = true;
             suit.Add(SampleItem(1));
             AstroPass.Award("sample_" + s.Id, "Collected a sample: " + s.Name, 1);
-            player.Frozen = false; busy = false;
+            player.Frozen = false; busy = false; PlayerController.NoOrbit = false;
             hud.Say(s.Why, 5);
         }
 

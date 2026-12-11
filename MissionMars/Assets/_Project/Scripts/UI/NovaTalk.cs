@@ -71,7 +71,7 @@ namespace MissionMars
         /// <summary>True while NOVA still has words to say (typing or reading time): the film waits or goes slowly.</summary>
         public static bool Reading;
         /// <summary>How slow the film plays while NOVA explains (slow motion, so the action waits for her words).</summary>
-        public static float LiveSlow = 0.45f;
+        public static float LiveSlow = 1f; // the film keeps its normal speed while NOVA talks (kids must not wait)
         /// <summary>Opens NOVA for a whole film. Lines come with FilmSay; she flies away when it is quiet and comes back.</summary>
         public static void FilmBegin(Camera filmCam)
         {
@@ -146,6 +146,7 @@ namespace MissionMars
             if (GuideBox.HasValue) dots.rectTransform.anchoredPosition = new Vector2(-26, 98); // the tour's narrow box: the page count goes above NEXT
             var hint = UIX.Text(root, Loc.T("E / ENTER / CLICK"), 17, new Color(0.7f, 0.85f, 1f, 0.7f), R.Bold, TextAlignmentOptions.Center);
             hint.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 30), new Vector2(600, 28)); hint.characterSpacing = 5;
+            if (film) { nb.gameObject.SetActive(false); hint.gameObject.SetActive(false); } // a film goes on by itself: no NEXT button, no "press a key"
 
             // ---------------- NOVA in 3D, on a camera laid over the game camera
             var baseCam = film ? filmCam : Game.Cam ? Game.Cam : Camera.main;
@@ -318,7 +319,7 @@ namespace MissionMars
                         if (press && shown > 0.15f) { text.maxVisibleCharacters = n; press = false; }
                     }
                     if (AutoNext && shown > AutoNextDelay) press = true;
-                    if (film && text.maxVisibleCharacters >= n && shown > Mathf.Max(3f, n / 17f + 1.6f)) press = true; // a film goes on by itself
+                    if (film && text.maxVisibleCharacters >= n && shown > Mathf.Max(2.4f, n / 18f + 1.2f)) press = true; // a film goes on by itself
                     if (press && shown > 0.3f && text.maxVisibleCharacters >= n) { Debug.Log($"[NovaTalk] next after {shown:F1}s (auto {AutoNext}, key/click {Input.anyKeyDown})"); break; }
                     nbEdge.color = text.maxVisibleCharacters >= n ? Color.Lerp(new Color(0.35f, 0.9f, 1f), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f)) : new Color(0.35f, 0.9f, 1f, 0.6f);
                     Animate(dt, 1);

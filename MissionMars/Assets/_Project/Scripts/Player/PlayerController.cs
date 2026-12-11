@@ -89,7 +89,9 @@ namespace MissionMars
         /// <summary>True while the right mouse button is held: the camera circles the astronaut.</summary>
         public static bool Orbiting;
         /// <summary>Test only: acts like holding the right mouse button; the orbit angle is set from outside.</summary>
-        public static bool FakeOrbit; public static float FakeOrbitYaw, FakeOrbitPitch = 15f;
+        public static bool FakeOrbit;
+        /// <summary>No 360 look now (drilling a sample: the drill is in your hands in front of the camera).</summary>
+        public static bool NoOrbit; public static float FakeOrbitYaw, FakeOrbitPitch = 15f;
         float rmbT, orbitYaw, orbitPitch = 15f, orbitBack; bool rmbMoved;
 
         void Update()
@@ -127,6 +129,14 @@ namespace MissionMars
                 else if (Orbiting) { orbitYaw += mx; orbitPitch = Mathf.Clamp(orbitPitch - my, -35f, 80f); orbitBack = 1; }
                 else { yaw += mx; pitch -= my; }
                 pitch = Mathf.Clamp(pitch, -85, 85);
+            }
+            else if (Frozen && !UIState.Modal && !UIState.Cinematic && !NoOrbit && !Resting && HeadHeight > 1.2f && Application.isFocused)
+            {   // the story holds you still (a cage ride, a machine at work...): you can still HOLD the right mouse button and look all round you
+                float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25), my = Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
+                bool orbitNow = Input.GetMouseButton(1) || FakeOrbit;
+                if (orbitNow && !Orbiting) { orbitYaw = 0; orbitPitch = Mathf.Clamp(pitch + 12f, -20f, 60f); }
+                Orbiting = orbitNow;
+                if (Orbiting) { orbitYaw += mx; orbitPitch = Mathf.Clamp(orbitPitch - my, -35f, 80f); orbitBack = 1; }
             }
             else Orbiting = false;
 

@@ -14,6 +14,13 @@ namespace MissionMars
         public bool Highlight = true;
         /// <summary>Optional: may the player use it from where they stand now? (the shelter door: only from the front, not from the roof)</summary>
         public Func<bool> Allowed;
+        /// <summary>Small things (chain pieces, cable rolls): just WALK over them to pick them up, no key needed.</summary>
+        public bool WalkOver;
+        public static readonly System.Collections.Generic.List<Interactable> WalkOvers = new System.Collections.Generic.List<Interactable>();
+        void OnEnable() { if (WalkOver && !WalkOvers.Contains(this)) WalkOvers.Add(this); }
+        void OnDisable() { WalkOvers.Remove(this); }
+        /// <summary>Turn walk-over pick-up on for this thing.</summary>
+        public Interactable PickUpByWalking() { WalkOver = true; if (isActiveAndEnabled && !WalkOvers.Contains(this)) WalkOvers.Add(this); return this; }
         Renderer[] rends; MaterialPropertyBlock mpb;
 
         public static Interactable Add(GameObject g, string verb, string label, Action onUse, float hold = 0, bool addCollider = true)
@@ -39,6 +46,7 @@ namespace MissionMars
     {
         public PlayerController P;
         public Interactable Current { get; private set; }
+        float nextWalk; // one walk-over pick-up at a time (a full bag must not repeat its message every frame)
         float hold;
         public float HoldProgress => Current && Current.HoldTime > 0 ? hold / Current.HoldTime : 0;
 
@@ -46,6 +54,14 @@ namespace MissionMars
         {
             Current = null;
             if (UIState.Modal || UIState.Cinematic || P.Frozen) { hold = 0; return; }
+            // walk over a small thing: it goes into the bag by itself (less "press E")
+            for (int i = Interactable.WalkOvers.Count - 1; i >= 0 && Time.time >= nextWalk; i--)
+            {
+                var w = Interactable.WalkOvers[i];
+                if (!w || !w.isActiveAndEnabled || w.OnUse == null) continue;
+                var d = w.transform.position - P.transform.position; d.y = Mathf.Abs(d.y) < 2.5f ? 0 : d.y;
+                if (d.sqrMagnitude < 1.8f * 1.8f && (w.Allowed == null || w.Allowed())) { w.Use(); nextWalk = Time.time + 1.5f; break; }
+            }
             var cam = P.Cam.transform;
             // look from the eyes (in the back view the camera is behind the astronaut)
             var hits = Physics.SphereCastAll(P.Head.position, 0.3f, cam.forward, 4.2f, ~0, QueryTriggerInteraction.Collide);

@@ -82,7 +82,7 @@ namespace MissionMars
             Cinema.I.Caption("EARTH ORBIT  ·  ONE LAP AROUND OUR HOME PLANET", 4f);
             Sfx.Play("whoosh", 0.6f, 0.7f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.6f));
-            Say(NovaMood.Kind.Happy, "We're back at EARTH! One lap, then we go down.");
+            Say(NovaMood.Kind.Happy, "Back at Earth! One lap, then down.");
             float t = 0, dur = 9f; bool told = false, shown = false;
             const float th0 = -Mathf.PI * 2 - 0.55f, th1 = -0.3f;
             while ((t < dur || Talking) && t < 30f)
@@ -97,13 +97,13 @@ namespace MissionMars
                 {
                     shown = true; mk.gameObject.SetActive(true); siteName.gameObject.SetActive(true); glow.Clear(); glow.Play(); Sfx.Play("notify", 0.6f, 1.1f);
                     Cinema.I.Caption("OUR LANDING SITE  ·  A WIDE, FLAT FIELD", 4f);
-                    Say(NovaMood.Kind.Wow, "The blue light is our LANDING SITE: a wide, flat field!");
+                    Say(NovaMood.Kind.Wow, "Blue light: our landing spot!");
                 }
                 if (shown) { SetGlow(glow, 220 * (0.75f + 0.25f * Mathf.Sin(t * 6f)), new Color(0.4f, 0.95f, 1f, 0.9f)); siteName.transform.position = mk.position + ct.up * 330f; siteName.transform.rotation = ct.rotation; }
                 if (!told && t > 6.2f)
                 {
                     told = true; Cinema.I.Caption("THE SOLAR WINGS FOLD AWAY  ·  GET READY FOR THE HOT ENTRY", 3.2f); Sfx.Play("whoosh", 0.5f, 0.6f);
-                    Say(NovaMood.Kind.Talk, "We fold our solar wings so they won't burn.");
+                    Say(NovaMood.Kind.Talk, "Wings fold in, so they won't burn.");
                 }
                 float pb = Smooth(2.5f, 5.0f, t) * (1f - Smooth(6.4f, 8.4f, t)); // out to see the whole Earth, then back in
                 var chase = p - tang * 16f + radial * 9f; var wide = E + w * (ER * 3.1f);
@@ -121,7 +121,7 @@ namespace MissionMars
             foreach (var tr in ship.GetComponentsInChildren<Transform>()) if (tr.name.StartsWith("Descent engines") || tr.name.StartsWith("Service module")) { tr.SetParent(dropped, true); }
             Cinema.I.Caption("SERVICE STAGE AWAY  ·  ONLY THE CREW CAPSULE GOES DOWN", 3f);
             Sfx.Play("click", 0.9f, 0.6f); Sfx.Play("thud", 0.6f, 1.3f);
-            Say(NovaMood.Kind.Talk, "Bye, SERVICE STAGE! Only our capsule goes down.");
+            Say(NovaMood.Kind.Talk, "Service stage off: only the capsule lands.");
             t = 0; dur = 3.2f; var sp = ship.transform.position; var sdir = -ship.transform.forward; var sUp = ship.transform.up;
             while ((t < dur || Talking) && t < 20f)
             {
@@ -149,7 +149,7 @@ namespace MissionMars
             Cinema.I.Caption("ENTERING EARTH'S AIR  ·  THE HEAT SHIELD KEEPS US SAFE!", 4f);
             Sfx.Play("whoosh", 0.9f, 0.6f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.4f));
-            Say(NovaMood.Kind.Brave, "Hold on! The air gets RED-HOT, but our HEAT SHIELD protects us!");
+            Say(NovaMood.Kind.Brave, "Hot air! Our heat shield keeps us safe.");
             t = 0; dur = 6.5f; bool thick = false;
             while ((t < dur || Talking) && t < 30f)
             {
@@ -159,7 +159,7 @@ namespace MissionMars
                 ship.transform.rotation = Quaternion.LookRotation(radial, -vdir) * Quaternion.Euler(Mathf.Sin(t * 2.3f) * 4f, t * 30f, Mathf.Sin(t * 1.7f) * 4f);
                 plasmaHolder.rotation = Quaternion.LookRotation(vdir);
                 float g = Smooth(0, 2.2f, t); ship.SetGlow(g * (0.85f + 0.15f * Mathf.Sin(t * 23f))); heat.intensity = 6f * g;
-                if (!thick && t > 3.4f) { thick = true; Say(NovaMood.Kind.Wow, "Earth's air is THICK: it slows us down a lot!"); }
+                if (!thick && t > 3.4f) { thick = true; Say(NovaMood.Kind.Wow, "Thick air slows us down!"); }
                 var cp = p + Vector3.Cross(vdir, radial).normalized * 13f - vdir * 4f + radial * 2.5f + Random.insideUnitSphere * (0.15f + k * 0.5f);
                 ct.position = cp; ct.rotation = Quaternion.LookRotation(p + vdir * 5f - radial * 1.5f - cp, radial);
                 yield return null;
@@ -214,7 +214,7 @@ namespace MissionMars
             Cinema.I.Caption("PARACHUTES OPEN!  ·  EARTH'S THICK AIR SLOWS US DOWN", 4f);
             Cinema.I.StartCoroutine(Cinema.I.WhiteIn(0.6f));
             Sfx.Play("whoosh", 0.8f, 0.5f); Sfx.Play("thud", 0.7f, 0.7f);
-            Say(NovaMood.Kind.Wow, "PARACHUTES! Earth's thick air catches them. On Mars it was too thin!");
+            Say(NovaMood.Kind.Wow, "Parachutes open: Earth's air is thick!");
             var side = new Vector3(1, 0, 0.4f).normalized; var back = Vector3.Cross(Vector3.up, side);
             t = 0; dur = 9f; float alt = 0; bool legsSaid = false;
             while ((t < dur || Talking) && t < 30f)
@@ -225,7 +225,7 @@ namespace MissionMars
                 capsule.rotation = Quaternion.Euler(Mathf.Sin(t * 1.3f) * 3f, t * 5f, Mathf.Sin(t * 0.9f) * 2.5f);
                 chutes.localScale = Vector3.one * Mathf.Lerp(0.05f, 1f, Smooth(0.2f, 1.8f, t));
                 ship.SetLegs(Smooth(4.5f, 6.2f, t));
-                if (!legsSaid && t > 4.5f && !Talking) { legsSaid = true; Say(NovaMood.Kind.Talk, "LANDING LEGS out! The same as on Mars."); }
+                if (!legsSaid && t > 4.5f && !Talking) { legsSaid = true; Say(NovaMood.Kind.Talk, "Landing legs out!"); }
                 // camera: under the capsule looking up at the three parachutes, then above it looking down at the landing site
                 float kc = Smooth(2.5f, 7.5f, t);
                 var cp = capsule.position + Vector3.Lerp(side * 26f + back * 10f - Vector3.up * 12f, side * 22f + back * 14f + Vector3.up * 30f, kc);
@@ -235,7 +235,7 @@ namespace MissionMars
 
             // ---- 5. the last metres: from the PILOT SEAT, then SOFT-LANDING ROCKETS fire a moment before touchdown
             Cinema.I.Caption("ALMOST HOME  ·  THE GROUND COMES UP", 3f);
-            Say(NovaMood.Kind.Talk, "Slower... slower... the ground is coming!");
+            Say(NovaMood.Kind.Talk, "Slowly... the ground is coming!");
             var flames = new List<ParticleSystem>(); Light retro = null; ParticleSystem dust = null;
             bool inside = false, outAgain = false, fired = false, down = false; float tDown = 0;
             const float tLand = 6.0f, alt0 = 60f, tInside = 0.6f, tOut = 4.2f, tFire = 4.9f;
@@ -262,7 +262,7 @@ namespace MissionMars
                     dust = FX.DustBlast(land, 0.35f, false); dust.transform.SetParent(tmp, true);
                     Sfx.Play("explosion", 0.45f, 1.3f); Sfx.Play("thud", 0.8f, 0.8f);
                     Cinema.I.Caption("SOFT-LANDING ROCKETS  ·  LIKE THE REAL SOYUZ CAPSULE", 3f);
-                    Say(NovaMood.Kind.Wow, "NOW! Small ROCKETS fire for a SOFT touchdown!");
+                    Say(NovaMood.Kind.Wow, "Small rockets fire: soft landing!");
                 }
                 if (u >= 1)
                 {
@@ -270,7 +270,7 @@ namespace MissionMars
                     {
                         down = true; tDown = t; Sfx.Play("thud", 1f, 0.7f); Sfx.Play("thud", 0.6f, 0.5f);
                         Cinema.I.Caption("TOUCHDOWN!  ·  6 MARS SAMPLES ARE HOME!", 5f);
-                        Say(NovaMood.Kind.Happy, "TOUCHDOWN! We're HOME, with 6 Mars samples! Well done, commander!");
+                        Say(NovaMood.Kind.Happy, "Touchdown! Home with 6 Mars samples!");
                     }
                     float e = t - tDown; bounce = -0.12f * Mathf.Exp(-5f * e) * Mathf.Sin(14f * e);
                     if (e > 0.25f) foreach (var f in flames) if (f && f.isPlaying) f.Stop();

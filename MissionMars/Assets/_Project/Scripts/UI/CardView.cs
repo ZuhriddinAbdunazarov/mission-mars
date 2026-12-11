@@ -180,12 +180,15 @@ namespace MissionMars
         void RefreshCounter(bool bump)
         {
             counterTxt.text = $"{FactCards.GoldCount}/{FactCards.Count}";
-            if (bump) StartCoroutine(Bump(counterRt, 1.35f));
+            if (bump) { StartCoroutine(Bump(counterRt, 1.35f)); shownUntil = Time.unscaledTime + 6f; }
         }
+        float shownUntil;
         void Update()
         {
             bool hudOn = Game.Hud && Game.Hud.Visible && Game.Hud.OnFootLayer.gameObject.activeSelf && !Game.InMenu && !UIState.Cinematic;
-            counterG.alpha = Mathf.MoveTowards(counterG.alpha, hudOn ? 1 : 0, Time.unscaledDeltaTime * 3);
+            // a simpler screen for kids: the card counter shows only for a moment after a new card, in NOVA's screen tour, or while TAB is held
+            bool want = hudOn && (Time.unscaledTime < shownUntil || HudTour.Running || Input.GetKey(KeyCode.Tab));
+            counterG.alpha = Mathf.MoveTowards(counterG.alpha, want ? 1 : 0, Time.unscaledDeltaTime * 3);
             // C opens the album (not while another window, a film or the pause menu is open)
             if (Input.GetKeyDown(KeyCode.C) && !open && !Game.InMenu && !Game.Paused && !UIState.Cinematic && (albumOpen || !UIState.Modal) && Game.Player)
                 ShowAlbum(!albumOpen);

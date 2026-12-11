@@ -23,6 +23,16 @@ namespace MissionMars
                 crumb = Build(id, food);
                 foreach (var r in root.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             }
+            // the back view: the food is IN THE ASTRONAUT'S HAND (the body animation brings it to the helmet), and it gets smaller with each bite
+            Transform held = null; var rig = fp ? null : AstroRig.OnPlayer(); var hand = rig ? rig.HandBone(1) : null;
+            if (hand)
+            {
+                held = new GameObject("HeldFood").transform; held.SetParent(hand, false);
+                // in the palm, standing up and facing the helmet (set in world space: the hand bone's own axes are unknown)
+                var bf = rig.transform.forward; held.position = hand.position + bf * 0.05f + Vector3.up * 0.04f; held.rotation = Quaternion.LookRotation(-bf, Vector3.up);
+                var hf = new GameObject("Food").transform; hf.SetParent(held, false); crumb = Build(id, hf);
+                held.localScale = Vector3.one * (1.8f / Mathf.Max(0.01f, hand.lossyScale.x)); // big enough to see from behind the astronaut
+            }
             Vector3 rest = new Vector3(0.02f, -0.3f, 0.46f), mouth = new Vector3(0, -0.13f, 0.27f);
             // up into view
             for (float t = 0; t < 1 && fp; t += Time.deltaTime / 0.25f)
@@ -57,6 +67,7 @@ namespace MissionMars
                 if (Game.Player) Game.Player.Shake(0.008f, 0.08f);
                 if (fp && cam) Crumbs(cam.transform, crumb, 9);
                 if (fp && food) food.localScale = Vector3.one * (bite == 2 ? 0 : 1f - 0.32f * (bite + 1));
+                if (held) { held.localScale *= bite == 2 ? 0 : (1f - 0.32f * (bite + 1)) / (1f - 0.32f * bite); if (Game.Player && !fp) Crumbs(held, crumb, 6); }
             }
             // the empty hand goes down again
             for (float t = 0; t < 1 && fp; t += Time.deltaTime / 0.35f)
@@ -66,6 +77,7 @@ namespace MissionMars
                 yield return null;
             }
             if (root) Object.Destroy(root.gameObject);
+            if (held) Object.Destroy(held.gameObject);
         }
 
         /// <summary>The food model (about 15 cm). Returns the colour of its crumbs.</summary>

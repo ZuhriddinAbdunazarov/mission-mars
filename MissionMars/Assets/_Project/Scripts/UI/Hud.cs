@@ -175,15 +175,14 @@ namespace MissionMars
             lookGroup.alpha = 0;
 
             // ---- robot dialogue ----
-            botGroup = UIX.Go("Bot", Root).AddComponent<CanvasGroup>(); var brt = (RectTransform)botGroup.transform; brt.At(new Vector2(0.5f, 0), new Vector2(0, 180), new Vector2(880, 140)); botRt = brt; // low on the screen, just above the bag: it does not hide what you look at
-            var bbg = Glass(brt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 140)); bbg.rectTransform.Fill();
-            var portrait = UIX.Img(brt, "Portrait", new Color(0.05f, 0.1f, 0.14f, 0.95f), UISprites.Circle); portrait.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(70, 70));
+            botGroup = UIX.Go("Bot", Root).AddComponent<CanvasGroup>(); var brt = (RectTransform)botGroup.transform; brt.At(new Vector2(1, 0), new Vector2(-40, 250), new Vector2(560, 116)); botRt = brt; // a small note on the RIGHT, under the mission: it never stops the game and needs no key
+            var bbg = Glass(brt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560, 116)); bbg.rectTransform.Fill();
+            var portrait = UIX.Img(brt, "Portrait", new Color(0.05f, 0.1f, 0.14f, 0.95f), UISprites.Circle); portrait.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 60));
             botPortraitRing = UIX.Img(portrait.transform, "Ring", HC.Cyan, UISprites.Ring); botPortraitRing.rectTransform.Fill(-3);
             var pic = UIX.Img(portrait.transform, "Icon", HC.Cyan, Icons.Get("robot")); pic.rectTransform.Fill(14);
-            var bn = UIX.Text(brt, "NOVA", 18, HC.Cyan, R.Bold); bn.characterSpacing = 8; bn.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(108, -12), new Vector2(-130, 20));
-            botText = UIX.Text(brt, "", 28, HC.Text, R.Body); botText.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(108, -34), new Vector2(-130, -42));
-            botText.enableAutoSizing = true; botText.fontSizeMin = 17; botText.fontSizeMax = 28; // long lines shrink to fit the box, never spill out
-            var skip = UIX.Text(brt, "ENTER: next", 15, HC.Dim, R.Bold, TextAlignmentOptions.BottomRight); skip.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-16, 8), new Vector2(200, 20)); skip.characterSpacing = 3;
+            var bn = UIX.Text(brt, "NOVA", 16, HC.Cyan, R.Bold); bn.characterSpacing = 8; bn.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(90, -10), new Vector2(-110, 20));
+            botText = UIX.Text(brt, "", 24, HC.Text, R.Body); botText.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(90, -32), new Vector2(-106, -40));
+            botText.enableAutoSizing = true; botText.fontSizeMin = 17; botText.fontSizeMax = 24; // long lines shrink to fit the box, never spill out (it fades away by itself: no "press a key")
             botGroup.alpha = 0;
 
             // ---- warning banner ----
@@ -281,19 +280,20 @@ namespace MissionMars
             Sfx.Play("alarm", 0.45f);
         }
 
-        public void Toast(string title, string sub, string icon, Color c)
+        public void Toast(string title, string sub, string icon, Color c) => Toast(title, sub, icon, c, 3.2f);
+        public void Toast(string title, string sub, string icon, Color c, float hold)
         {
             if (Game.Bot && (c == HC.Green || title.EndsWith("!"))) Game.Bot.Celebrate(); // good news: NOVA does a happy loop
-            StartCoroutine(ToastCo(title, sub, icon, c));
+            StartCoroutine(ToastCo(title, sub, icon, c, hold));
         }
-        IEnumerator ToastCo(string title, string sub, string icon, Color c)
+        IEnumerator ToastCo(string title, string sub, string icon, Color c, float hold)
         {
             toastTitle.text = title; toastSub.text = sub; toastIcon.sprite = Icons.Get(icon); toastIcon.color = c == HC.Red ? HC.Red : HC.Cyan; // one colour; red only for danger
             Sfx.Play("pickup", 0.7f);
             var rt = (RectTransform)toastGroup.transform;
             Tween.Fade(toastGroup, 1, 0.3f);
             Tween.Run(0.4f, t => rt.anchoredPosition = new Vector2(Mathf.Lerp(40, -40, Tween.EaseOut(t)), 60));
-            yield return new WaitForSecondsRealtime(3.2f);
+            yield return new WaitForSecondsRealtime(hold);
             Tween.Fade(toastGroup, 0, 0.5f);
         }
 
@@ -468,13 +468,7 @@ namespace MissionMars
         {
             float rw = Root.rect.width;
             if (compRt) compRt.sizeDelta = new Vector2(Mathf.Clamp(rw - 2 * (40 + 560 + 24), 240, 760), compRt.sizeDelta.y);
-            if (botRt && vitRt)
-            {   // NOVA's box (centred at the bottom) must not cover the suit panel at the bottom left
-                float boxLeft = rw / 2 - botRt.sizeDelta.x / 2, vitRight = vitRt.anchoredPosition.x + vitRt.sizeDelta.x + 12;
-                float vitTop = vitRt.anchoredPosition.y + vitRt.sizeDelta.y + 12;
-                float want = boxLeft < vitRight ? Mathf.Max(180, vitTop) : 180;
-                botRt.anchoredPosition = new Vector2(0, Mathf.Lerp(botRt.anchoredPosition.y, want, Mathf.Clamp01(dt * 10)));
-            }
+            // (NOVA's small note sits on the right, away from the suit panel and the bag: it needs no moving)
         }
 
         void Set(Bar b, float v, string txt, bool warn)

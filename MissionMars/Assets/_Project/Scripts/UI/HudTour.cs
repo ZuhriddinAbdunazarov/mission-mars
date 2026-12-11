@@ -25,13 +25,13 @@ namespace MissionMars
         static readonly Step[] Steps =
         {   // short pages: kids read little (6 parts, 12 words or fewer each)
             new Step("Clock", "Clock", NovaMood.Kind.Happy, NovaTL, TopBox, Fx.Pulse,
-                "SOL 1: your first day on Mars. Below: real NASA weather."),
+                "Welcome to Mars! I'm NOVA. Today is SOL 1, day one."),
             new Step("AstroPass", "AstroPass", NovaMood.Kind.Happy, NovaTL, TopBox, Fx.Stars,
                 "Finish jobs, get STARS, become COMMANDER!"),
             new Step("Cards", "Cards", NovaMood.Kind.Wow, NovaTL, TopBox, Fx.Card,
                 "Find golden NASA cards. Press C to see them."),
             new Step("Objective", "Objective", NovaMood.Kind.Brave, new Vector2(0.6f, 0.6f), TopBox, Fx.Pulse,
-                "Your job right now. Follow the arrow. Stuck? Press H!"),
+                "Your mission is here. Follow the arrow. Stuck? Press H!"),
             new Step("Vitals", "Vitals", NovaMood.Kind.Brave, NovaLow, LeftLowBox, Fx.Suit,
                 "AIR, WATER, ENERGY. Running low? Go back to the shelter!"),
             new Step("Hotbar", "Hotbar", NovaMood.Kind.Happy, new Vector2(0.75f, 0.33f), BagBox, Fx.Bag,

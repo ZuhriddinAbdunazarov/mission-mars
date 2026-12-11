@@ -94,6 +94,10 @@ namespace MissionMars
             if (rnshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(RunShot(rnshot)); }
             string fxshot = Arg("-fixshot");
             if (fxshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(FixShot(fxshot)); }
+            string sshot = Arg("-siteshot");
+            if (sshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(SiteShot(sshot)); }
+            string eshot = Arg("-eatshot");
+            if (eshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(EatShot(eshot)); }
             string hshot = Arg("-homeshot");
             if (hshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(HomeShot(hshot)); }
             string wshot = Arg("-walkshot");
@@ -1275,6 +1279,59 @@ namespace MissionMars
         }
 
         /// <summary>Only the flight home (Earth lap, stage drop, entry, parachutes, splashdown): one picture a second.</summary>
+        /// <summary>Clean pictures for the website: no screen boxes, the astronaut at the shelter gate, the rover in the canyon,
+        /// the ice cave and the shelter room.</summary>
+        IEnumerator SiteShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; HudTour.AutoNext = true; NovaTalk.AutoNextDelay = 0.2f;
+            { float t = 0, calm = 0; bool toured = false;
+              while (t < 150 && calm < 2f) { t += Time.unscaledDeltaTime; if (HudTour.Running) toured = true; bool quiet = toured && Game.Player && !Game.Player.Frozen && !UIState.Cinematic && !NovaTalk.Open && !HudTour.Running; calm = quiet ? calm + Time.unscaledDeltaTime : 0; yield return null; } }
+            var pl = Game.Player; PlayerController.ThirdPerson = true;
+            IEnumerator Clean(string n, float wait) { yield return new WaitForSecondsRealtime(wait); foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.enabled = false; yield return Shot(dir, n, 0.15f); foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.enabled = true; }
+            // 1. the astronaut at the shelter gate, the base behind
+            pl.Teleport(MarsWorld.BunkerOutside, MarsWorld.BunkerOutsideYaw + 180, 0); PlayerController.FakeOrbit = true;
+            foreach (var y in new[] { 150f, 205f }) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 12f; yield return Clean("site_gate_" + (int)y, 1.0f); }
+            PlayerController.FakeOrbit = false;
+            // 2. the rover in the canyon
+            var rv = MarsWorld.TheRover;
+            if (rv) { var cp = MarsTerrain.CanyonPoint(0.46f); rv.Park(MarsWorld.G(cp.x, cp.y, 0.1f), 95); rv.Enter(); yield return Clean("site_rover_canyon", 2.5f); var cp2 = MarsTerrain.CanyonPoint(0.56f); rv.Park(MarsWorld.G(cp2.x, cp2.y, 0.1f), 80); yield return Clean("site_rover_canyon2", 2.0f); rv.Exit(); yield return new WaitForSecondsRealtime(1f); }
+            // 3. the ice cave
+            Game.Story.StartCoroutine("EnterMine"); yield return new WaitForSecondsRealtime(4f);
+            NovaTalk.SkipAll = true; yield return new WaitForSecondsRealtime(0.5f); NovaTalk.SkipAll = false;
+            { var mine = MarsWorld.Mine.transform; float cx = IceCave.CentreX; Vector3 M(float x, float z) => mine.TransformPoint(new Vector3(x, 0, z));
+              pl.Teleport(M(cx, 40f) + Vector3.up * 0.2f, 0, 0); PlayerController.FakeOrbit = true;
+              foreach (var y in new[] { 160f, 30f }) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 14f; yield return Clean("site_cave_" + (int)y, 1.0f); }
+              PlayerController.FakeOrbit = false;
+              pl.Teleport(M(cx - 1.5f, 34f) + Vector3.up * 0.2f, 0, 0); yield return new WaitForSecondsRealtime(0.3f); pl.LookAt(M(cx + 0.5f, 44f) + Vector3.up * 2.5f); PlayerController.ThirdPerson = false; yield return Clean("site_cave_arch", 1.0f); PlayerController.ThirdPerson = true; }
+            // 4. the shelter room
+            MarsWorld.SetSurface(false); MarsWorld.Interior.SetActive(true); Game.Sky.Mode = SkyMode.Interior; MarsWorld.SetPower(1); Game.Sky.Apply();
+            pl.Teleport(MarsWorld.InteriorSpawn, MarsWorld.InteriorYaw, 0); PlayerController.FakeOrbit = true; PlayerController.FakeOrbitYaw = 160; PlayerController.FakeOrbitPitch = 15f;
+            yield return Clean("site_shelter", 1.2f); PlayerController.FakeOrbit = false;
+            Debug.Log("SITESHOT done"); Application.Quit();
+        }
+
+        /// <summary>Test: eating in the back view, a few arm poses, from the front and the side.</summary>
+        IEnumerator EatShot(string dir)
+        {
+            Directory.CreateDirectory(dir); NovaTalk.AutoNext = true;
+            { float t = 0; while ((NovaTalk.Open || !Game.Player || Game.Player.Frozen || UIState.Cinematic) && t < 120) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSecondsRealtime(2f);
+            { var pp = Game.Player.transform.position + new Vector3(14, 0, -10); Game.Player.Teleport(MarsWorld.G(pp.x, pp.z, 0.1f), 200); } // open ground
+            PlayerController.ThirdPerson = true; yield return new WaitForSeconds(0.8f);
+            var poses = new (float fw, float dn, float tw)[] { (0.30f, 0.08f, 40), (0.26f, 0.12f, 40), (0.34f, 0.05f, 60), (0.28f, 0.10f, 0) };
+            for (int i = 0; i < poses.Length; i++)
+            {
+                var p = poses[i]; AstroRig.EatReachFwd = p.fw; AstroRig.EatReachDown = p.dn; AstroRig.EatTwist = p.tw;
+                PlayerController.FakeOrbit = true; PlayerController.FakeOrbitYaw = 155; PlayerController.FakeOrbitPitch = 6;
+                AstroRig.PlayOnPlayer("Eating"); StartCoroutine(EatView.Play(i % 2 == 0 ? "POUCH" : "SAUCE"));
+                yield return new WaitForSeconds(1.1f); yield return Shot(dir, $"eat_{i}_front", 0.02f);
+                PlayerController.FakeOrbitYaw = 100; yield return new WaitForSeconds(0.2f); yield return Shot(dir, $"eat_{i}_side", 0.02f);
+                PlayerController.FakeOrbit = false; yield return new WaitForSeconds(2.5f);
+            }
+            Debug.Log("EATTEST done"); Application.Quit();
+        }
+
         IEnumerator HomeShot(string dir)
         {
             Directory.CreateDirectory(dir); NovaTalk.AutoNext = true;

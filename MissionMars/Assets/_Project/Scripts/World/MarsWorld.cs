@@ -253,7 +253,7 @@ namespace MissionMars
                 return ground || edge; };
             var outside = lockT.TransformPoint(Vector3.forward*5.5f);
             BunkerOutside = G(outside.x,outside.z,.06f); BunkerOutsideYaw=Bunker.eulerAngles.y;
-            if (C_Models.Has("shelter_entrance")) ShelterModel(lockT, entrance);
+            if (UseShelterModel && C_Models.Has("shelter_entrance")) ShelterModel(lockT, entrance);
 
             // the 2-year countdown hologram above the bunker
             // a small countdown sign over the shelter door (the BIG one is on the rocket tower)
@@ -263,6 +263,10 @@ namespace MissionMars
             TimerText.rectTransform.sizeDelta = new Vector2(2.8f, 0.6f); TimerText.rectTransform.localRotation = Quaternion.Euler(0, 180, 0); // readable from the front of the door
             TimerHolo.SetActive(false);
         }
+
+        /// <summary>false (the user's choice, 2026-12-11): the shelter keeps the steel GATE of the base set (black frame, red stripe,
+        /// light-blue door). true: the team's STORM SHELTER model with double doors is laid over it.</summary>
+        public static bool UseShelterModel = false;
 
         /// <summary>The team's SHELTER ENTRANCE model: a big double door in a hill of Mars soil, with a keypad. It replaces the old
         /// entrance and the airlock walls made in code. The game's own door (now invisible) still does the work; the model's two doors follow it.</summary>
@@ -827,8 +831,27 @@ namespace MissionMars
         public static void PlaceMineTools(Transform mine)
         {
             Physics.SyncTransforms();
-            // (no tool rack and no hand drill any more: the AUTOMATIC drill does all the work)
-            HandDrillRack = null; RackDrill = null;
+            // the TOOL RACK with the HAND ICE DRILL (you drill the first ice yourself; then the AUTOMATIC drill helps)
+            // TOOL RACK: against the right wall, 2.5 m into the tunnel from the cage
+            float z = MineSpawn.z - mine.position.z + 4.5f; float cx = mine.position.x + IceTunnelCentre(z);
+            var eye = new Vector3(cx, MineSpawn.y + 1.1f, mine.position.z + z);
+            float wallX = cx + 1.7f;
+            foreach (var h in Physics.RaycastAll(eye, Vector3.right, 4f, ~0, QueryTriggerInteraction.Ignore)) if (h.distance > 1.2f) wallX = Mathf.Min(wallX, h.point.x); // the rock wall (not the cage)
+            var rack = new GameObject("ToolRack").transform; rack.SetParent(mine, true);
+            var at = new Vector3(wallX - 0.3f, 0, eye.z); at.y = FloorAt(at + Vector3.up * MineSpawn.y, MineSpawn.y - 0.17f);
+            rack.position = at; rack.rotation = Quaternion.LookRotation(Vector3.right); // its front (with the drill) faces the tunnel
+            var rackSteel = R.Lit(new Color(0.45f, 0.46f, 0.48f), 0.6f, 0.8f);
+            foreach (int sd in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "Post", rack, new Vector3(sd * 0.45f, 0.8f, 0.05f), new Vector3(0.07f, 1.6f, 0.07f), rackSteel, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Board", rack, new Vector3(0, 1.15f, 0.08f), new Vector3(1.0f, 0.7f, 0.04f), R.Lit(new Color(0.22f, 0.24f, 0.26f), 0.4f), null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Stripe", rack, new Vector3(0, 1.53f, 0.07f), new Vector3(1.0f, 0.06f, 0.05f), R.Orange, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Shelf", rack, new Vector3(0, 0.75f, -0.08f), new Vector3(1.0f, 0.04f, 0.3f), rackSteel, null, false);
+            var t = World3DText(rack, new Vector3(0, 1.72f, 0.02f), "TOOLS", 1.6f, new Color(1f, 0.75f, 0.35f)); t.transform.localPosition = new Vector3(0, 1.72f, -0.05f);
+            RackDrill = DigTool.BuildModel(out _).gameObject; RackDrill.transform.SetParent(rack, false);
+            RackDrill.transform.localPosition = new Vector3(0, 1.1f, -0.06f); RackDrill.transform.localRotation = Quaternion.Euler(0, 90, 0); RackDrill.transform.localScale = Vector3.one * 1.1f;
+            var lamp = new GameObject("RackLight").AddComponent<Light>(); lamp.transform.SetParent(rack, false); lamp.transform.localPosition = new Vector3(0, 1.9f, -0.6f);
+            lamp.type = LightType.Point; lamp.range = 3f; lamp.intensity = 1.6f; lamp.color = new Color(1f, 0.85f, 0.6f); lamp.shadows = LightShadows.None;
+            var bc = rack.gameObject.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 1f, -0.1f); bc.size = new Vector3(1.1f, 1.4f, 0.6f); bc.isTrigger = true;
+            HandDrillRack = Interactable.Add(rack.gameObject, "Take", "the HAND ICE DRILL", null); HandDrillRack.Range = 3.5f;
 
             // ICE TRAILER: the automatic drill puts every ice core it drills in here (up to 6)
             binBlocks.Clear(); IceBin = null;

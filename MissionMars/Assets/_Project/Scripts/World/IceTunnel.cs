@@ -43,7 +43,7 @@ namespace MissionMars
             foreach (var t in inst.GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name;
-                if (n.StartsWith("Ice pick") || n.StartsWith("Lighting breaker") || n.StartsWith("Dusty ice seam")) { t.gameObject.SetActive(false); continue; } // not used any more (no hand digging: the AUTO DRILL finds the ice)
+                if (n.StartsWith("Ice pick") || n.StartsWith("Lighting breaker")) { t.gameObject.SetActive(false); continue; } // not used (the dusty ice seams stay: you drill one with the HAND ICE DRILL)
                 if (n.StartsWith("Tunnel steelwork")) NoShelves(t);
                 if (n == "Excavated rock") rock = t;
                 if (n.StartsWith("Excavated rock") || n.StartsWith("Tunnel steelwork"))

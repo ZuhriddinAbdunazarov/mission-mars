@@ -258,6 +258,7 @@ namespace MissionMars
         bool drillOn, drillCalibrated, drillCalibrating; int iceBin; float binT;
         float BinSeconds => Upgrades.Has("drill") ? 20f : 30f; const int BinMax = 6; // FASTER ICE DRILL upgrade: 20 s
         bool HasHandDrill => suit && suit.Has("HANDDRILL");
+        bool handIce; // mission 4: you drilled one ice block yourself
         void TakeHandDrill()
         {
             if (HasHandDrill) return;
@@ -301,8 +302,8 @@ namespace MissionMars
         {
             if (MarsWorld.MineDoor) MarsWorld.MineDoor.OnUse = UseMineDoor;
             if (MarsWorld.MineExit) MarsWorld.MineExit.OnUse = () => { if (!busy) StartCoroutine(ExitMine()); };
-            foreach (var c in MarsWorld.ChainPieces) { var cc = c; if (cc) cc.OnUse = () => PickUpChain(cc); }
-            // (no hand drill any more)
+            foreach (var c in MarsWorld.ChainPieces) { var cc = c; if (cc) { cc.OnUse = () => PickUpChain(cc); cc.PickUpByWalking(); } }
+            if (MarsWorld.HandDrillRack) MarsWorld.HandDrillRack.OnUse = TakeHandDrill; // the HAND ICE DRILL on the tool rack by the cage
             if (MarsWorld.IceBin) MarsWorld.IceBin.OnUse = TakeFromBin;
             if (MarsWorld.DrillUse)
             {
@@ -355,21 +356,20 @@ namespace MissionMars
                 if (!gg.GetComponent<BoxCollider>()) { var bc = gg.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.center = new Vector3(0, 1f, 0); bc.size = new Vector3(3f, 2.2f, 3f); }
                 // (no digging by hand: the automatic drill does it)
             }
-            // the ice seams in the walls are only to look at now (no hand drill)
+            // the ice seams in the walls: drill ONE out yourself with the hand drill (then the automatic drill does the rest)
             foreach (var w in MarsWorld.WallIce)
             {
-                if (true) continue;
                 var ww = w; if (!ww || ww.GetComponent<Interactable>()) continue;
                 var b = Util.Bounds(ww); var bc = ww.GetComponent<BoxCollider>(); if (!bc) { bc = ww.AddComponent<BoxCollider>(); bc.isTrigger = true; bc.center = ww.transform.InverseTransformPoint(b.center); var ls = ww.transform.lossyScale; bc.size = new Vector3(Mathf.Max(b.size.x, 1.2f) / ls.x, Mathf.Max(b.size.y, 1.2f) / ls.y, Mathf.Max(b.size.z, 1.2f) / ls.z); }
                 var dg = Interactable.Add(ww, "HOLD E to dig", "Mars ice", null, 1.2f);
-                dg.HoldTime = 1.2f; dg.Range = 6f; dg.OnUse = () => DigWithDrill(ww, true);
+                dg.HoldTime = 1.2f; dg.Range = 6f; dg.OnUse = () => { DigWithDrill(ww, true); if (HasHandDrill) handIce = true; };
             }
             MarsWorld.Tap.Verb = "Use"; MarsWorld.Tap.Label = "WATER MACHINE (put ice in / drink)";
             WireMine(); WireCables();
             foreach (var c in MarsWorld.ChainPieces) if (c) c.gameObject.SetActive(true);
             if (site.GetComponent<Interactable>()) Quiz.Attach(site.GetComponent<Interactable>(), "ice", "Mars ice", Quiz.Ice);
             guide.Mission(4, "ice", "ICE UNDER THE GROUND", "Find 3 CHAIN PIECES on the map", "Fix the WINCH at the ice mine", "Ride down into the ICE MINE",
-                "Start the AUTO DRILL, wait for 2 ice", "Melt the ice at the SHELTER", "DRINK the clean water");
+                "Drill 1 ICE yourself (HAND DRILL)", "Start the AUTO DRILL for 1 more ICE", "Melt the ice at the SHELTER", "DRINK the clean water");
             yield return Brief("Mars water is ICE underground. Fix the ICE MINE's broken chain!");
             System.Func<Vector3> mineDoor = () => MarsWorld.MineOutside;
             while (!drankIce)
@@ -378,13 +378,13 @@ namespace MissionMars
                 Interactable nearestChain = null; float cd = 1e9f;
                 foreach (var c in MarsWorld.ChainPieces) if (c && c.gameObject.activeSelf) { float d = Dist(c.transform.position); if (d < cd) { cd = d; nearestChain = c; } }
                 if (waterReady > 0)
-                    guide.Focus(5, "Clean water! Press E on the WATER MACHINE to DRINK.", () => MarsWorld.Tap.transform.position, "WATER MACHINE", () => MarsWorld.BunkerOutside);
+                    guide.Focus(6, "Clean water! Press E on the WATER MACHINE to DRINK.", () => MarsWorld.Tap.transform.position, "WATER MACHINE", () => MarsWorld.BunkerOutside);
                 else if (melting)
-                    guide.Focus(4, "Wait: the machine melts the ice and filters the dust.");
+                    guide.Focus(5, "Wait: the machine melts the ice and filters the dust.");
                 else if (have >= 2)
                 {
-                    if (!(inside && !inGreenhouse)) guide.Focus(4, inMine ? "Got the ice! Ride the CAGE up, then go to the SHELTER." : "You have the ice! Bring it to the SHELTER and go inside.", () => MarsWorld.BunkerOutside, "SHELTER");
-                    else guide.Focus(4, "Press E on the WATER MACHINE to put the ice in.", () => MarsWorld.Tap.transform.position, "WATER MACHINE");
+                    if (!(inside && !inGreenhouse)) guide.Focus(5, inMine ? "Got the ice! Ride the CAGE up, then go to the SHELTER." : "You have the ice! Bring it to the SHELTER and go inside.", () => MarsWorld.BunkerOutside, "SHELTER");
+                    else guide.Focus(5, "Press E on the WATER MACHINE to put the ice in.", () => MarsWorld.Tap.transform.position, "WATER MACHINE");
                 }
                 else if (!chainFixed && suit.CountOf("CHAIN") < 3 && nearestChain)
                 { var nc = nearestChain; guide.Focus(0, $"Find the CHAIN PIECES at the blue beams. {suit.CountOf("CHAIN")} of 3.", () => nc.transform.position, "CHAIN PIECE"); }
@@ -392,14 +392,18 @@ namespace MissionMars
                     guide.Focus(1, "All 3 pieces! Press E at the ICE MINE to fix it.", () => MarsWorld.MineDoor.transform.position, "ICE MINE");
                 else if (!inMine)
                     guide.Focus(2, "It works! Press E at the ICE MINE to ride down.", () => MarsWorld.MineDoor.transform.position, "ICE MINE", mineDoor);
+                else if (!handIce && !HasHandDrill && MarsWorld.HandDrillRack)
+                    guide.Focus(3, "Take the HAND ICE DRILL from the TOOL RACK.", () => MarsWorld.HandDrillRack.transform.position, "TOOL RACK");
+                else if (!handIce)
+                    guide.Focus(3, "HOLD E on the blue ice in the wall to drill it.", () => NearestWallIce(site), "ICE");
                 else if (!mineWired)
-                    guide.Focus(3, "No power! Lay a cable: JUNCTION BOX to the ICE MINE socket.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
+                    guide.Focus(4, "No power! Lay a cable: JUNCTION BOX to the ICE MINE socket.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
                 else if (!drillOn && MarsWorld.DrillUse)
-                    guide.Focus(3, "Press E on the AUTO DRILL at the tunnel's end.", () => MarsWorld.DrillUse.transform.position, "AUTO DRILL");
+                    guide.Focus(4, "Press E on the AUTO DRILL at the tunnel's end.", () => MarsWorld.DrillUse.transform.position, "AUTO DRILL");
                 else if (iceBin > 0 && MarsWorld.IceBin)
-                    guide.Focus(3, $"Ice in the TRAILER! Press E to take it. {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE TRAILER");
+                    guide.Focus(4, $"Ice in the TRAILER! Press E to take it. {have} of 2.", () => MarsWorld.IceBin.transform.position, "ICE TRAILER");
                 else
-                    guide.Focus(3, $"Watch: the drill finds ice and fills its TRAILER. {have} of 2.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
+                    guide.Focus(4, $"Watch: the drill finds ice and fills its TRAILER. {have} of 2.", () => MarsWorld.DrillUse ? MarsWorld.DrillUse.transform.position : site.transform.position, "AUTO DRILL");
                 yield return null;
             }
             guide.Complete();
@@ -433,7 +437,7 @@ namespace MissionMars
         /// <summary>Show the cable rolls from..to-1 (nearest the shelter first).</summary>
         void ShowRolls(int from, int to)
         {
-            for (int i = from; i < to && i < MarsWorld.CableRolls.Count; i++) { var rr = MarsWorld.CableRolls[i]; if (!rr) continue; rr.gameObject.SetActive(true); rr.OnUse = () => PickUpCable(rr); }
+            for (int i = from; i < to && i < MarsWorld.CableRolls.Count; i++) { var rr = MarsWorld.CableRolls[i]; if (!rr) continue; rr.gameObject.SetActive(true); rr.OnUse = () => PickUpCable(rr); rr.PickUpByWalking(); }
         }
         void PickUpCable(Interactable roll)
         {
@@ -744,6 +748,14 @@ namespace MissionMars
                 while (busy) yield return null;
                 guide.Complete();
                 Checkpoint(7);
+                yield return new WaitForSeconds(1.5f);
+                // NOVA pop-up 2 of 4: the rocket is built. The science of the trip home.
+                yield return NovaTalk.Feel("THE ROCKET IS READY!",
+                    (NovaMood.Kind.Happy, "Our ROCKET is built! Great work, Commander!"),
+                    (NovaMood.Kind.Talk, "But we can't fly yet: Earth and Mars must line up."),
+                    (NovaMood.Kind.Wow, "They line up every 26 months: the LAUNCH WINDOW."),
+                    (NovaMood.Kind.Talk, "Then the trip home is shortest: about 7 months."),
+                    (NovaMood.Kind.Brave, "Until then: two science trips for Mars samples!"));
             }
             // science trips while the launch window comes closer
             if (cp <= 7) { yield return CanyonMission(); Checkpoint(8); }      // 7 CANYON SAMPLES
@@ -930,8 +942,7 @@ namespace MissionMars
             // NOVA arrives
             bot.Teleport(player.transform.position + new Vector3(12, 8, 18));
             yield return new WaitForSeconds(1.0f);
-            yield return NovaTalk.Explain("WELCOME TO MARS!", "We landed on Mars, Commander! I'm NOVA, your helper robot.",
-                "Three lander parts broke off. We'll find them later to fly home!");
+            // (no separate welcome talk: NOVA's ONE start talk is the screen tour below, and it begins with the welcome)
             Guide.Exit = ExitPos; Guide.ExitName = ExitLabel;
             guide.Note("LOOK AROUND", "Move the MOUSE. Find EARTH: the blue dot in the sky!", "Move the mouse to look around. Earth is the small blue dot in the sky.");
             yield return new WaitForSecondsRealtime(0.6f); // the mission panel slides in first
@@ -1511,7 +1522,11 @@ namespace MissionMars
                 for (int j = i; j < Mathf.Min(i + 3, rows.Count); j++) sb.Append("\n").Append(j + 1).Append(". ").Append(Loc.T(rows[j]));
                 pages.Add(sb.ToString());
             }
-            yield return NovaTalk.Explain(Loc.T("MISSION") + " " + guide.Num + ": " + Loc.T(guide.MissionTitle), pages.ToArray());
+            // NOVA does NOT stop the game for each mission any more (she pops up only 4 times in the whole game):
+            // a NEW MISSION card on the right; the jobs are in the mission box, one at a time
+            Sfx.Play("notify", 0.7f, 1.1f);
+            hud.Toast(Loc.T("MISSION") + " " + guide.Num + ": " + Loc.T(guide.MissionTitle), pages.Count > 0 && intro.Length > 0 ? Loc.T(pages[0]) : "", "star", HC.Cyan, 6f);
+            yield return new WaitForSeconds(0.4f);
         }
 
         IEnumerator Salvage()
@@ -2092,6 +2107,7 @@ namespace MissionMars
             if (Greenhouse.I && Greenhouse.I.Room) Greenhouse.I.Room.SetActive(false);
             MarsWorld.SetSurface(true); Game.Sky.Mode = SkyMode.Surface; Game.Sky.Apply();
             foreach (var lbl in FindObjectsByType<NearOnly>(FindObjectsSortMode.None)) lbl.gameObject.SetActive(false); // no floating signs in the film
+            if (MarsWorld.CraneMast) MarsWorld.CraneMast.gameObject.SetActive(false); // the pad crane must not get between the camera and the rocket
             var rocket = MarsWorld.Rocket; var pad = MarsWorld.Pad;
             // a movie camera (the player's eyes are switched off for the film)
             var camGo = new GameObject("LaunchCam"); var cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 50; cam.nearClipPlane = 0.1f; cam.farClipPlane = 5000;
