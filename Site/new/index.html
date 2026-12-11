@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Mars</title>
+<meta name="claude:search" content="The home page of Mission Mars, a free 3D Mars mission game in the browser for kids aged 7 to 12, built with real NASA data. A big Play button, three steps of the mission with game pictures, the Junior Astronaut Handbook and the NASA data used in the game.">
+<meta name="description" content="A free 3D Mars mission game for kids aged 7–12, built with real NASA data. Land on Mars, survive, fly home. NASA Space Apps Challenge 2026.">
+<meta property="og:title" content="Mission Mars">
+<meta property="og:description" content="Land on Mars. Survive. Fly home. A free 3D game for kids with real NASA data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--mars:#c2410c;--mars2:#9a3412;--deep:light-dark(#1c0f0a,#120a07);--ink:light-dark(#1f1410,#f4ece7);--soft:light-dark(#6b5a52,#bcaaa1);--bg:light-dark(#fff8f3,#170f0b);--card:light-dark(#ffffff,#22160f);--line:light-dark(#f0dcd0,#3a2a22);--cy:#22c3dd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+nav{position:sticky;top:0;z-index:10;background:rgba(18,10,7,.82);backdrop-filter:blur(8px);color:#fff}
+nav .wrap{display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+nav .logo{font:800 22px "Baloo 2";text-decoration:none;margin-right:auto;letter-spacing:.02em}
+nav .logo span{color:#fb923c}
+nav a.l{text-decoration:none;font-weight:700;font-size:15px;padding:8px 10px;border-radius:10px;opacity:.9}
+nav a.l:hover{background:rgba(255,255,255,.1)}
+.btn{display:inline-flex;align-items:center;gap:10px;font:800 18px Nunito,sans-serif;text-decoration:none;border:0;border-radius:16px;padding:0 22px;min-height:52px;cursor:pointer;color:#fff;background:rgba(255,255,255,.14)}
+.btn:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+.btn.go{background:#f97316;box-shadow:0 8px 0 #9a3412;font-size:24px;min-height:66px;padding:0 34px;transition:transform .1s,box-shadow .1s}
+.btn.go:hover{transform:translateY(-2px);box-shadow:0 10px 0 #9a3412}
+.btn.go:active{transform:translateY(5px);box-shadow:0 3px 0 #9a3412}
+.btn svg{width:22px;height:22px}
+.hero{position:relative;color:#fff;background:#3b1a0d url(img/hero.jpg) center/cover no-repeat;min-height:min(88vh,760px);display:flex;align-items:center}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,8,3,.92) 0%,rgba(20,8,3,.7) 38%,rgba(20,8,3,.05) 75%)}
+.hero .wrap{position:relative;width:100%;padding-top:40px;padding-bottom:60px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:6px 14px;font-weight:800;font-size:14px}
+.chip i{width:9px;height:9px;border-radius:50%;background:#4ade80}
+.hero h1{font-size:clamp(56px,10vw,112px);margin:18px 0 6px;letter-spacing:.01em}
+.hero h1 span{color:#fb923c}
+.hero .tag{font:800 clamp(22px,3vw,30px) "Baloo 2";margin:0 0 6px}
+.hero p.sub{max-width:40ch;margin:0 0 26px;font-size:18px;opacity:.92}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero .note{font-size:14px;opacity:.75;margin-top:22px;max-width:52ch}
+#restart{display:none;background:none;color:#fed7aa;text-decoration:underline;font:700 14px Nunito;border:0;cursor:pointer;padding:8px 0;margin-top:6px}
+.credit{position:absolute;right:14px;bottom:10px;font-size:12px;opacity:.6}
+section{padding:72px 0}
+.kicker{color:var(--mars);font-weight:800;font-size:15px;margin:0 0 6px}
+h2{font-size:clamp(34px,5vw,48px);margin-bottom:14px}
+.lead{color:var(--soft);font-size:19px;max-width:60ch;margin:0 0 34px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
+.step{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 12px 30px rgba(120,40,10,.10)}
+.step img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.step .b{padding:18px 20px 22px}
+.step .n{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--mars);color:#fff;font:800 20px "Baloo 2";margin-bottom:10px}
+.step h3{font-size:28px;margin-bottom:6px}
+.step p{margin:0;color:var(--soft)}
+.dark{background:var(--deep);color:#f4ece7}
+.dark .lead{color:#c9b8ae}
+.data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px}
+.d{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px}
+.d .t{color:#fb923c;font-weight:800;font-size:13px}
+.d h3{font-size:24px;margin:4px 0 6px}
+.d p{margin:0 0 10px;color:#d9cac1;font-size:16px}
+.d a{color:var(--cy);font-weight:800;text-decoration:none}
+.book{background:var(--mars);color:#fff}
+.book .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px;align-items:center}
+.book img{width:100%;border-radius:18px;display:block;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+.book p{font-size:19px;opacity:.95;max-width:46ch}
+.book .btn{background:#fff;color:var(--mars2)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:18px;text-align:center}
+.nums b{display:block;font:800 clamp(34px,5vw,46px) "Baloo 2";color:var(--mars)}
+.nums span{color:var(--soft)}
+footer{background:var(--deep);color:#c9b8ae;font-size:14px;padding:30px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+footer a{color:#fed7aa}
+.keys{position:fixed;inset:0;background:rgba(10,5,3,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.keys.open{display:flex}
+.keys .box{background:var(--card);color:var(--ink);border-radius:22px;padding:26px;max-width:520px;width:100%}
+.keys ul{list-style:none;padding:0;margin:14px 0 20px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+kbd{display:inline-block;min-width:34px;text-align:center;background:var(--mars);color:#fff;border-radius:8px;padding:2px 8px;font:800 14px Nunito;margin-right:8px}
+@media(max-width:760px){.book .wrap{grid-template-columns:1fr}.hero::before{background:linear-gradient(180deg,rgba(20,8,3,.55),rgba(20,8,3,.9))}.keys ul{grid-template-columns:1fr}nav a.l{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn.go{transition:none}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="#top">MISSION <span>MARS</span></a>
+  <a class="l" href="#how">How it works</a>
+  <a class="l" href="#data">NASA data</a>
+  <a class="l" href="book/">Handbook</a>
+  <a class="l" href="explorer/">Mars &amp; Moon data</a>
+  <a class="btn" style="min-height:42px;font-size:16px;background:#f97316" href="game/">Play</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="chip"><i></i> NASA Space Apps 2026 · Global Nominee</span>
+    <h1>MISSION <span>MARS</span></h1>
+    <p class="tag">Land on Mars. Survive. Fly home.</p>
+    <p class="sub">A free 3D space game for kids aged 7 to 12, made with real NASA data.</p>
+    <div class="row">
+      <a class="btn go" id="playBtn" href="game/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="playTxt">Play free</span></a>
+      <button class="btn" type="button" id="keysBtn">Controls</button>
+      <a class="btn" href="book/">Handbook</a>
+    </div>
+    <button id="restart" type="button">Start a new game (your saved game will be erased)</button>
+    <p class="note">No account needed. Best on a computer with a keyboard and mouse (Chrome or Edge). The first start takes about a minute.</p>
+  </div>
+  <span class="credit">A picture from the game</span>
+</header>
+
+<section id="how"><div class="wrap">
+  <p class="kicker">Your mission</p>
+  <h2>Three big steps</h2>
+  <p class="lead">NOVA, your helper robot, gives you one small job at a time. Follow the arrow and the mission box on the right.</p>
+  <div class="steps">
+    <article class="step"><img src="img/land.jpg" alt="The cockpit of the lander, with Mars mountains in the big windows" loading="lazy"><div class="b"><span class="n">1</span><h3>Land on Mars</h3><p>Fly 7 months, fire the rockets and touch down softly.</p></div></article>
+    <article class="step"><img src="img/survive.jpg" alt="An astronaut in a blue ice cave with a beam of sunlight" loading="lazy"><div class="b"><span class="n">2</span><h3>Survive</h3><p>Hide from a solar storm, make air, dig ice for water, grow potatoes.</p></div></article>
+    <article class="step"><img src="img/home.jpg" alt="A rocket lifting off from the Mars base" loading="lazy"><div class="b"><span class="n">3</span><h3>Fly home</h3><p>Build the rocket, take Mars samples, wait for the launch window.</p></div></article>
+  </div>
+</div></section>
+
+<section class="dark" id="data"><div class="wrap">
+  <p class="kicker">Real science</p>
+  <h2>Real NASA data inside</h2>
+  <p class="lead">Every danger and machine in the game comes from a real NASA mission.</p>
+  <div class="data">
+    <div class="d"><div class="t">SPACE WEATHER</div><h3>NASA DONKI</h3><p>The solar storm is a real flare measured by NASA.</p><a href="https://kauai.ccmc.gsfc.nasa.gov/DONKI/" target="_blank" rel="noopener">DONKI →</a></div>
+    <div class="d"><div class="t">AIR</div><h3>MOXIE</h3><p>Perseverance's MOXIE made oxygen from Mars air. So does your machine.</p><a href="https://science.nasa.gov/mission/mars-2020-perseverance/" target="_blank" rel="noopener">Perseverance →</a></div>
+    <div class="d"><div class="t">WATER</div><h3>Ice under the ground</h3><p>NASA radar found ice sheets under Mars. You drill it and melt it.</p><a href="https://science.nasa.gov/mission/mars-reconnaissance-orbiter/" target="_blank" rel="noopener">MRO →</a></div>
+    <div class="d"><div class="t">RADIATION</div><h3>Curiosity RAD</h3><p>Your radiation meter uses Curiosity's real measurements.</p><a href="https://science.nasa.gov/mission/msl-curiosity/" target="_blank" rel="noopener">Curiosity →</a></div>
+  </div>
+</div></section>
+
+<section class="book"><div class="wrap">
+  <div>
+    <p class="kicker" style="color:#fed7aa">Read before you fly</p>
+    <h2>Junior Astronaut Handbook</h2>
+    <p>An illustrated book about space, Mars and every mission in the game. Read it online or print it.</p>
+    <a class="btn" href="book/">Open the Handbook</a>
+  </div>
+  <img src="img/shelter.jpg" alt="An astronaut inside the shelter on Mars, with the radio to Earth and navigation screens" loading="lazy">
+</div></section>
+
+<section><div class="wrap">
+  <div class="nums">
+    <div><b>225M km</b><span>from Earth to Mars, on average</span></div>
+    <div><b>26 months</b><span>between launch windows home</span></div>
+    <div><b>38%</b><span>of Earth's gravity: jump higher!</span></div>
+    <div><b>−60 °C</b><span>average temperature on Mars</span></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>Mission Mars · Team EXCRIM · NASA Space Apps Challenge 2026. Built with Unity and real NASA open data.<br>
+    Photos and models: NASA/JPL-Caltech · Outpost models: Kenney Space Kit (CC0) · Astronaut by Jungle Jim (Sketchfab, CC-BY). Not an official NASA product.</div>
+  <div><a href="https://github.com/ZuhriddinAbdunazarov/mission-mars" target="_blank" rel="noopener">Source code on GitHub</a></div>
+</div></footer>
+
+<div class="keys" id="keys" role="dialog" aria-modal="true" aria-labelledby="keysTitle"><div class="box">
+  <h3 id="keysTitle" style="font-size:30px">Controls</h3>
+  <ul>
+    <li><kbd>W A S D</kbd>Walk</li><li><kbd>Mouse</kbd>Look around</li>
+    <li><kbd>Shift</kbd>Run</li><li><kbd>Space</kbd>Jump (1 m on Mars!)</li>
+    <li><kbd>E</kbd>Use, pick up, drive</li><li><kbd>Right mouse</kbd>Look all round you</li>
+    <li><kbd>V</kbd>See your astronaut</li><li><kbd>H</kbd>Ask NOVA for help</li>
+    <li><kbd>C</kbd>NASA fact cards</li><li><kbd>F</kbd>Eat</li>
+    <li><kbd>1–6</kbd>Your backpack</li><li><kbd>Esc</kbd>Pause and settings</li>
+  </ul>
+  <button class="btn go" type="button" id="keysClose" style="font-size:20px;min-height:54px">Got it!</button>
+</div></div>
+
+<script>
+{
+  // a saved game on this computer: the big button says CONTINUE
+  try {
+    const save = JSON.parse(localStorage.getItem('missionmars_save_v3') || 'null');
+    if (save && save.cp >= 2 && save.cp <= 9) {
+      document.getElementById('playTxt').textContent = 'Continue · Mission ' + save.cp + ' of 9';
+      const r = document.getElementById('restart'); r.style.display = 'inline-block';
+      let sure = false; // the first click asks, the second click erases
+      r.onclick = () => {
+        if (!sure) { sure = true; r.textContent = 'Click again to erase your saved game and start over'; return; }
+        try { localStorage.removeItem('missionmars_save_v3'); } catch (e) { }
+        location.href = document.getElementById('playBtn').href;
+      };
+    }
+  } catch (e) { }
+  // the controls window
+  const k = document.getElementById('keys');
+  const open = o => { k.classList.toggle('open', o); if (o) document.getElementById('keysClose').focus(); };
+  document.getElementById('keysBtn').onclick = () => open(true);
+  document.getElementById('keysClose').onclick = () => open(false);
+  k.onclick = e => { if (e.target === k) open(false); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+}
+</script>
+</body>
+</html>
