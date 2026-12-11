@@ -446,23 +446,22 @@ namespace MissionMars
             trail.widthCurve = AnimationCurve.Linear(0, 1, 1, 0.1f); trail.widthMultiplier = 5f;
             trail.colorGradient = Gradient2(new Color(0.55f, 0.85f, 1f, 0.55f), new Color(0.3f, 0.6f, 1f, 0f));
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Beat(4, "parking_orbit", 12f);
+            Beat(4, "parking_orbit", 5f);
             Loop("hum", 0.15f, 1f);
             float t = 0, lap = 8f, dur = 11f; bool burn = false; Vector3 p = Vector3.zero, tang = Vector3.zero, burnAt = Vector3.zero;
-            float a0 = burnA - Mathf.PI * 2 * 0.85f, aNow = a0; // start most of a lap before the burn point
+            float a0 = burnA - Mathf.PI * 2 * 0.2f, aNow = a0; // a short arc before the burn point (no full lap: kids found the circling boring)
             craft.position = E + (Mathf.Cos(a0) * u0 + Mathf.Sin(a0) * v0) * R0; trail.Clear();
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.5f));
-            Cinema.I.Caption("PARKING ORBIT  ·  ONE LAP AROUND EARTH", 4f);
-            Say(NovaMood.Kind.Happy, "One lap around Earth.");
+            Cinema.I.Caption("EARTH ORBIT", 2.5f);
             float burnT = 0;
-            while ((!burn || t - burnT < 3f || Talking) && t < 40f)
+            while ((!burn || t - burnT < 3f) && t < 20f)
             {
                 t += Time.deltaTime;
                 float marsA = Mathf.Clamp01((t - 1.5f) / 1.5f); // Mars and its dotted path fade in
                 path.startColor = path.endColor = new Color(1f, 0.65f, 0.35f, 0.75f * marsA);
                 path.sharedMaterial.mainTextureOffset = new Vector2(-t * 1.5f, 0); // the dots flow toward Mars
                 bool atBurnPoint = Mathf.Repeat(aNow - burnA + 0.05f, Mathf.PI * 2) < 0.12f;
-                if (!burn && !(t > lap * 0.8f && !Talking && atBurnPoint))
+                if (!burn && !(t > 0.8f && atBurnPoint) && !(t > 4f))                  // the burn comes at the burn point (never a second lap)
                 {
                     aNow += Time.deltaTime / lap * Mathf.PI * 2; // a real orbit: always the same speed (counter-clockwise on the screen)
                     p = E + (Mathf.Cos(aNow) * u0 + Mathf.Sin(aNow) * v0) * R0; tang = (-Mathf.Sin(aNow) * u0 + Mathf.Cos(aNow) * v0);

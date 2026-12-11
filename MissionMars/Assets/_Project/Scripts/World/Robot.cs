@@ -234,7 +234,7 @@ namespace MissionMars
             var right = Vector3.Cross(Vector3.up, fwd);
             var head = cam.position;
             Vector3[] tries = talking
-                ? new[] { fwd * 3.0f + right * 2.8f, fwd * 3.0f - right * 2.8f, right * 3.0f + fwd * 1.0f, -right * 3.0f + fwd * 1.0f }   // talking: at the side of the view, never in the middle
+                ? new[] { fwd * 2.4f + right * 1.3f, fwd * 2.4f - right * 1.3f, fwd * 3.0f + right * 2.6f, fwd * 3.0f - right * 2.6f, right * 3.0f + fwd * 1.0f }   // talking: she comes up to you, in front and a little to the side (you see her talk)
                 : new[] { -right * 1.3f - fwd * 1.3f, -right * 1.9f - fwd * 0.3f, right * 1.9f - fwd * 0.6f, -fwd * 2.0f }; // quiet: behind your LEFT shoulder (the back-view camera is over the right one)
             bool outside = !Game.Suit || !Game.Suit.Inside;
             foreach (var off in tries)

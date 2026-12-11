@@ -79,33 +79,33 @@ namespace MissionMars
             var trail = ship.gameObject.AddComponent<TrailRenderer>(); trail.time = 9f; trail.minVertexDistance = 6f; trail.sharedMaterial = FX.Add; trail.widthMultiplier = 5f;
             var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.95f, 0.8f), 0), new GradientColorKey(new Color(1f, 0.8f, 0.6f), 1) }, new[] { new GradientAlphaKey(0.9f, 0), new GradientAlphaKey(0, 1) });
             trail.colorGradient = gr; trail.emitting = false;
-            Cinema.I.Caption("EARTH ORBIT  ·  ONE LAP AROUND OUR HOME PLANET", 4f);
+            Cinema.I.Caption("EARTH ORBIT", 2.5f);
             Sfx.Play("whoosh", 0.6f, 0.7f);
             Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.6f));
-            Say(NovaMood.Kind.Happy, "Back at Earth! One lap, then down.");
-            float t = 0, dur = 9f; bool told = false, shown = false;
-            const float th0 = -Mathf.PI * 2 - 0.55f, th1 = -0.3f;
-            while ((t < dur || Talking) && t < 30f)
+            Say(NovaMood.Kind.Happy, "Back at Earth! Now we go down.");
+            float t = 0, dur = 7f; bool told = false, shown = false;
+            const float th0 = -1.5f, th1 = -0.3f; // a short arc over Earth (no full lap: kids found the circling boring)
+            while (t < dur)
             {
                 t += Time.deltaTime; float k = Mathf.Min(1f, t / dur);
                 float th = Mathf.Lerp(th0, th1, k);
                 var p = P(th); var tang = (P(th + 0.001f) - p).normalized; var radial = (p - E).normalized;
                 ship.transform.position = p; ship.transform.rotation = Quaternion.LookRotation(tang, radial);
-                ship.SetPanels(1f - Smooth(6.0f, 8.4f, t)); // the wings fold in before the hot entry
+                ship.SetPanels(1f - Smooth(4.6f, 6.4f, t)); // the wings fold in before the hot entry
                 if (t > 0.3f) trail.emitting = true;
-                if (!shown && t > 4.2f)
+                if (!shown && t > 2.4f)
                 {
                     shown = true; mk.gameObject.SetActive(true); siteName.gameObject.SetActive(true); glow.Clear(); glow.Play(); Sfx.Play("notify", 0.6f, 1.1f);
                     Cinema.I.Caption("OUR LANDING SITE  ·  A WIDE, FLAT FIELD", 4f);
                     Say(NovaMood.Kind.Wow, "Blue light: our landing spot!");
                 }
                 if (shown) { SetGlow(glow, 220 * (0.75f + 0.25f * Mathf.Sin(t * 6f)), new Color(0.4f, 0.95f, 1f, 0.9f)); siteName.transform.position = mk.position + ct.up * 330f; siteName.transform.rotation = ct.rotation; }
-                if (!told && t > 6.2f)
+                if (!told && t > 4.6f)
                 {
                     told = true; Cinema.I.Caption("THE SOLAR WINGS FOLD AWAY  ·  GET READY FOR THE HOT ENTRY", 3.2f); Sfx.Play("whoosh", 0.5f, 0.6f);
                     Say(NovaMood.Kind.Talk, "Wings fold in, so they won't burn.");
                 }
-                float pb = Smooth(2.5f, 5.0f, t) * (1f - Smooth(6.4f, 8.4f, t)); // out to see the whole Earth, then back in
+                float pb = Smooth(1.2f, 3.2f, t) * (1f - Smooth(4.6f, 6.6f, t)); // out to see the whole Earth, then back in
                 var chase = p - tang * 16f + radial * 9f; var wide = E + w * (ER * 3.1f);
                 var cp = Vector3.Lerp(chase, wide, pb); ct.position = cp;
                 var look = Vector3.Lerp(p + tang * 20f - radial * 14f, Vector3.Lerp(E, mk.position, 0.55f), pb);
