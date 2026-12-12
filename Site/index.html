@@ -1,385 +1,255 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mission Mars — Junior Astronaut Mission Trainer</title>
-<meta name="description" content="A free 3D Mars mission game and illustrated handbook for kids aged 7–12, built with real NASA data. NASA Space Apps Challenge 2026.">
-<meta property="og:title" content="Mission Mars — Junior Astronaut Mission Trainer">
-<meta property="og:description" content="Play a Mars mission in your browser and read the Junior Astronaut Handbook. Real NASA data.">
-<meta property="og:image" content="book/img/PIA24542.jpg">
+<title>Mission Mars</title>
+<meta name="claude:search" content="The home page of Mission Mars, a free 3D Mars mission game in the browser for kids aged 7 to 12, built with real NASA data. A big Play button over a game picture, three mission steps with game pictures, the NASA data behind the game, the Junior Astronaut Handbook and Mars numbers.">
+<meta name="description" content="A free 3D Mars mission game for kids aged 7–12, built with real NASA data. Land on Mars, survive, fly home. NASA Space Apps Challenge 2026.">
+<meta property="og:title" content="Mission Mars">
+<meta property="og:description" content="Land on Mars. Survive. Fly home. A free 3D game for kids with real NASA data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  @font-face { font-family:"Baloo"; src:url("book/fonts/Baloo2.ttf"); font-display:swap; }
-  @font-face { font-family:"Nunito"; src:url("book/fonts/Nunito.ttf"); font-display:swap; }
-  @font-face { font-family:"Orbitron"; src:url("book/fonts/Orbitron.ttf"); font-display:swap; }
-  :root {
-    --space:#070d18; --navy:#0b1a2b; --navy2:#102338; --rust:#c4532a; --mars:#e2622b; --mars2:#f39a54;
-    --sand:#f6e2c8; --dust:#e9c9a4; --gold:#f5b82e; --cyan:#2fc6e8; --text:#f4f6f9; --dim:#a9b7c6;
-  }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
-  body { margin:0; background:var(--space); color:var(--text); font-family:"Nunito", Arial, sans-serif; font-size:18px; line-height:1.55; }
-  img { max-width:100%; display:block; }
-  a { color:inherit; }
-  .wrap { max-width:1180px; margin:0 auto; padding:0 16px; }
-  h1, h2, h3 { font-family:"Baloo", "Nunito", sans-serif; line-height:1.05; margin:0; }
-  .kicker { font-family:"Orbitron", sans-serif; font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--gold); }
-
-  /* nav */
-  nav { position:absolute; top:0; left:0; right:0; z-index:5; }
-  nav .wrap { display:flex; align-items:center; gap:24px; height:72px; }
-  nav .logo { font-family:"Orbitron", sans-serif; font-weight:700; letter-spacing:.16em; font-size:15px; margin-right:auto; text-decoration:none; }
-  nav .logo span { color:var(--mars2); }
-  nav a.link { text-decoration:none; font-weight:700; font-size:15px; opacity:.9; }
-  nav a.link:hover { opacity:1; color:var(--gold); }
-  nav .cta { background:var(--mars); padding:10px 18px; border-radius:999px; text-decoration:none; font-weight:800; font-size:15px; }
-
-  /* hero: real NASA photo */
-  .hero { position:relative; min-height:100vh; display:flex; align-items:flex-end; overflow:hidden; background:#3b2414; }
-  .hero .photo { position:absolute; inset:0; background:url("book/img/PIA24542.jpg") 70% 40%/cover no-repeat; transform:scale(1.04); animation:drift 30s ease-in-out infinite alternate; }
-  @keyframes drift { to { transform:scale(1.1) translateX(-1.5%); } }
-  .hero::after { content:""; position:absolute; inset:0; background:
-      linear-gradient(90deg, rgba(7,13,24,.92) 0%, rgba(7,13,24,.65) 38%, rgba(7,13,24,0) 70%),
-      linear-gradient(0deg, var(--space) 0%, rgba(7,13,24,0) 35%); }
-  .hero .wrap { position:relative; z-index:2; width:100%; padding-top:120px; padding-bottom:12vh; }
-  .badge { display:inline-flex; align-items:center; gap:10px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); backdrop-filter:blur(6px); padding:8px 14px; border-radius:999px; font-size:14px; font-weight:700; }
-  .badge i { width:8px; height:8px; border-radius:50%; background:#4cd28a; box-shadow:0 0 10px #4cd28a; }
-  .hero h1 { font-size:clamp(56px, 11vw, 140px); letter-spacing:.01em; margin:18px 0 0; text-shadow:0 6px 40px rgba(0,0,0,.5); }
-  .hero h1 span { color:var(--mars2); }
-  .hero .sub { font-family:"Orbitron", sans-serif; letter-spacing:.32em; color:var(--dust); font-size:clamp(13px, 2vw, 18px); margin-top:4px; }
-  .hero p.lead { max-width:560px; font-size:21px; margin:22px 0 32px; color:#e7ebf0; }
-  .btns { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
-  .btn { display:inline-flex; align-items:center; gap:10px; padding:16px 26px; border-radius:16px; font-family:"Baloo", sans-serif; font-size:22px; text-decoration:none; transition:transform .15s, box-shadow .15s, background .15s; border:2px solid transparent; }
-  .btn:hover { transform:translateY(-3px); }
-  .btn svg { width:24px; height:24px; flex:none; }
-  .btn.play { background:linear-gradient(135deg, var(--mars), #ff8a3d); color:#fff; font-size:27px; padding:20px 36px; box-shadow:0 12px 36px rgba(226,98,43,.45); }
-  .btn.play:hover { box-shadow:0 16px 44px rgba(226,98,43,.6); }
-  .btn.book { background:var(--gold); color:var(--navy); }
-  .btn.ghost { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.35); color:var(--text); backdrop-filter:blur(6px); }
-  .btn.ghost:hover { border-color:var(--gold); }
-  .note { margin-top:14px; font-size:14px; color:var(--dim); }
-  .credit { position:absolute; right:16px; bottom:12px; z-index:2; font-size:12px; color:rgba(255,255,255,.55); }
-
-  /* mission numbers */
-  .numbers { background:linear-gradient(180deg, var(--space), var(--navy)); padding:40px 0 64px; }
-  .numgrid { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; }
-  .num { border-top:3px solid var(--mars); padding-top:14px; }
-  .num b { display:block; font-family:"Baloo", sans-serif; font-size:clamp(34px, 5vw, 52px); line-height:1; color:#fff; }
-  .num span { color:var(--dim); font-size:16px; }
-
-  section { padding:88px 0; }
-  section h2 { font-size:clamp(36px, 5.5vw, 60px); margin:10px 0 14px; }
-  section .intro { color:var(--dim); max-width:700px; margin:0 0 40px; font-size:19px; }
-
-  /* journey */
-  .journey { background:var(--navy); }
-  .steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:22px; }
-  .step { background:var(--navy2); border-radius:22px; overflow:hidden; border:1px solid rgba(255,255,255,.07); transition:transform .2s; }
-  .step:hover { transform:translateY(-6px); }
-  .step img { aspect-ratio:16/10; object-fit:cover; width:100%; }
-  .step .body { padding:22px 24px 26px; }
-  .step .n { font-family:"Orbitron", sans-serif; color:var(--mars2); font-size:13px; letter-spacing:.2em; }
-  .step h3 { font-size:28px; margin:6px 0 8px; }
-  .step p { margin:0; color:var(--dim); font-size:17px; }
-
-  /* gallery */
-  .gallery { display:grid; grid-template-columns:2fr 1fr 1fr; grid-auto-rows:220px; gap:14px; }
-  .gallery figure { margin:0; position:relative; border-radius:18px; overflow:hidden; background:#000; }
-  .gallery figure:first-child { grid-row:span 2; }
-  .gallery img { width:100%; height:100%; object-fit:cover; transition:transform .4s; }
-  .gallery figure:hover img { transform:scale(1.05); }
-  .gallery figcaption { position:absolute; left:0; right:0; bottom:0; padding:28px 16px 12px; background:linear-gradient(0deg, rgba(0,0,0,.8), transparent); font-weight:800; font-size:16px; }
-
-  /* data */
-  .data { background:linear-gradient(180deg, var(--navy) 0%, #1a1310 100%); }
-  .cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; }
-  .card { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:20px; padding:24px; display:flex; flex-direction:column; gap:10px; }
-  .card .tag { font-family:"Orbitron", sans-serif; font-size:11px; letter-spacing:.18em; color:var(--cyan); }
-  .card h3 { font-size:23px; }
-  .card p { margin:0; color:var(--dim); font-size:16px; }
-  .card .why { color:var(--gold); font-size:15px; margin-top:auto; }
-  .card a { color:var(--cyan); font-size:15px; }
-
-  /* book */
-  .bookband { background:var(--sand); color:var(--navy); }
-  .bookband .kicker { color:var(--rust); }
-  .bookrow { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
-  .bookrow .cover { border-radius:18px; box-shadow:0 30px 60px rgba(60,30,10,.35); transform:rotate(-2deg); }
-  .bookrow ul { padding-left:20px; font-size:19px; color:#3a4654; }
-  .bookband .btn.ghost { background:transparent; color:var(--navy); border-color:rgba(11,26,43,.3); }
-
-  /* final cta */
-  .final { position:relative; text-align:center; overflow:hidden; background:url("book/img/PIA25681.jpg") center 60%/cover no-repeat; }
-  .final::before { content:""; position:absolute; inset:0; background:rgba(7,13,24,.72); }
-  .final .wrap { position:relative; }
-  .final .btns { justify-content:center; }
-
-  footer { padding:36px 0 48px; color:var(--dim); font-size:14px; background:var(--space); }
-  footer .row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:16px; }
-  footer a { color:var(--cyan); }
-
-
-  /* ===== game-menu hero: stars, the real Mars globe, a big title and a column of menu buttons ===== */
-  .menu { position:relative; min-height:100vh; overflow:hidden; background:radial-gradient(ellipse at 70% 30%, #14203a 0%, #070d18 60%); display:flex; align-items:center; justify-content:center; }
-  .menu canvas.stars { position:absolute; inset:0; width:100%; height:100%; }
-  .menu .mars { position:absolute; width:min(118vh, 92vw); aspect-ratio:1; left:calc(min(118vh, 92vw) * -0.46); top:50%; transform:translateY(-50%);
-    border-radius:50%; background:url("book/img/PIA00407.jpg") center/104% no-repeat;
-    box-shadow:0 0 60px 8px rgba(243,154,84,.35), 0 0 160px 30px rgba(226,98,43,.18), inset -70px -30px 120px rgba(0,0,0,.65);
-    animation:marsfloat 18s ease-in-out infinite alternate; }
-  @keyframes marsfloat { to { transform:translateY(-51.5%) rotate(4deg); } }
-  .menu .earth { position:absolute; top:7vh; left:46%; width:34px; height:34px; border-radius:50%;
-    background:radial-gradient(circle at 35% 35%, #bfe6ff 0%, #3d8fe0 35%, #1d4f9a 70%, #0b2550 100%); box-shadow:0 0 18px rgba(90,170,255,.7); }
-  .menu .earth::after { content:"EARTH"; position:absolute; top:42px; left:50%; transform:translateX(-50%); font-family:"Orbitron",sans-serif; font-size:10px; letter-spacing:.25em; color:#8fc4ff; opacity:.8; }
-  .menu .panel { position:relative; z-index:2; width:min(640px, 92vw); text-align:center; padding:90px 0 60px; margin-left:clamp(0px, 14vw, 240px); }
-  .menu .badge { margin-bottom:10px; }
-  .menu h1 { font-size:clamp(60px, 10vw, 128px); line-height:.9; letter-spacing:.01em; text-shadow:0 6px 0 #5a2412, 0 10px 40px rgba(0,0,0,.6); }
-  .menu h1 span { color:var(--mars); text-shadow:0 6px 0 #6b230c, 0 10px 40px rgba(0,0,0,.6); }
-  .menu .splash { display:inline-block; font-family:"Baloo",sans-serif; font-size:clamp(17px, 2.2vw, 24px); color:var(--gold); transform:rotate(-8deg); margin:6px 0 30px 38%;
-    text-shadow:0 3px 0 rgba(0,0,0,.45); animation:splash .9s ease-in-out infinite alternate; white-space:nowrap; }
-  @keyframes splash { to { transform:rotate(-8deg) scale(1.08); } }
-  .mbtns { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .mbtn { display:flex; align-items:center; justify-content:center; gap:10px; padding:15px 18px; border-radius:16px; text-decoration:none; cursor:pointer;
-    font-family:"Baloo",sans-serif; font-size:21px; color:var(--text); background:rgba(16,35,56,.72); border:2px solid rgba(255,255,255,.16);
-    backdrop-filter:blur(8px); box-shadow:0 5px 0 rgba(0,0,0,.35); transition:transform .12s, border-color .12s, background .12s; }
-  .mbtn:hover, .mbtn:focus-visible { transform:translateY(-3px); border-color:var(--gold); background:rgba(22,48,76,.85); outline:none; }
-  .mbtn:active { transform:translateY(2px); box-shadow:0 2px 0 rgba(0,0,0,.35); }
-  .mbtn svg { width:24px; height:24px; flex:none; }
-  .mbtn.wide { grid-column:span 2; }
-  .mbtn.play { grid-column:span 2; font-size:clamp(26px, 3.4vw, 34px); padding:18px; color:#fff; border-color:rgba(255,190,140,.55);
-    background:linear-gradient(135deg, var(--mars), #ff8a3d); box-shadow:0 6px 0 #8f3511, 0 16px 40px rgba(226,98,43,.45); }
-  .mbtn.play:hover { background:linear-gradient(135deg, #ef6d32, #ff9a52); border-color:#ffd9b0; }
-  .mbtn.play small { font-family:"Nunito",sans-serif; font-size:15px; font-weight:800; opacity:.9; margin-left:6px; }
-  .mbtn.gold { color:var(--navy); background:var(--gold); border-color:#ffe39a; box-shadow:0 5px 0 #9c6f0c; }
-  .mbtn.gold:hover { background:#ffc94a; }
-  .menu .restart { display:none; margin-top:12px; background:none; border:0; color:var(--dim); font:700 14px "Nunito",sans-serif; text-decoration:underline; cursor:pointer; }
-  .menu .restart:hover { color:var(--gold); }
-  .menu .note { margin-top:16px; }
-  .menu .scroll { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:2; color:var(--dim); font-size:13px; text-decoration:none; font-weight:800; letter-spacing:.12em; animation:bob 1.6s ease-in-out infinite; }
-  @keyframes bob { 50% { transform:translate(-50%, 6px); } }
-  .menu .credit { z-index:2; }
-  /* controls window */
-  .keys { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(3,7,14,.7); backdrop-filter:blur(4px); }
-  .keys.open { display:flex; }
-  .keys .box { width:min(620px, 92vw); background:var(--navy2); border:2px solid rgba(255,255,255,.14); border-radius:22px; padding:26px 28px; box-shadow:0 30px 80px rgba(0,0,0,.6); }
-  .keys h3 { font-size:34px; margin-bottom:14px; }
-  .keys ul { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:10px 18px; }
-  .keys li { display:flex; align-items:center; gap:12px; font-size:17px; }
-  .keys kbd { min-width:54px; text-align:center; font:800 14px "Orbitron",sans-serif; padding:8px 8px; border-radius:10px; background:#e9eef5; color:var(--navy); box-shadow:0 3px 0 #8d9bb0; }
-  .keys .close { margin-top:20px; width:100%; }
-
-  @media (max-width:900px) {
-    .menu .mars { opacity:.45; left:-40vw; }
-    .menu .panel { margin-left:0; }
-    .menu .splash { margin-left:0; }
-    .keys ul { grid-template-columns:1fr; }
-    nav a.link { display:none; }
-    .numgrid { grid-template-columns:repeat(2, 1fr); }
-    .steps, .cards, .bookrow { grid-template-columns:1fr; }
-    .gallery { grid-template-columns:1fr 1fr; grid-auto-rows:160px; }
-    .gallery figure:first-child { grid-column:span 2; grid-row:span 1; }
-    .hero::after { background:linear-gradient(0deg, var(--space) 10%, rgba(7,13,24,.6) 60%, rgba(7,13,24,.4) 100%); }
-    .btn { font-size:19px; padding:14px 20px; }
-    .btn.play { font-size:23px; padding:16px 26px; }
-  }
-  @media (prefers-reduced-motion:reduce) { .hero .photo { animation:none; } * { transition:none !important; } }
+:root{color-scheme:light;--o:#f97316;--o2:#c2410c;--o3:#9a3412;--cy:#22d3ee;--dk:#1a0f0b;--dk2:#24150f;--paper:#fff8f3;--ink:#22150f;--soft:#6f5d55;--card:#ffffff;--line:#f1dfd4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+@media(min-width:1100px){html{zoom:1.2}} /* on computer screens everything is 20% bigger (the look the team chose) */
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+svg{flex:none}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:99px;padding:4px 14px;font-weight:800;font-size:14px}
+.pill.o{background:#fde6d6;color:var(--o2);border:1px solid #f8c9a7}
+.pill.cy{color:var(--cy);border:1px solid rgba(34,211,238,.6);background:rgba(34,211,238,.08);font-size:12px;padding:2px 10px}
+.btn{display:inline-flex;align-items:center;gap:9px;font:800 17px Nunito,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:0 20px;min-height:50px;cursor:pointer;color:#fff;background:rgba(255,255,255,.1)}
+.btn:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+.btn.go{background:var(--o);border:0;box-shadow:0 6px 0 var(--o3),0 10px 26px rgba(249,115,22,.45);font-size:21px;min-height:58px;padding:0 28px;transition:transform .1s,box-shadow .1s}
+.btn.go:hover{transform:translateY(-2px)}
+.btn.go:active{transform:translateY(4px);box-shadow:0 2px 0 var(--o3)}
+.btn svg{width:20px;height:20px}
+/* top bar */
+nav{position:sticky;top:0;z-index:10;background:rgba(20,11,7,.92);backdrop-filter:blur(8px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
+nav .wrap{display:flex;align-items:center;gap:6px;min-height:66px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:12px}
+.logo b{font:800 18px/0.95 "Baloo 2";letter-spacing:.02em}
+.logo b span{display:block;color:var(--o);font-size:22px}
+.links{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap}
+.links a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:14px;padding:8px 10px;border-radius:10px;color:#eadfd8}
+.links a:hover{background:rgba(255,255,255,.08)}
+.links svg{width:15px;height:15px;color:var(--o)}
+nav .btn.go{min-height:40px;font-size:15px;padding:0 16px;box-shadow:0 4px 0 var(--o3);margin-left:8px}
+/* hero */
+.hero{position:relative;color:#fff;background:#3b1a0d url(img/hero.jpg) 62% center/cover no-repeat;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,10,5,.96) 0%,rgba(22,10,5,.78) 36%,rgba(22,10,5,.12) 70%,rgba(22,10,5,0))}
+.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.05) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(90deg,#000 0,#000 30%,transparent 60%)}
+.hud{position:absolute;width:70px;height:70px;border:3px solid var(--cy);opacity:.85;z-index:1;filter:drop-shadow(0 0 6px rgba(34,211,238,.6))}
+.hud.tl{top:22px;left:22px;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+.hud.tr{top:22px;right:22px;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+.hud.bl{bottom:22px;left:22px;border-right:0;border-top:0;border-radius:0 0 0 14px}
+.hud.br{bottom:22px;right:22px;border-left:0;border-top:0;border-radius:0 0 14px 0}
+.hero .wrap{position:relative;z-index:2;padding-top:72px;padding-bottom:80px;min-height:min(88vh,780px);display:flex;flex-direction:column;justify-content:safe center} /* "safe": tall content never slides up under the top bar */
+.badge{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:6px 14px;font-weight:700;font-size:14px}
+.badge i{width:9px;height:9px;border-radius:50%;background:var(--cy);box-shadow:0 0 8px var(--cy)}
+.hero h1{font-size:clamp(60px,9.5vw,112px);margin:16px 0 8px;letter-spacing:.01em;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+.hero h1 span{display:block;color:var(--o);background:linear-gradient(180deg,#fdba74,#f97316 55%,#ea580c);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 0 rgba(120,40,10,.55))}
+.tag{font:800 clamp(22px,2.6vw,28px) "Baloo 2";margin:0 0 8px}
+.sub{max-width:40ch;margin:0 0 26px;font-size:18px;color:#efe3dc}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.note{font-size:14px;color:#d9c8bf;margin:20px 0 12px;max-width:50ch}
+.facts{display:flex;gap:8px;flex-wrap:wrap}
+.facts span{border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:2px 12px;font-size:13px;font-weight:700;color:#efe3dc}
+#restart{display:none;align-self:flex-start;background:none;color:#fed7aa;text-decoration:underline;font:700 14px Nunito;border:0;cursor:pointer;padding:8px 0}
+/* sections */
+section{padding:80px 0}
+.head{text-align:center;max-width:720px;margin:0 auto 40px}
+.head h2{font-size:clamp(36px,5vw,50px);margin:14px 0 10px}
+.head p{color:var(--soft);font-size:18px;margin:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.step{background:var(--dk2);color:#f4ece7;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px rgba(90,30,8,.22)}
+.step .pic{position:relative}
+.step img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.step .num{position:absolute;left:16px;bottom:-22px;display:flex;align-items:center;gap:0}
+.step .num b{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--o);color:#fff;font:800 24px "Baloo 2";border:3px solid var(--dk2);position:relative;z-index:1}
+.step .num span{background:var(--o);color:#fff;font-weight:800;font-size:13px;padding:4px 14px 4px 18px;border-radius:0 99px 99px 0;margin-left:-12px;letter-spacing:.04em}
+.step .b{padding:34px 20px 22px}
+.step h3{font-size:28px;margin-bottom:6px}
+.step p{margin:0 0 14px;color:#d6c6bd;font-size:16px}
+.earn{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(249,115,22,.55);background:rgba(249,115,22,.1);color:#fdba74;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:800}
+.earn svg{width:14px;height:14px;color:#fbbf24}
+.dark{background:var(--dk);color:#f4ece7}
+.dark .head p{color:#c9b8ae}
+.dark .pill.o{background:#3a1d10;color:#fb923c;border-color:#6b3418}
+.data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:18px}
+.d{position:relative;background:#22150f;border-radius:18px;overflow:hidden;border:1px solid rgba(34,211,238,.25)}
+.d::before,.d::after{content:"";position:absolute;width:26px;height:26px;border:3px solid var(--cy);z-index:2}
+.d::before{top:8px;left:8px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+.d::after{bottom:8px;right:8px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.d .art{height:150px;background:radial-gradient(ellipse at 50% 60%,#16404a 0%,#0e2026 70%);display:grid;place-items:center;border-bottom:1px solid rgba(34,211,238,.25)}
+.d .art svg{width:150px;height:110px;color:var(--cy)}
+.d .b{padding:16px 18px 20px}
+.d h3{font-size:22px;margin:10px 0 6px}
+.d p{margin:0 0 12px;color:#d6c6bd;font-size:15px}
+.d a{color:var(--cy);font-weight:800;text-decoration:none;font-size:15px}
+.book{background:linear-gradient(135deg,#c2410c,#ea580c);color:#fff}
+.book .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:center}
+.book .k{font-weight:800;color:#fed7aa;font-size:14px;letter-spacing:.04em}
+.book h2{font-size:clamp(36px,5vw,50px);margin:8px 0 14px}
+.book p{font-size:19px;opacity:.95;max-width:44ch;margin:0 0 22px}
+.book .btn{background:#fff;color:var(--o3);border:0;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.book .free{display:inline-flex;align-items:center;gap:6px;margin-top:16px;border:1px solid rgba(255,255,255,.45);border-radius:99px;padding:3px 12px;font-size:13px;font-weight:800}
+.book img{width:100%;border-radius:18px;display:block;transform:rotate(-1.5deg);box-shadow:0 22px 44px rgba(60,15,0,.4)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px;margin-top:18px}
+.n{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px 22px;box-shadow:0 8px 22px rgba(90,30,8,.06);display:flex;flex-direction:column;gap:6px}
+.n svg{width:52px;height:52px;margin-bottom:4px}
+.n b{display:block;font:800 clamp(30px,3vw,38px)/1.05 "Baloo 2";color:var(--o2);white-space:nowrap}
+.n span{color:var(--soft);font-size:16px;line-height:1.4}
+.kick{font-weight:800;color:var(--o2);letter-spacing:.06em;font-size:14px}
+footer{background:var(--dk);color:#c9b8ae;font-size:14px;padding:30px 0 34px;border-top:4px solid var(--o2);text-align:center}
+footer a{display:inline-flex;align-items:center;gap:6px;color:#fdba74;font-weight:800;text-decoration:none;margin-top:10px}
+footer svg{width:16px;height:16px}
+.keys{position:fixed;inset:0;background:rgba(10,5,3,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.keys.open{display:flex}
+.keys .box{background:var(--card);color:var(--ink);border-radius:22px;padding:26px;max-width:540px;width:100%}
+.keys ul{list-style:none;padding:0;margin:14px 0 20px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+kbd{display:inline-block;min-width:34px;text-align:center;background:var(--o2);color:#fff;border-radius:8px;padding:2px 8px;font:800 14px Nunito;margin-right:8px}
+@media(max-width:820px){.book .wrap{grid-template-columns:1fr}.hero::before{background:linear-gradient(180deg,rgba(22,10,5,.6),rgba(22,10,5,.92))}.hud{width:44px;height:44px}.links a span{display:none}.keys ul{grid-template-columns:1fr}}
+@media(max-width:560px){.links{display:none}nav .btn.go{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn.go{transition:none}}
 </style>
 </head>
 <body>
 
-<nav>
-  <div class="wrap">
-    <a class="logo" href="#top">MISSION <span>MARS</span></a>
-    <a class="link" href="#journey">How it works</a>
-    <a class="link" href="#data">NASA data</a>
-    <a class="link" href="book/">Handbook</a>
-    <a class="link" href="explorer/">Mars &amp; Moon Data</a>
-    <a class="link" href="https://github.com/ZuhriddinAbdunazarov/mission-mars" target="_blank" rel="noopener">GitHub</a>
-    <a class="cta" href="game/">Play</a>
+<nav><div class="wrap">
+  <a class="logo" href="#top">
+    <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><g transform="rotate(40 24 24)"><path d="M21 37c0 4 3 9 3 9s3-5 3-9z" fill="#fbbf24"/><path d="M22.5 37c0 2.5 1.5 5 1.5 5s1.5-2.5 1.5-5z" fill="#fff7d6"/><path d="M17 26l-6 7v5l6-3z" fill="#f97316"/><path d="M31 26l6 7v5l-6-3z" fill="#f97316"/><path d="M24 3c6 5 8.5 13 8.5 21v11h-17V24c0-8 2.5-16 8.5-21z" fill="#fff"/><path d="M24 3c3.4 2.8 5.6 6.4 6.9 10.5H17.1C18.4 9.4 20.6 5.8 24 3z" fill="#f97316"/><circle cx="24" cy="20" r="3.6" fill="#22d3ee" stroke="#9a3412" stroke-width="1.6"/><path d="M19 35h10l-1.2 3h-7.6z" fill="#9a3412"/></g></svg>
+    <b>MISSION<span>MARS</span></b>
+  </a>
+  <span class="pill cy">LIVE IN BROWSER</span>
+  <div class="links">
+    <a href="#how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>How it works</span></a>
+    <a href="#data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span>NASA data</span></a>
+    <a href="book/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/></svg><span>Handbook</span></a>
+    <a href="explorer/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Mars &amp; Moon data</span></a>
   </div>
-</nav>
+  <a class="btn go" href="game/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6" fill="currentColor"/><circle cx="18" cy="13.5" r=".6" fill="currentColor"/></svg>Play</a>
+</div></nav>
 
-<header class="menu" id="top">
-  <canvas class="stars" aria-hidden="true"></canvas>
-  <div class="mars" role="img" aria-label="The planet Mars, photographed by NASA's Viking orbiters"></div>
-  <div class="earth" title="Earth: our way home"></div>
-  <div class="panel">
-    <div class="badge"><i></i> NASA Space Apps 2026 · Global Nominee</div>
-    <h1>MISSION<br><span>MARS</span></h1>
-    <div class="splash" id="splash">Built with real NASA data!</div>
-    <div class="mbtns">
-      <a class="mbtn play" id="playBtn" href="game/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="playTxt">Play</span></a>
-      <button class="mbtn" type="button" id="keysBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg>Controls</button>
-      <a class="mbtn gold" href="book/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Handbook</a>
-      <a class="mbtn" href="#data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Science &amp; Sources</a>
-      <a class="mbtn" href="explorer/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Mars &amp; Moon Data</a>
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="badge"><i></i> NASA Space Apps 2026 · Global Nominee</span>
+    <h1>MISSION <span>MARS</span></h1>
+    <p class="tag">Land on Mars. Survive. Fly home.</p>
+    <p class="sub">A free 3D space game for kids aged 7 to 12, made with real NASA data.</p>
+    <div class="row">
+      <a class="btn go" id="playBtn" href="game/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span id="playTxt">Play free</span></a>
+      <button class="btn" type="button" id="keysBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3"/><circle cx="7" cy="15" r="3"/><circle cx="17" cy="15" r="3"/></svg>Controls</button>
+      <a class="btn" href="book/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg>Handbook</a>
     </div>
-    <button class="restart" type="button" id="restartBtn">Start a new game (your saved game will be erased)</button>
-    <p class="note">Free · no account · best on a computer with keyboard and mouse (Chrome or Edge). First load takes about a minute.</p>
+    <button id="restart" type="button">Start a new game (your saved game will be erased)</button>
+    <p class="note">No account needed. Best on a computer with a keyboard and mouse. The first start takes about a minute.</p>
+    <div class="facts"><span>100% Free</span><span>No Install</span><span>3D in your browser</span></div>
   </div>
-  <a class="scroll" href="#journey">SCROLL TO LEARN MORE ↓</a>
-  <div class="credit">Mars: NASA/JPL-Caltech/USGS (Viking orbiters, PIA00407)</div>
 </header>
 
-<div class="keys" id="keys" role="dialog" aria-modal="true" aria-labelledby="keysTitle">
-  <div class="box">
-    <h3 id="keysTitle">Controls</h3>
-    <ul>
-      <li><kbd>W A S D</kbd> Walk</li>
-      <li><kbd>MOUSE</kbd> Look around</li>
-      <li><kbd>SHIFT</kbd> Run</li>
-      <li><kbd>SPACE</kbd> Jump (1 m on Mars!)</li>
-      <li><kbd>E</kbd> Use, pick up, drive</li>
-      <li><kbd>V</kbd> See your astronaut</li>
-      <li><kbd>H</kbd> Ask NOVA for help</li>
-      <li><kbd>C</kbd> NASA fact cards</li>
-      <li><kbd>F</kbd> Eat</li>
-      <li><kbd>1 – 6</kbd> Your backpack</li>
-      <li><kbd>ENTER</kbd> Next message</li>
-      <li><kbd>ESC</kbd> Pause and settings</li>
-    </ul>
-    <button class="mbtn gold close" type="button" id="keysClose">Got it!</button>
+<section id="how"><div class="wrap">
+  <div class="head">
+    <span class="pill o">Your mission</span>
+    <h2>Three big steps</h2>
+    <p>NOVA, your helper robot, gives you one small job at a time.</p>
   </div>
-</div>
-
-<div class="numbers">
-  <div class="wrap numgrid">
-    <div class="num"><b>225M km</b><span>average distance from Earth to Mars</span></div>
-    <div class="num"><b>26 months</b><span>between launch windows home</span></div>
-    <div class="num"><b>38%</b><span>of Earth's gravity: you jump higher!</span></div>
-    <div class="num"><b>−60 °C</b><span>average temperature on Mars</span></div>
+  <div class="steps">
+    <article class="step"><div class="pic"><img src="img/land.jpg" alt="The lander's cockpit, with Mars mountains in the big windows" loading="lazy"><div class="num"><b>1</b><span>MISSION 01</span></div></div>
+      <div class="b"><h3>Land on Mars</h3><p>Fly 7 months, fire the rockets and touch down softly.</p><span class="earn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Earn stars for your Astronaut Pass</span></div></article>
+    <article class="step"><div class="pic"><img src="img/survive.jpg" alt="An astronaut in a blue ice cave with a beam of sunlight" loading="lazy"><div class="num"><b>2</b><span>MISSION 02</span></div></div>
+      <div class="b"><h3>Survive</h3><p>Hide from a solar storm, make air, dig ice for water, grow potatoes.</p><span class="earn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Earn the Storm Survivor medal</span></div></article>
+    <article class="step"><div class="pic"><img src="img/home.jpg" alt="A rocket lifting off from the Mars base" loading="lazy"><div class="num"><b>3</b><span>MISSION 03</span></div></div>
+      <div class="b"><h3>Fly home</h3><p>Build the rocket, take Mars samples, wait for the launch window.</p><span class="earn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Earn the Commander rank</span></div></article>
   </div>
-</div>
+</div></section>
 
-<section class="journey" id="journey">
-  <div class="wrap">
-    <div class="kicker">How it works</div>
-    <h2>Read. Play. Come home.</h2>
-    <p class="intro">The Handbook and the game teach the same ideas. Every puzzle in the game uses a question from the book's quiz.</p>
-    <div class="steps">
-      <div class="step"><img src="img/game_hologram.jpg" alt="NOVA the robot guide" loading="lazy"><div class="body"><div class="n">STEP 1</div><h3>Read the Handbook</h3><p>21 illustrated pages about space, Mars, radiation, air and water, with activities and a quiz.</p></div></div>
-      <div class="step"><img src="img/game_storm.jpg" alt="A solar storm warning in the game" loading="lazy"><div class="body"><div class="n">STEP 2</div><h3>Survive on Mars</h3><p>A real NASA solar flare is coming. Find shelter, set up MOXIE for oxygen and melt ice for water.</p></div></div>
-      <div class="step"><img src="img/game_launch.jpg" alt="The rebuilt rocket launching" loading="lazy"><div class="body"><div class="n">STEP 3</div><h3>Fly home</h3><p>Solve puzzles for 3 rocket parts, rebuild your rocket and launch when the 26-month window opens.</p></div></div>
-    </div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="kicker">Inside the game</div>
-    <h2>Your mission, step by step</h2>
-    <div class="gallery">
-      <figure><img src="img/game_wake.jpg" alt="Waking up on Mars next to the crashed rocket" loading="lazy"><figcaption>Wake up at the crash site</figcaption></figure>
-      <figure><img src="img/game_bunker.jpg" alt="Inside the shielded bunker" loading="lazy"><figcaption>Shelter in the bunker</figcaption></figure>
-      <figure><img src="img/game_puzzle.jpg" alt="A science puzzle" loading="lazy"><figcaption>Solve science puzzles</figcaption></figure>
-      <figure><img src="img/game_meteor.jpg" alt="A meteor shower" loading="lazy"><figcaption>Meteor showers</figcaption></figure>
-      <figure><img src="img/game_earth.jpg" alt="Earth seen from Mars" loading="lazy"><figcaption>Find Earth in the sky</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<section class="data" id="data">
-  <div class="wrap">
-    <div class="kicker">Real science</div>
+<section class="dark" id="data"><div class="wrap">
+  <div class="head">
+    <span class="pill o">POWERED BY REAL SCIENCE</span>
     <h2>Real NASA data inside</h2>
-    <p class="intro">Every danger and machine in Mission Mars comes from a real NASA mission or dataset.</p>
-    <div class="cards">
-      <div class="card"><div class="tag">SPACE WEATHER</div><h3>NASA DONKI</h3><p>The solar storm in the game is a real flare measured by NASA: live flares from the last 30 days, or real archived ones (like X9.0 on 3 Oct 2024).</p><p class="why">Your shelter decision follows real space weather.</p><a href="https://kauai.ccmc.gsfc.nasa.gov/DONKI/" target="_blank" rel="noopener">DONKI →</a></div>
-      <div class="card"><div class="tag">RADIATION</div><h3>Curiosity RAD</h3><p>Your radiation meter uses Curiosity's measurement: about 0.67 mSv per sol on the Martian surface.</p><p class="why">Mars has no magnetic field, so you need shielding.</p><a href="https://science.nasa.gov/mission/msl-curiosity/" target="_blank" rel="noopener">Curiosity →</a></div>
-      <div class="card"><div class="tag">OXYGEN</div><h3>Perseverance MOXIE</h3><p>MOXIE turned Mars CO₂ into oxygen: 122 g in total, up to 12 g per hour. Your oxygen maker works the same way.</p><p class="why">Making air on Mars is real NASA technology.</p><a href="https://science.nasa.gov/mission/mars-2020-perseverance/" target="_blank" rel="noopener">Perseverance →</a></div>
-      <div class="card"><div class="tag">WATER</div><h3>MRO SHARAD radar</h3><p>NASA radar found large sheets of ice under the ground. Your ice-to-water machine melts it.</p><p class="why">Water is the key to living on Mars.</p><a href="https://science.nasa.gov/mission/mars-reconnaissance-orbiter/" target="_blank" rel="noopener">MRO →</a></div>
-      <div class="card"><div class="tag">ORBITS</div><h3>Launch windows</h3><p>Earth and Mars line up for the shortest trip only about every 26 months. That is the countdown above your base.</p><p class="why">Astronauts can't fly home whenever they want.</p></div>
-      <div class="card"><div class="tag">MODELS</div><h3>NASA 3D Resources</h3><p>Perseverance, Ingenuity, the Mars Reconnaissance Orbiter and the Saturn V in the game are official NASA models.</p><p class="why">Real hardware kids can recognise.</p><a href="https://science.nasa.gov/3d-resources/" target="_blank" rel="noopener">3D Resources →</a></div>
-    </div>
+    <p>Your game uses real data collected by NASA's robotic explorers.</p>
   </div>
-</section>
+  <div class="data">
+    <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="118" cy="28" r="13" stroke="#fbbf24"/><path d="M118 8v6M118 42v6M98 28h6M132 28h6M104 14l4 4M128 38l4 4M104 42l4-4M128 18l4-4" stroke="#fbbf24"/><rect x="58" y="52" width="22" height="16" rx="3" transform="rotate(-25 69 60)"/><path d="M40 78l20-12M80 52l20-12"/><rect x="18" y="74" width="30" height="16" transform="rotate(-25 33 82)"/><rect x="92" y="30" width="30" height="16" transform="rotate(-25 107 38)" opacity=".0"/><path d="M14 52h22M20 46h10" stroke="#f97316"/></svg></div>
+      <div class="b"><span class="pill cy">SPACE WEATHER</span><h3>NASA DONKI</h3><p>The solar storm is a real flare measured by NASA.</p><a href="https://kauai.ccmc.gsfc.nasa.gov/DONKI/" target="_blank" rel="noopener">See NASA DONKI →</a></div></div>
+    <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M45 35l30-15 30 15v38l-30 15-30-15z"/><path d="M45 35l30 15 30-15M75 50v38"/><path d="M57 58h10M57 66h10M83 58h10"/><path d="M108 28h16" /><text x="112" y="24" fill="currentColor" stroke="none" font-size="11" font-family="Nunito">O₂</text><path d="M20 60h22M20 68h14" opacity=".6"/></svg></div>
+      <div class="b"><span class="pill cy">AIR</span><h3>MOXIE</h3><p>Perseverance's MOXIE made oxygen from Mars air. So does your machine.</p><a href="https://science.nasa.gov/mission/mars-2020-perseverance/" target="_blank" rel="noopener">See MOXIE →</a></div></div>
+    <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M75 16L30 70h90z" fill="rgba(34,211,238,.12)"/><path d="M75 16v54M52 43h46" opacity=".6"/><path d="M10 78c20-6 40 6 65 0s45-6 65 0" /><path d="M10 92c20-6 40 6 65 0s45-6 65 0" stroke="#bfefff" opacity=".7"/><rect x="66" y="8" width="18" height="10" rx="2"/></svg></div>
+      <div class="b"><span class="pill cy">WATER</span><h3>Ice under the ground</h3><p>NASA radar found ice sheets under Mars. You drill it and melt it.</p><a href="https://science.nasa.gov/mission/mars-reconnaissance-orbiter/" target="_blank" rel="noopener">See Mars ice radar →</a></div></div>
+    <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="80" cy="58" r="34"/><path d="M58 78a28 28 0 0 1 44 0"/><path d="M80 58l14-16" stroke="#f97316" stroke-width="3"/><circle cx="80" cy="58" r="3" fill="currentColor"/><circle cx="28" cy="26" r="11" stroke="#fbbf24"/><path d="M28 26l-6-8h12zM28 26l9 5-6 6zM28 26l-9 5 6 6z" fill="#fbbf24" stroke="none"/><path d="M10 92l8-8 6 6 8-12 6 8" opacity=".7"/></svg></div>
+      <div class="b"><span class="pill cy">RADIATION</span><h3>Curiosity RAD</h3><p>Your radiation meter uses Curiosity's real measurements.</p><a href="https://science.nasa.gov/mission/msl-curiosity/" target="_blank" rel="noopener">See Curiosity RAD →</a></div></div>
+  </div>
+</div></section>
 
-<section class="bookband">
-  <div class="wrap bookrow">
-    <img class="cover" src="img/game_title.jpg" alt="Mission Mars title screen" loading="lazy">
-    <div>
-      <div class="kicker">The book</div>
-      <h2>Junior Astronaut Handbook</h2>
-      <ul>
-        <li>21 landscape pages to print or read on screen</li>
-        <li>Space basics, the planets, Mars and how astronauts survive</li>
-        <li>Activities, a quiz and a certificate</li>
-        <li>Page references that match the game</li>
-      </ul>
-      <div class="btns">
-        <a class="btn book" href="book/">Open the Handbook</a>
-        <a class="btn ghost" href="book/Junior_Astronaut_Handbook.pdf">Download PDF</a>
-      </div>
-    </div>
+<section class="book"><div class="wrap">
+  <div>
+    <div class="k">HANDBOOK</div>
+    <h2>Junior Astronaut Handbook</h2>
+    <p>An illustrated book about space, Mars and every mission in the game. Read it online or print it.</p>
+    <a class="btn" href="book/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Open the Handbook</a><br>
+    <span class="free"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>FREE · READ ONLINE OR PRINT</span>
   </div>
-</section>
+  <img src="img/handbook.jpg" alt="An open illustrated book with a rocket, a Mars base, a rover and the solar system" loading="lazy">
+</div></section>
 
-<section class="final">
-  <div class="wrap">
-    <div class="kicker">Ready, Commander?</div>
-    <h2>Your mission starts now</h2>
-    <p class="intro" style="margin:0 auto 32px">Free, in your browser, no download needed.</p>
-    <div class="btns"><a class="btn play" href="game/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play Mission Mars</a></div>
+<section><div class="wrap">
+  <div class="kick">NUMBERS</div>
+  <div class="nums">
+    <div class="n"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="16" cy="40" r="11" fill="#38bdf8"/><path d="M10 36c4-2 6 2 10-1M9 44c5 1 8-2 12 0" stroke="#22c55e" stroke-width="3" fill="none"/><circle cx="44" cy="12" r="7" fill="#ea580c"/><path d="M24 30c6-10 10-14 16-15" stroke="#1f2937" stroke-width="2" fill="none" stroke-dasharray="3 3"/></svg><b>225M km</b><span>from Earth to Mars</span></div>
+    <div class="n"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="30" r="20" fill="#fff" stroke="#c2410c" stroke-width="3"/><path d="M28 18v12l8 5" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 14l7-6M46 14l-7-6" stroke="#c2410c" stroke-width="3" stroke-linecap="round"/></svg><b>26 months</b><span>between launch windows</span></div>
+    <div class="n"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="30" cy="16" r="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/><rect x="24" y="23" width="12" height="15" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/><path d="M24 30l-8-6M36 30l8-8M27 38l-5 9M33 38l6 8" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><path d="M10 50h36" stroke="#ea580c" stroke-width="2" stroke-dasharray="3 3"/></svg><b>38%</b><span>of Earth's gravity: jump higher!</span></div>
+    <div class="n"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="24" y="6" width="10" height="34" rx="5" fill="#fff" stroke="#64748b" stroke-width="2"/><circle cx="29" cy="44" r="8" fill="#38bdf8" stroke="#64748b" stroke-width="2"/><rect x="27" y="22" width="4" height="20" fill="#38bdf8"/><path d="M40 12h6M40 18h4M40 24h6M40 30h4" stroke="#64748b" stroke-width="2"/><path d="M12 12l4 4M16 12l-4 4M14 10v8" stroke="#7dd3fc" stroke-width="2"/></svg><b>−60 °C</b><span>average temperature on Mars</span></div>
   </div>
-</section>
+</div></section>
 
-<footer>
-  <div class="wrap row">
-    <div>Mission Mars · Team EXCRIM · NASA Space Apps Challenge 2026. Built with Unity and real NASA open data.<br>
-      Photos and models: NASA/JPL-Caltech · Outpost models: Kenney Space Kit (CC0) · Astronaut by Jungle Jim (Sketchfab, CC-BY). Not an official NASA product.</div>
-    <div><a href="https://github.com/ZuhriddinAbdunazarov/mission-mars" target="_blank" rel="noopener">Source code on GitHub</a></div>
-  </div>
-</footer>
+<footer><div class="wrap">
+  Mission Mars · Team EXCRIM · NASA Space Apps Challenge 2026.<br>Built with Unity and real NASA open data. Not an official NASA product.<br>
+  <a href="https://github.com/ZuhriddinAbdunazarov/mission-mars" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.7 9.7 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>Source code on GitHub</a>
+</div></footer>
+
+<div class="keys" id="keys" role="dialog" aria-modal="true" aria-labelledby="keysTitle"><div class="box">
+  <h3 id="keysTitle" style="font-size:30px">Controls</h3>
+  <ul>
+    <li><kbd>W A S D</kbd>Walk</li><li><kbd>Mouse</kbd>Look around</li>
+    <li><kbd>Shift</kbd>Run</li><li><kbd>Space</kbd>Jump (1 m on Mars!)</li>
+    <li><kbd>E</kbd>Use, pick up, drive</li><li><kbd>Right mouse</kbd>Look all round you</li>
+    <li><kbd>V</kbd>See your astronaut</li><li><kbd>H</kbd>Ask NOVA for help</li>
+    <li><kbd>C</kbd>NASA fact cards</li><li><kbd>F</kbd>Eat</li>
+    <li><kbd>1–6</kbd>Your backpack</li><li><kbd>Esc</kbd>Pause and settings</li>
+  </ul>
+  <button class="btn go" type="button" id="keysClose" style="font-size:19px;min-height:52px">Got it!</button>
+</div></div>
 
 <script>
-  // Start downloading the game quietly once this page has loaded, so "Play" opens much faster.
-  // Skipped on phones and on "save data" connections.
-  window.addEventListener("load", function () {
-    var c = navigator.connection;
-    if ((c && c.saveData) || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) return;
-    setTimeout(function () {
-      ["game/Build/Web.loader.js", "game/Build/Web.framework.js.unityweb", "game/Build/Web.wasm.unityweb", "game/Build/Web.data.unityweb"].forEach(function (u) {
-        var l = document.createElement("link"); l.rel = "prefetch"; l.href = u; document.head.appendChild(l);
-      });
-    }, 1500);
-  });
-</script>
-
-<script>
-(function () {
-  // twinkling stars (a few coloured ones, like the night sky on Mars)
-  var c = document.querySelector('.menu canvas.stars'), x = c.getContext('2d'), stars = [], W, H, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function size() { var d = Math.min(devicePixelRatio || 1, 2); W = c.width = c.offsetWidth * d; H = c.height = c.offsetHeight * d; stars = [];
-    for (var i = 0; i < W * H / 2600; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.3 * d + .3, p: Math.random() * 6.3, s: .5 + Math.random() * 2,
-      col: Math.random() < .06 ? ['#ffd27a', '#ff9ad5', '#9ad0ff'][i % 3] : '#fff' }); }
-  function draw(t) { x.clearRect(0, 0, W, H);
-    for (var i = 0; i < stars.length; i++) { var s = stars[i], a = .45 + .55 * Math.sin(s.p + t / 1000 * s.s);
-      x.globalAlpha = still ? .8 : Math.max(.1, a); x.fillStyle = s.col; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.3); x.fill();
-      if (s.col !== '#fff') { x.fillRect(s.x - s.r * 5, s.y - .5, s.r * 10, 1); x.fillRect(s.x - .5, s.y - s.r * 5, 1, s.r * 10); } }
-    if (!still) requestAnimationFrame(draw); }
-  size(); addEventListener('resize', size); requestAnimationFrame(draw);
-
-  // a new fun line every few seconds
-  var lines = ['Built with real NASA data!', 'Jump 1 metre high on Mars!', 'Hide from a real solar storm!', 'Make air like NASA MOXIE!', 'Fly home in the real launch window!', 'Now in English and Russian!'], li = 0, sp = document.getElementById('splash');
-  setInterval(function () { li = (li + 1) % lines.length; sp.textContent = lines[li]; }, 3500);
-
-  // a saved game on this device: CONTINUE (the game saves in this browser after every mission)
+{
+  // a saved game on this computer: the big button says CONTINUE
   try {
-    var save = JSON.parse(localStorage.getItem('missionmars_save_v3') || 'null');
-    if (save && save.cp >= 2 && save.cp <= 7) {
-      document.getElementById('playTxt').innerHTML = 'Continue <small>' + (save.cp <= 6 ? 'Mission ' + save.cp + ' of 6' : 'Fly home!') + '</small>';
-      var r = document.getElementById('restartBtn'); r.style.display = 'inline-block';
-      r.onclick = function () { if (confirm('Start a new game? Your saved game on this computer will be erased.')) { localStorage.removeItem('missionmars_save_v3'); location.href = 'game/'; } };
+    const save = JSON.parse(localStorage.getItem('missionmars_save_v3') || 'null');
+    if (save && save.cp >= 2 && save.cp <= 9) {
+      document.getElementById('playTxt').textContent = 'Continue · Mission ' + save.cp + ' of 9';
+      const r = document.getElementById('restart'); r.style.display = 'inline-block';
+      let sure = false; // the first click asks, the second click erases
+      r.onclick = () => {
+        if (!sure) { sure = true; r.textContent = 'Click again to erase your saved game and start over'; return; }
+        try { localStorage.removeItem('missionmars_save_v3'); } catch (e) { }
+        location.href = document.getElementById('playBtn').href;
+      };
     }
   } catch (e) { }
-
-  // controls window
-  var k = document.getElementById('keys');
-  function open(o) { k.classList.toggle('open', o); if (o) document.getElementById('keysClose').focus(); }
-  document.getElementById('keysBtn').onclick = function () { open(true); };
-  document.getElementById('keysClose').onclick = function () { open(false); };
-  k.onclick = function (e) { if (e.target === k) open(false); };
-  addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
-})();
+  // the controls window
+  const k = document.getElementById('keys');
+  const open = o => { k.classList.toggle('open', o); if (o) document.getElementById('keysClose').focus(); };
+  document.getElementById('keysBtn').onclick = () => open(true);
+  document.getElementById('keysClose').onclick = () => open(false);
+  k.onclick = e => { if (e.target === k) open(false); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+}
 </script>
 </body>
 </html>
