@@ -111,6 +111,7 @@ namespace MissionMars
             var det = StartCoroutine(DetectorLoop(canyon));
             while (SamplesTaken(canyon) < 3)
             {
+                if (!canyon && !busy && !inside && !NearCrater()) { yield return ToCrater(); continue; } // (NOVA carried you home: drive back)
                 var s = NextSample(canyon);
                 int n = SamplesTaken(canyon);
                 if (s != null && !s.Found) guide.Focus(row, $"Search the RING: beeps get faster near a sample! {n} of 3.", () => s.Area, "SEARCH HERE");
@@ -172,7 +173,7 @@ namespace MissionMars
             // it does not matter which way you leave: the arrow shows the nearer ramp, and climbing out of the canyon anywhere ends it
             Vector3 WayOut() => Dist(inTop) < Dist(outTop) ? inTop : outTop;
             var wpOut = hud.AddWaypoint("WAY OUT", WayOut, HC.Amber);
-            while (MarsTerrain.CanyonCut(PlayerXZPos.x, PlayerXZPos.z) > 1.5f) // up on the plain again (top of a ramp), whichever ramp
+            while (inside || MarsTerrain.CanyonCut(PlayerXZPos.x, PlayerXZPos.z) > 1.5f) // up on the plain again (top of a ramp), whichever ramp; never while you are indoors (NOVA may have carried you home)
             {
                 if (TestExpeditions) { var p = outTop; MarsWorld.TheRover.Park(p, 90); if (!InRover) MarsWorld.TheRover.Enter(); }
                 guide.Focus(3, "Back in the rover (E). Drive out up either ramp.", WayOut, "WAY OUT"); yield return null;
@@ -198,14 +199,33 @@ namespace MissionMars
         }
 
         // ================================================================== MISSION 8: samples from the mystery crater (the Happy Face)
-        /// <summary>A plain road sign at the north edge of the base: from here the long drive north starts.</summary>
-        static void BuildRoadSign(Transform t)
+        /// <summary>Outside the low west side of the Happy Face crater's rim: where the long drive arrives.</summary>
+        Vector3 CraterGate() => XZ(MarsTerrain.HappyC + new Vector2(-1, 0) * (MarsTerrain.HappyR + 16));
+        bool NearCrater() => Vector2.Distance(new Vector2(PlayerXZPos.x, PlayerXZPos.z), MarsTerrain.HappyC) < MarsTerrain.HappyR + 40f;
+
+        /// <summary>The crater is 230 km away: get in the ROVER anywhere and the long drive starts (sped up, about 2 sols). No road sign.</summary>
+        IEnumerator ToCrater()
         {
-            var post = R.Lit(new Color(0.55f, 0.57f, 0.6f), 0.5f, 0.8f);
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Post", t, new Vector3(0, 1.4f, 0), new Vector3(0.12f, 1.4f, 0.12f), post);
-            ProcMesh.Prim(PrimitiveType.Cube, "Board", t, new Vector3(0, 2.6f, 0), new Vector3(2.4f, 0.8f, 0.08f), R.Orange, null, false);
-            ProcMesh.Prim(PrimitiveType.Cube, "Arrow", t, new Vector3(0, 2.6f, 0.05f), new Vector3(1.6f, 0.14f, 0.02f), R.Lit(new Color(0.95f, 0.95f, 0.92f), 0.3f), null, false);
-            ProcMesh.Prim(PrimitiveType.Cube, "Tip", t, new Vector3(0.85f, 2.6f, 0.05f), new Vector3(0.3f, 0.3f, 0.02f), R.Lit(new Color(0.95f, 0.95f, 0.92f), 0.3f), new Vector3(0, 0, 45), false);
+            var rv = MarsWorld.TheRover;
+            while (!NearCrater())
+            {
+                if (TestExpeditions && !inside && !busy && rv && !InRover) rv.Enter();
+                if (InRover && !busy) break;
+                guide.Focus(0, "Get in the ROVER (E): the crater is too far to walk!", () => rv ? rv.transform.position : MarsWorld.BunkerOutside, "ROVER", () => MarsWorld.BunkerOutside);
+                yield return null;
+            }
+            if (NearCrater() || !rv) yield break;
+            busy = true; UIState.Cinematic = true; UIState.Refresh();
+            yield return Cinema.I.ToBlack(0.8f);
+            Cinema.I.Caption("Driving 230 km north… about 2 sols on the road.", 3.5f);
+            Sfx.Play("whoosh", 0.5f, 0.5f);
+            Sol += 2; Game.Sky.TimeOfDay = 0.42f;
+            rv.Battery = Mathf.Max(50f, rv.Battery - 45f); // (the long drive is sped up: you always arrive with enough to explore)
+            rv.Park(CraterGate(), 90); yield return new WaitForSeconds(TestExpeditions ? 0.5f : 3.2f);
+            UIState.Cinematic = false; UIState.Refresh();
+            yield return Cinema.I.FromBlack(0.8f);
+            busy = false;
+            Cinema.I.Caption("Sol " + Sol + ": we made it!", 3f);
         }
 
         IEnumerator HappyFaceMission()
@@ -213,41 +233,15 @@ namespace MissionMars
             happyActive = true; // the mission itself leads you in and out of the crater
             var rv = MarsWorld.TheRover; var pad = ChargePad.I;
             var H = MarsTerrain.HappyC; float HR = MarsTerrain.HappyR;
-            var flagXZ = new Vector2(-5, 78); var flag = XZ(flagXZ);
-            var gate = XZ(H + new Vector2(-1, 0) * (HR + 16)); // outside the low west side of the rim
-            // the ROAD NORTH sign at the north edge of the base: the long drive starts here
-            var fg = new GameObject("RoadNorth"); fg.transform.position = flag;
-            BuildRoadSign(fg.transform);
-            var ft = MarsWorld.World3DText(fg.transform, new Vector3(0, 5.5f, 0), "ROAD NORTH\n<size=60%>mystery crater: 230 km</size>", 4f, new Color(1f, 0.75f, 0.35f)); ft.gameObject.AddComponent<Billboard>();
-            guide.Mission(8, "happy", "CRATER SAMPLES", "Drive to the ROAD NORTH sign", "Collect 3 SAMPLES in the crater", "Drive out of the crater");
+            var gate = CraterGate();
+            guide.Mission(8, "happy", "CRATER SAMPLES", "Get in the ROVER: off to the crater", "Collect 3 SAMPLES in the crater", "Drive out of the crater");
             yield return Brief("3 more samples wait in a MYSTERY CRATER, 230 km north!");
-            var wpF = hud.AddWaypoint("ROAD NORTH", () => flag + Vector3.up * 3f, HC.Amber);
-            while (true)
-            {
-                if (TestExpeditions) { rv.Park(flag, 0); if (!InRover) rv.Enter(); }
-                bool atFlag = Vector3.Distance(PlayerXZPos, flag) < 9f, nearCrater = Vector2.Distance(new Vector2(PlayerXZPos.x, PlayerXZPos.z), H) < HR + 30f;
-                if ((atFlag || nearCrater) && InRover) break;
-                if (atFlag && !InRover && Time.frameCount % 300 == 0) hud.Say("230 km is too far to walk! Bring the ROVER.", 4);
-                guide.Focus(0, "Drive the ROVER to the ROAD NORTH sign.", () => flag, "ROAD NORTH"); yield return null;
-            }
-            hud.RemoveWaypoint(wpF);
-            // the long drive (sped up): about 2 sols, half the battery
-            busy = true; UIState.Cinematic = true; UIState.Refresh();
-            yield return Cinema.I.ToBlack(0.8f);
-            Cinema.I.Caption("Driving 230 km north… about 2 sols on the road.", 3.5f);
-            Sfx.Play("whoosh", 0.5f, 0.5f);
-            Sol += 2; Game.Sky.TimeOfDay = 0.42f;
-            rv.Battery = Mathf.Max(50f, rv.Battery - 45f); // (the long drive is sped up: you always arrive with enough to explore)
-            rv.Park(gate, 90); yield return new WaitForSeconds(TestExpeditions ? 0.5f : 3.2f);
-            UIState.Cinematic = false; UIState.Refresh();
-            yield return Cinema.I.FromBlack(0.8f);
-            busy = false;
-            Cinema.I.Caption("Sol " + Sol + ": we made it!", 3f);
+            yield return ToCrater();
             yield return hud.SayWait("Strange hills in here! Find the 3 search rings.", 5);
             if (TestExpeditions) { yield return new WaitForSeconds(0.4f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(TestDir, "happy_ground.png")); yield return new WaitForSeconds(0.4f); }
             yield return SamplesHere(false, 1);
             yield return hud.SayWait("All 6 samples! Drive out, and I'll show you something!", 6);
-            while (Vector2.Distance(new Vector2(PlayerXZPos.x, PlayerXZPos.z), H) < HR + 6f)
+            while (inside || Vector2.Distance(new Vector2(PlayerXZPos.x, PlayerXZPos.z), H) < HR + 6f)
             {
                 if (TestExpeditions) { rv.Park(gate, 270); if (!InRover) rv.Enter(); }
                 guide.Focus(2, "Back in the rover (E). Drive out of the crater.", () => gate, "OUT OF THE CRATER"); yield return null;
@@ -278,7 +272,6 @@ namespace MissionMars
             UIState.Cinematic = false; UIState.Refresh();
             yield return Cinema.I.FromBlack(0.8f);
             busy = false;
-            Object.Destroy(fg);
             happyActive = false;
             yield return hud.SayWait("Home with 6 Mars samples. The rocket is ready!", 5);
             guide.Complete();

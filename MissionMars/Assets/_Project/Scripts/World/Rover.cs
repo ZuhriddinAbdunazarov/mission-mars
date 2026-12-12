@@ -50,11 +50,38 @@ namespace MissionMars
                 if (part.name.StartsWith("Tire_")) wheels.Add(part);
             if (wheels.Count > 0) tireRadius = Util.Bounds(wheels[0].gameObject).extents.y;
             var bc = gameObject.AddComponent<BoxCollider>(); bc.center = b.center; bc.size = b.size;
+            BuildCargoBed(transform.InverseTransformPoint(b.min).z);
             Use = Interactable.Add(gameObject, "Drive", "MARS ROVER", Enter, 0, false); Use.Range = 5.5f;
             headlight = new GameObject("Headlight").AddComponent<Light>(); headlight.transform.SetParent(transform, false);
             headlight.transform.localPosition = new Vector3(0, b.size.y * 0.6f, b.max.z + 0.2f); headlight.transform.localRotation = Quaternion.Euler(12, 0, 0);
             headlight.type = LightType.Spot; headlight.spotAngle = 70; headlight.range = 30; headlight.intensity = 0; headlight.shadows = LightShadows.None;
             return true;
+        }
+
+        /// <summary>The CARGO BED behind the rover: a flat bed with orange rails on two wheels, hitched to the back. Rocket parts ride here.</summary>
+        public Transform Cargo;
+        /// <summary>Where cargo place i (0..2) is, in the rover's own space.</summary>
+        public Vector3 CargoSlot(int i) => Cargo ? transform.InverseTransformPoint(Cargo.TransformPoint(new Vector3(0, 0.95f, 0.75f - Mathf.Clamp(i, 0, 2) * 0.8f))) : new Vector3(0, 2.2f, 0.9f - i * 1.1f);
+        void BuildCargoBed(float rearZ)
+        {
+            var bed = new GameObject("CargoBed").transform; bed.SetParent(transform, false); bed.localPosition = new Vector3(0, 0, rearZ - 1.45f); Cargo = bed;
+            var white = R.Lit(new Color(0.88f, 0.89f, 0.9f), 0.45f, 0.35f); var dark = R.Lit(new Color(0.13f, 0.13f, 0.14f), 0.2f, 0.1f);
+            var steel = R.Lit(new Color(0.55f, 0.57f, 0.6f), 0.6f, 0.85f);
+            ProcMesh.Prim(PrimitiveType.Cube, "Bed", bed, new Vector3(0, 0.86f, 0), new Vector3(2.1f, 0.12f, 2.5f), white, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Underframe", bed, new Vector3(0, 0.74f, 0), new Vector3(1.6f, 0.14f, 2.3f), steel, null, false);
+            foreach (int s in new[] { -1, 1 })
+            {
+                ProcMesh.Prim(PrimitiveType.Cube, "Rail", bed, new Vector3(s * 1.02f, 1.1f, 0), new Vector3(0.07f, 0.36f, 2.5f), white, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "RailStripe", bed, new Vector3(s * 1.03f, 1.16f, 0), new Vector3(0.075f, 0.08f, 2.4f), R.Orange, null, false);
+                var w = ProcMesh.Prim(PrimitiveType.Cylinder, "Wheel", bed, new Vector3(s * 1.2f, 0.44f, -0.15f), new Vector3(0.88f, 0.14f, 0.88f), dark, new Vector3(0, 0, 90), false);
+                ProcMesh.Prim(PrimitiveType.Cylinder, "Hub", bed, new Vector3(s * 1.29f, 0.44f, -0.15f), new Vector3(0.36f, 0.03f, 0.36f), steel, new Vector3(0, 0, 90), false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Fender", bed, new Vector3(s * 1.2f, 0.93f, -0.15f), new Vector3(0.24f, 0.05f, 1.05f), white, null, false);
+            }
+            ProcMesh.Prim(PrimitiveType.Cube, "BackRail", bed, new Vector3(0, 1.1f, -1.22f), new Vector3(2.1f, 0.36f, 0.07f), white, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "FrontRail", bed, new Vector3(0, 1.0f, 1.22f), new Vector3(2.1f, 0.16f, 0.07f), white, null, false);
+            ProcMesh.Prim(PrimitiveType.Cube, "Hitch", bed, new Vector3(0, 0.68f, 1.55f), new Vector3(0.22f, 0.14f, 0.75f), steel, null, false);
+            foreach (int s in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "Lamp", bed, new Vector3(s * 0.8f, 0.86f, -1.27f), new Vector3(0.22f, 0.08f, 0.03f), R.Emissive(Color.black, new Color(2.5f, 0.3f, 0.2f)), null, false);
+            foreach (var r in bed.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         void Build()

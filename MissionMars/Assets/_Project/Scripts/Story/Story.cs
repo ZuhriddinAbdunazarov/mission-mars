@@ -1664,7 +1664,7 @@ namespace MissionMars
             partsHunt = true;
         }
 
-        bool dustDone, meteorDone; public bool Hazard;
+        bool dustDone, meteorDone; public bool Hazard; float padStill;
         void PartsUpdate()
         {
             var pp = player.transform.position; // (the parts stay where they lie: no wind on Mars is strong enough to blow them away)
@@ -1677,7 +1677,7 @@ namespace MissionMars
                 if ((carried > 0 && (nearest == null || roverAtPad)) || nearest == null)
                     guide.Focus(MarsWorld.Parts.Length, "Drive the parts to the PAD CRANE, get out, press E.", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false);
                 else if (nearest.Found)
-                    guide.Focus(ni, $"Too heavy! Drive the ROVER next to the {nearest.Name.ToUpper()}, press E.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
+                    guide.Focus(ni, $"Drive the ROVER next to the {nearest.Name.ToUpper()}: it loads itself.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
                 else
                     guide.Focus(ni, $"Find the {nearest.Name.ToUpper()} at its light beam. Press E for its puzzle.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
             }
@@ -1698,6 +1698,14 @@ namespace MissionMars
                 }
             }
             hud.ForcedPrompt = fp;
+            if (!busy && !UIState.Modal && !inside && rv)
+            {   // fewer E presses: a found part loads by itself when the rover comes close...
+                foreach (var p in MarsWorld.Parts)
+                    if (p.Found && !p.Loaded && !p.Installed && !p.Moving && p.Go.activeSelf && Vector3.Distance(rv.transform.position, p.Go.transform.position) < 12f) { StartCoroutine(LoadOnRover(p, rv)); break; }
+                // ...and at the PAD CRANE you only stop: you get out by yourself and the crane's question comes
+                if (!busy && carried > 0 && roverAtPad && InRover && Mathf.Abs(rv.Speed) < 0.6f) { padStill += Time.deltaTime; if (padStill > 1.0f) { padStill = 0; rv.Exit(); StartCoroutine(InstallParts()); } }
+                else padStill = 0;
+            }
             if (Hazard || inside || busy) return;
             // challenges while exploring: dust storm, meteor shower, a second real solar flare
             // random order + random timing every game: 0 = solar flare, 1 = dust storm, 2 = meteor shower
@@ -1718,9 +1726,12 @@ namespace MissionMars
             p.Found = true;
             // the part is BIG and heavy (an engine is taller than you): it stays on the ground until the ROVER picks it up
             p.Use.Verb = "Load onto the ROVER:"; p.Use.Label = p.Name; var pp = p; p.Use.OnUse = () => LoadPart(pp);
-            hud.Toast("FOUND: " + p.Name.ToUpper(), "It is too heavy to carry! Drive the ROVER next to it and press E to load it.", p.Icon, p.Color);
             AstroPass.Award("part_" + p.Id, ok ? p.Name + " (first try!)" : p.Name, ok ? 2 : 1);
             busy = false;
+            // the rover is close: the part goes onto its cargo bed at once (no second E). Else: drive the rover up and it loads by itself.
+            var rvc = MarsWorld.TheRover;
+            if (rvc && Vector3.Distance(rvc.transform.position, p.Go.transform.position) < 16f) StartCoroutine(LoadOnRover(p, rvc));
+            else hud.Toast("FOUND: " + p.Name.ToUpper(), "Too heavy to carry! Drive the ROVER next to it: it loads by itself.", p.Icon, p.Color);
         }
 
         /// <summary>Load a found part onto the rover's roof rack (the rover must be parked next to it).</summary>
@@ -1738,13 +1749,9 @@ namespace MissionMars
             busy = true;
             int slot = 0; foreach (var q in MarsWorld.Parts) if (q.Loaded && !q.Installed) slot++;
             var gt = p.Go.transform; var model = gt.Find("Model");
-            // the rack on the roof: three places, front to back
-            if (roofY < 0) { var rb = Util.Bounds(rv.gameObject); roofY = rv.transform.InverseTransformPoint(rb.max).y * 0.8f; }
-            float roof = -1f; var probe = rv.transform.TransformPoint(new Vector3(0, 6f, 0.9f - slot * 1.1f));
-            foreach (var h in Physics.RaycastAll(probe, Vector3.down, 8f, ~0, QueryTriggerInteraction.Ignore)) if (h.collider.transform.IsChildOf(rv.transform)) roof = Mathf.Max(roof, rv.transform.InverseTransformPoint(h.point).y);
-            if (roof < 0.5f) roof = roofY; // the roof under this place on the rack (not the antenna)
-            var place = new Vector3(0, roof + 0.05f, 0.9f - slot * 1.1f);
-            float fit = Mathf.Min(1f, 1.5f / MarsWorld.PartSize(p.Id)); // strapped on the rack (a little smaller, so all three fit)
+            // the CARGO BED behind the rover: three places, front to back
+            var place = rv.CargoSlot(slot);
+            float fit = Mathf.Min(1f, 0.95f / MarsWorld.PartSize(p.Id)); // it fits in its place on the bed (all three fit)
             var from = gt.position; var fromRot = gt.rotation; var fromScale = gt.localScale;
             Sfx.Play("powerup", 0.5f, 0.8f); Sfx.Play("whoosh", 0.5f, 0.7f);
             if (p.Beam) p.Beam.SetActive(false);
@@ -2036,6 +2043,14 @@ namespace MissionMars
                 player.Teleport(MarsWorld.InteriorSpawn + new Vector3(0, 0, 1), MarsWorld.InteriorYaw);
                 bot.Teleport(MarsWorld.InteriorSpawn + new Vector3(1.2f, 1.8f, 2)); bot.gameObject.SetActive(false);
                 suit.Inside = true; inside = true;
+            }
+            {   // the rover comes home too (NOVA tows it): never left behind in the canyon or the crater
+                var rv = MarsWorld.TheRover;
+                if (rv && Vector3.Distance(rv.transform.position, MarsWorld.BunkerOutside) > 60f)
+                {
+                    var pad = ChargePad.I; var home = pad ? pad.Spot + pad.transform.right * 9f : MarsWorld.BunkerOutside + Vector3.right * 10f;
+                    rv.Park(MarsWorld.G(home.x, home.z, 0.1f), 180);
+                }
             }
             suit.Storm = 0;
             suit.Restore(70, 70, 70);

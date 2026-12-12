@@ -298,6 +298,13 @@ namespace MissionMars
                         case NovaMood.Kind.Brave: if (rig) rig.Once("Mars_Briefing"); Sfx.Play("beep", 0.35f, 1.25f); break;
                     }
                 }
+                if (film)
+                {   // a film line is short: the box is as big as its words (no NEXT button on the right)
+                    text.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(44, -48), new Vector2(-88, -76));
+                    float one = text.GetPreferredValues(line, 9999, 0).x, bw = Mathf.Clamp(one + 100, 420, 1180);
+                    float th = text.GetPreferredValues(line, bw - 88, 0).y;
+                    brt.sizeDelta = new Vector2(bw, Mathf.Clamp(th + 96, 132, 240));
+                }
                 text.text = line; text.maxVisibleCharacters = 0; text.ForceMeshUpdate();
                 int n = text.textInfo.characterCount; float typed = 0, shown = 0;
                 dots.text = live ? "" : total > 1 ? $"{i + 1} / {total}" : "";

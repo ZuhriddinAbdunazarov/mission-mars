@@ -689,21 +689,25 @@ namespace MissionMars
         }
         /// <summary>Eating: the RIGHT hand comes in front of the helmet's visor, the elbow down and out, with small bite moves.
         /// A two-bone reach in world space, so it works whatever way the model's own bones are turned.</summary>
+        /// <summary>The right arm holds a tool out in front (the sample detector), the hand low and forward.</summary>
+        public bool HoldOut; float holdW;
         void EatReach()
         {
-            if (eatW <= 0 || bones == null) return;
+            holdW = Mathf.MoveTowards(holdW, HoldOut ? 1 : 0, Time.deltaTime * 3f);
+            if ((eatW <= 0 && holdW <= 0) || bones == null) return;
             Transform up = bones[Arm(1, 1)], lo = bones[Arm(1, 2)], hd = bones[Arm(1, 3)], head = bones[Head];
             if (!up || !lo || !hd || !head) return;
             Vector3 fwd = transform.forward, right = transform.right, S = up.position, E0 = lo.position, H0 = hd.position;
             float L1 = Vector3.Distance(S, E0), L2 = Vector3.Distance(E0, H0);
             if (L1 < 0.01f || L2 < 0.01f) return;
             float bite = 0.5f + 0.5f * Mathf.Sin(eatT * 12f);
-            var T = head.position + fwd * (EatReachFwd + 0.02f * bite) - Vector3.up * (EatReachDown + 0.03f * bite) + right * 0.03f;
+            var T = eatW > 0 ? head.position + fwd * (EatReachFwd + 0.02f * bite) - Vector3.up * (EatReachDown + 0.03f * bite) + right * 0.03f
+                             : S + fwd * 0.42f - Vector3.up * 0.32f + right * 0.06f; // holding the detector: the arm reaches forward and down
             var toT = T - S; float d = Mathf.Clamp(toT.magnitude, Mathf.Abs(L1 - L2) + 0.01f, L1 + L2 - 0.01f); var dir = toT.normalized;
             float a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Mathf.Sqrt(Mathf.Max(0, L1 * L1 - a * a));
             var pole = Vector3.ProjectOnPlane(-Vector3.up * 0.35f + right * 0.3f, dir); pole = pole.sqrMagnitude > 1e-6f ? pole.normalized : right;
             var E = S + dir * a + pole * h; T = S + dir * d;
-            float w = S01(eatW);
+            float w = eatW > 0 ? S01(eatW) : S01(holdW);
             up.rotation = Quaternion.Slerp(up.rotation, Quaternion.FromToRotation(E0 - S, E - S) * up.rotation, w);
             Vector3 E1 = lo.position, H1 = hd.position;
             lo.rotation = Quaternion.Slerp(lo.rotation, Quaternion.FromToRotation(H1 - E1, T - E1) * lo.rotation, w);

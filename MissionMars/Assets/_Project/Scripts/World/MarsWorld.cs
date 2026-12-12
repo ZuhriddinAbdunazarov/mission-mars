@@ -238,6 +238,11 @@ namespace MissionMars
                 ProcMesh.Prim(PrimitiveType.Cylinder,"Weather hood",lockT,new Vector3(side*2,5.22f,-3.4f),new Vector3(.55f,.08f,.55f),R.Hull);
                 for(int k=0;k<3;k++) ProcMesh.Prim(PrimitiveType.Cylinder,"Louvre",lockT,new Vector3(side*2,4.86f+k*.1f,-3.4f),new Vector3(.43f,.023f,.43f),R.Panel);
             }
+            if (!UseShelterModel)
+            {   // the airlock is buried: a low hill of Mars soil covers its roof and walls, only the steel gate looks out (no bare box on top)
+                { var eb = Util.Bounds(entrance); var lmin = lockT.InverseTransformPoint(eb.min); var lmax = lockT.InverseTransformPoint(eb.max); Debug.Log("[World] shelter gate in airlock space: " + lmin.ToString("F2") + " .. " + lmax.ToString("F2")); }
+                SoilHill(lockT, entrance);
+            }
             var lamp = new GameObject("Vestibule lamp").AddComponent<Light>(); lamp.transform.SetParent(lockT,false);
             lamp.transform.localPosition = new Vector3(0,2.3f,1.2f); lamp.range=5; lamp.intensity=2;
             Vestibule = lockT;
@@ -262,6 +267,41 @@ namespace MissionMars
             TimerText = World3DText(TimerHolo.transform, new Vector3(0, 0, 0.0f), "", 2.2f, new Color(0.55f, 0.95f, 1f));
             TimerText.rectTransform.sizeDelta = new Vector2(2.8f, 0.6f); TimerText.rectTransform.localRotation = Quaternion.Euler(0, 180, 0); // readable from the front of the door
             TimerHolo.SetActive(false);
+        }
+
+        /// <summary>The soil hill over the buried shelter gate: flat on top (just above the gate building), sloping down at the sides
+        /// and the back, and cut straight down at the gate's FRONT (the door stays free). A height field in the airlock's space.</summary>
+        static void SoilHill(Transform lockT, GameObject gate)
+        {
+            var eb = Util.Bounds(gate); Vector3 lo = lockT.InverseTransformPoint(eb.min), hi = lockT.InverseTransformPoint(eb.max);
+            float x0 = Mathf.Min(lo.x, hi.x) - 0.35f, x1 = Mathf.Max(lo.x, hi.x) + 0.35f, zBack = Mathf.Min(lo.z, hi.z) - 0.4f, top = Mathf.Max(lo.y, hi.y) + 0.45f;
+            const float zFront = 3.55f, slope = 4.2f; // the gate's face; how far the hill runs out at the sides and back
+            int nx = 44, nz = 70; float gx0 = x0 - slope - 0.5f, gx1 = x1 + slope + 0.5f, gz0 = zBack - slope - 0.5f, gz1 = zFront + slope + 0.5f;
+            float H(float x, float z)
+            {
+                if (z > zFront && x > x0 + 0.3f && x < x1 - 0.3f) return -1f;         // in front of the gate: no soil (the door is free)
+                float dx = Mathf.Max(0, Mathf.Max(x0 - x, x - x1)), dz = Mathf.Max(0, Mathf.Max(zBack - z, z - zFront));
+                float d = Mathf.Sqrt(dx * dx + dz * dz), k = 1f - Mathf.SmoothStep(0, 1, d / slope);
+                float bumps = 0.18f * (Mathf.PerlinNoise(x * 0.35f + 7, z * 0.35f + 3) - 0.5f);
+                return k <= 0 ? -1f : top * k + bumps * k - 0.35f * (1 - k);
+            }
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            for (int j = 0; j <= nz; j++) for (int i = 0; i <= nx; i++)
+                {
+                    float x = Mathf.Lerp(gx0, gx1, i / (float)nx), z = Mathf.Lerp(gz0, gz1, j / (float)nz);
+                    v.Add(new Vector3(x, H(x, z), z)); uv.Add(new Vector2(x * 0.25f, z * 0.25f));
+                }
+            for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++)
+                {
+                    int a0 = j * (nx + 1) + i, a1 = a0 + 1, b0 = a0 + nx + 1, b1 = b0 + 1;
+                    if (v[a0].y < -0.5f && v[a1].y < -0.5f && v[b0].y < -0.5f && v[b1].y < -0.5f) continue; // nothing here
+                    tri.Add(a0); tri.Add(b0); tri.Add(a1); tri.Add(a1); tri.Add(b0); tri.Add(b1);
+                }
+            var mesh = new Mesh { name = "Soil hill" }; mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var g = new GameObject("Soil hill"); g.transform.SetParent(lockT, false);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = R.Rock;
+            Debug.Log($"[World] soil hill over the gate: x {x0:F1}..{x1:F1}, z {zBack:F1}..{zFront:F1}, top {top:F1}");
         }
 
         /// <summary>false (the user's choice, 2026-12-11): the shelter keeps the steel GATE of the base set (black frame, red stripe,

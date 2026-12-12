@@ -1292,6 +1292,7 @@ namespace MissionMars
             // 1. the astronaut at the shelter gate, the base behind
             pl.Teleport(MarsWorld.BunkerOutside, MarsWorld.BunkerOutsideYaw + 180, 0); PlayerController.FakeOrbit = true;
             foreach (var y in new[] { 150f, 205f }) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 12f; yield return Clean("site_gate_" + (int)y, 1.0f); }
+            foreach (var y in new[] { 0f, 120f, 240f }) { PlayerController.FakeOrbitYaw = y; PlayerController.FakeOrbitPitch = 50f; yield return Clean("site_gate_top" + (int)y, 0.8f); }
             PlayerController.FakeOrbit = false;
             // 2. the rover in the canyon
             var rv = MarsWorld.TheRover;

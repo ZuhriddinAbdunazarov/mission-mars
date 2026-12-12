@@ -177,11 +177,11 @@ namespace MissionMars
             // ---- robot dialogue ----
             botGroup = UIX.Go("Bot", Root).AddComponent<CanvasGroup>(); var brt = (RectTransform)botGroup.transform; brt.At(new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(520, 70)); botRt = brt; // a small note in the MIDDLE above the bag, as big as its words: it never stops the game and needs no key
             var bbg = Glass(brt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 70)); bbg.rectTransform.Fill();
-            var portrait = UIX.Img(brt, "Portrait", new Color(0.05f, 0.1f, 0.14f, 0.95f), UISprites.Circle); portrait.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(48, 48));
+            var portrait = UIX.Img(brt, "Portrait", new Color(0.05f, 0.1f, 0.14f, 0.95f), UISprites.Circle); portrait.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(56, 56));
             botPortraitRing = UIX.Img(portrait.transform, "Ring", HC.Cyan, UISprites.Ring); botPortraitRing.rectTransform.Fill(-3);
             var pic = UIX.Img(portrait.transform, "Icon", HC.Cyan, Icons.Get("robot")); pic.rectTransform.Fill(14);
-            var bn = UIX.Text(brt, "NOVA", 13, HC.Cyan, R.Bold); bn.characterSpacing = 6; bn.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(70, -6), new Vector2(-84, 16));
-            botText = UIX.Text(brt, "", 23, HC.Text, R.Body); botText.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(70, -22), new Vector2(-86, -28));
+            var bn = UIX.Text(brt, "NOVA", 15, HC.Cyan, R.Bold); bn.characterSpacing = 6; bn.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -6), new Vector2(-96, 18));
+            botText = UIX.Text(brt, "", 29, HC.Text, R.Body); botText.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(80, -26), new Vector2(-98, -32)); // big enough to read at once: NOVA says important things
             botText.enableAutoSizing = false; botText.enableWordWrapping = true; // long lines shrink to fit the box, never spill out (it fades away by itself: no "press a key")
             botGroup.alpha = 0;
 
@@ -257,11 +257,11 @@ namespace MissionMars
             if (Game.Bot) Game.Bot.Talk(hold + 0.6f); // NOVA flies up to you and talks for the whole message, then goes back
             text = Loc.T(text); // translate first: the typing effect counts the letters
             {   // the box is as big as the words: short words, a small box (one line up to ~760 px, then a second line)
-                const float pad = 70 + 16, maxW = 820, minW = 260;
+                const float pad = 80 + 18, maxW = 980, minW = 280;
                 var one = botText.GetPreferredValues(text, 9999, 0);
                 float boxW = Mathf.Clamp(one.x + pad, minW, maxW);
                 var two = botText.GetPreferredValues(text, boxW - pad, 0);
-                botRt.sizeDelta = new Vector2(boxW, Mathf.Max(64, two.y + 34));
+                botRt.sizeDelta = new Vector2(boxW, Mathf.Max(74, two.y + 40));
             }
             botText.text = text; botText.maxVisibleCharacters = 0;
             int n = text.Length; float t = 0;

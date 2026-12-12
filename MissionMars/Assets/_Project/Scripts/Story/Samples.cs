@@ -16,7 +16,7 @@ namespace MissionMars
         class MarsSample
         {
             public string Id, Model, Name, Fact, Why; public bool Canyon; public Color Core;
-            public GameObject G, AreaMark; public Transform Rock; public bool Found, Taken;
+            public GameObject G, AreaMark; public Transform Rock; public bool Found, Taken, Collecting;
             public Vector3 Stand, Area; // Stand: an open spot beside it; Area: the middle of its search ring
         }
         readonly List<MarsSample> samples = new List<MarsSample>();
@@ -176,6 +176,7 @@ namespace MissionMars
             detUI = ToolPanel("DETECTOR ON", "Beeps get faster near a sample!", out detTitle, out var panel);
             detBar = ToolBar(panel, "SIGNAL", 30, new Color(0.45f, 0.9f, 1f), out _);
             Sfx.Play("powerup", 0.35f, 1.6f);
+            { var rig = AstroRig.OnPlayer(); if (rig) rig.HoldOut = true; } // the back view: the astronaut holds the detector out
             // look down at the coil once, so you see it sweep
             var f = Flat(player.Cam.transform.forward); player.LookAt(player.transform.position + f * 3.2f);
             detT = 0; detBeep = 0.3f;
@@ -185,6 +186,7 @@ namespace MissionMars
         {
             if (detector) Object.Destroy(detector.gameObject);
             if (detUI) Object.Destroy(detUI);
+            { var rig = AstroRig.OnPlayer(); if (rig) rig.HoldOut = false; }
             detector = null;
         }
 
@@ -194,7 +196,8 @@ namespace MissionMars
             var cam = player.Cam.transform; var fwd = Flat(cam.forward); var right = Vector3.Cross(Vector3.up, fwd);
             var feet = player.transform.position;
             var hand = cam.position + right * 0.22f - Vector3.up * 0.55f + fwd * 0.25f;
-            var c = feet + fwd * 1.55f + right * (Mathf.Sin(detT * 2.4f) * 0.5f);
+            if (PlayerController.ThirdPerson) { var rig = AstroRig.OnPlayer(); var hb = rig ? rig.HandBone(1) : null; if (hb) hand = hb.position; } // the back view: the pole starts in the astronaut's glove (not at the camera)
+            var c = feet + fwd * 1.45f + right * (Mathf.Sin(detT * 1.7f) * 0.35f); // a calm sweep, left and right in front of you
             c = MarsWorld.G(c.x, c.z, 0.07f);
             detCoil.position = c; detCoil.rotation = Quaternion.LookRotation(fwd);
             var top = c + Vector3.up * 0.03f; var dir = top - hand; float len = dir.magnitude; dir /= Mathf.Max(0.01f, len);
@@ -245,6 +248,9 @@ namespace MissionMars
         // ------------------------------------------------------------------ 2. DRILL (by hand) and 3. SEAL
         IEnumerator CollectSample(MarsSample s)
         {
+            if (s.Taken || s.Collecting) yield break; // never twice (a second E or a test call while it is already being drilled)
+            s.Collecting = true;
+            Debug.Log("[Samples] collecting " + s.Id + " (taken so far: " + SamplesTaken(s.Canyon) + ")");
             busy = true; player.Frozen = true; PlayerController.NoOrbit = true;
             var g = s.G;
             var lbl = g.GetComponentInChildren<TMPro.TextMeshPro>(); if (lbl) lbl.gameObject.SetActive(false);
@@ -315,8 +321,8 @@ namespace MissionMars
             for (float t = 0; t < 0.4f; t += Time.deltaTime) { player.HeadHeight = Mathf.Lerp(kneelH, h0, Tween.EaseInOut(t / 0.4f)); yield return null; }
             player.HeadHeight = h0;
             var lt = g.transform.Find("Light"); if (lt) lt.gameObject.SetActive(false);
-            s.Taken = true;
-            suit.Add(SampleItem(1));
+            s.Taken = true; s.Collecting = false;
+            suit.Add(SampleItem(1)); Debug.Log("[Samples] got " + s.Id + ", in the bag: " + suit.CountOf("SAMPLES"));
             AstroPass.Award("sample_" + s.Id, "Collected a sample: " + s.Name, 1);
             player.Frozen = false; busy = false; PlayerController.NoOrbit = false;
             hud.Say(s.Why, 5);
