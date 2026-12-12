@@ -221,6 +221,13 @@ namespace MissionMars.EditorTools
             if (assetPath.StartsWith("Assets/Paid/")) { PaidTexture(); return; }
             if (!assetPath.Contains("_Project/Resources/Tex")) return;
             var ti = (TextureImporter)assetImporter;
+            if (assetPath.Contains("TitleBg"))
+            {   // the title screen's full-screen picture (2560x1440): keep its shape (no power-of-two squash), no mipmaps, sharp on the web too
+                ti.npotScale = TextureImporterNPOTScale.None; ti.mipmapEnabled = false; ti.maxTextureSize = 4096;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.wrapMode = TextureWrapMode.Clamp;
+                ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "WebGL", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.DXT1 });
+                return;
+            }
             bool normal = assetPath.EndsWith("_nor.jpg");
             if (normal) ti.textureType = TextureImporterType.NormalMap;
             bool big = assetPath.Contains("Hipparcos") || assetPath.Contains("Mars.jpg") || assetPath.Contains("Earth");

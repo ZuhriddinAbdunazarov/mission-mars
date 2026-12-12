@@ -635,9 +635,8 @@ namespace MissionMars
 
         IEnumerator QuitWithFlyAway(SpaceSet space)
         {
-            screens.ShowTitle(false);
             Sfx.Play("whoosh", 0.5f);
-            yield return space.FlyAway(1.3f);
+            yield return Cinema.I.ToBlack(0.6f);
             Application.Quit();
         }
 
@@ -695,11 +694,14 @@ namespace MissionMars
             if (!QuickStart && !Game.ExploreBase)
             {
                 screens.ShowTitle(true);
+                // the title is one big picture: the 3D space behind it need not be drawn (saves the graphics card on the web)
+                int menuMask = cineCam.cullingMask; cineCam.cullingMask = 0;
                 yield return Cinema.I.FromBlack(1.5f);
                 while (!play) yield return null;
-                screens.ShowTitle(false);
                 Sfx.Play("whoosh", 0.5f);
-                yield return space.FlyAway(); // the astronaut flies off to start the mission
+                yield return Cinema.I.ToBlack(0.8f); // the picture fades to black, then the mission begins
+                screens.ShowTitle(false);
+                cineCam.cullingMask = menuMask;
             }
             else Cinema.I.SetBlack(0);
             Game.InMenu = false; UIState.Cinematic = true; UIState.Refresh();

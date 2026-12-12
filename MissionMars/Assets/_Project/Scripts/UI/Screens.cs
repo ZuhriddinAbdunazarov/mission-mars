@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace MissionMars
@@ -106,68 +108,101 @@ namespace MissionMars
         void Build()
         {
             // ---------------- TITLE ----------------
-            // Space behind (SpaceSet): big sunlit Mars on the LEFT, a small Earth up high, the astronaut floating on the RIGHT.
-            // In the middle: the big name, then one column of wide buttons, then a box with where everything comes from.
+            // Like a real game's start screen: one big picture (the astronaut waving on Mars, the base, the rover and the rocket),
+            // the name at the top left, ONE menu column under it (the chosen line glows orange; W/S or the mouse moves it),
+            // the keys at the bottom right, sound + language at the top right, and the real 3D NOVA floating next to the astronaut.
             title = Layer("Title", false);
-            var mid = UIX.Img(title.transform, "MidShade", new Color(0, 0, 0, 0.35f), UISprites.Glow); // a soft dark glow behind the column
-            mid.rectTransform.Set(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1300, 1250));
-
-            var tp = UIX.Go("Head", title.transform).RT(); tp.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(1400, 330));
-            titleHead = tp;
-            var pillBg = UIX.Img(tp, "Pill", new Color(1, 1, 1, 0.07f), UISprites.Round); pillBg.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(820, 36));
-            var pill = UIX.Text(pillBg.transform, "NASA SPACE APPS 2026  ·  JUNIOR ASTRONAUT MISSION TRAINER", 17, HC.Amber, R.Bold, TextAlignmentOptions.Center); pill.characterSpacing = 5; pill.rectTransform.Fill();
-            pill.enableAutoSizing = true; pill.fontSizeMin = 12; pill.fontSizeMax = 17;
-            for (int sh = 0; sh < 2; sh++)
-            {   // MISSION in white, MARS in Mars orange, with a deep shadow under it
-                var tt = UIX.Text(tp, sh == 0 ? "MISSION <color=#3F0F04D9>MARS</color>" : "MISSION <color=#FF7A3D>MARS</color>", 150, sh == 0 ? new Color(0.25f, 0.06f, 0.02f, 0.85f) : Color.white, R.Title, TextAlignmentOptions.Center);
-                tt.characterSpacing = 8; tt.enableWordWrapping = false; tt.enableAutoSizing = true; tt.fontSizeMin = 60; tt.fontSizeMax = 150; // one line in every language
-                tt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(sh == 0 ? 7 : 0, sh == 0 ? -63 : -54), new Vector2(0, 170));
-            }
-            var t2 = UIX.Text(tp, "THE 2-YEAR WINDOW", 32, HC.Amber, R.Bold, TextAlignmentOptions.Center); t2.characterSpacing = 22; t2.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -226), new Vector2(0, 42));
-            var t3 = UIX.Text(tp, "You just landed on Mars! Find air, water and a safe place to hide. Then build a rocket and fly home.", 22, new Color(1, 1, 1, 0.85f), R.Body, TextAlignmentOptions.Center);
-            t3.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -298), new Vector2(760, 56)); t3.enableAutoSizing = true; t3.fontSizeMin = 16; t3.fontSizeMax = 21;
-
-            // "Hello, Junior Astronaut!" — a sign that sits right above the astronaut's helmet and never moves
-            var bub = UIX.Img(title.transform, "HelloBubble", new Color(1f, 1f, 1f, 0.96f), UISprites.Round);
-            bub.rectTransform.Set(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), new Vector2(560, 200), new Vector2(380, 72));
-            var hi = UIX.Text(bub.transform, "<b>Hello, Junior Astronaut!</b>", 27, new Color(0.07f, 0.1f, 0.17f), R.Body, TextAlignmentOptions.Center);
-            hi.rectTransform.Fill(); hi.enableAutoSizing = true; hi.fontSizeMin = 16; hi.fontSizeMax = 27; hi.margin = new Vector4(14, 0, 14, 0);
-            var tail = UIX.Img(bub.transform, "Tail", new Color(1f, 1f, 1f, 0.96f), UISprites.Diamond);
-            tail.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(30, 30));
-            bubble = bub.rectTransform;
-
-            // the button column (Play wide on top, then pairs)
-            const float W = 700, G = 12;
-            var bp = UIX.Go("Buttons", title.transform).RT(); bp.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -424), new Vector2(W, 600));
-            titlePanel = bp;
-            Color btnFill = new Color(0.1f, 0.12f, 0.16f, 0.88f);
-            startHolder = PopHolder(bp, new Vector2(0, 0), new Vector2(W, 80));
-            startBtn = TitleBtn(startHolder, "START MISSION", () => OnPlay?.Invoke(), W, 80, new Color(0.9f, 0.38f, 0.1f, 0.97f), HC.Amber, 32, "rocket");
-            float half = (W - G) / 2, y = -80 - G - 2;
-            void Pair(string l1, Action a1, string i1, Color c1, string l2, Action a2, string i2, Color c2)
+            var bgTex = Resources.Load<Texture2D>("Tex/TitleBg");
+            RectTransform picture = (RectTransform)title.transform;
+            if (bgTex)
             {
-                if (l2 == null) { TitleBtn(PopHolder(bp, new Vector2(0, y), new Vector2(W, 66)), l1, a1, W, 66, btnFill, c1, 24, i1); }
-                else
-                {
-                    TitleBtn(PopHolder(bp, new Vector2(-(half + G) / 2, y), new Vector2(half, 66)), l1, a1, half, 66, btnFill, c1, 24, i1);
-                    TitleBtn(PopHolder(bp, new Vector2((half + G) / 2, y), new Vector2(half, 66)), l2, a2, half, 66, btnFill, c2, 24, i2);
-                }
-                y -= 66 + G;
+                var bg = new GameObject("Picture").AddComponent<RawImage>(); bg.transform.SetParent(title.transform, false);
+                bg.texture = bgTex; bg.raycastTarget = false;
+                bg.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920, 1080));
+                var fit = bg.gameObject.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fit.aspectRatio = bgTex.width / (float)bgTex.height;
+                picture = bg.rectTransform;
             }
-            Pair("NASA DATA", () => OpenData(false), "data", HC.Cyan, "HOW TO PLAY", () => Show(controls, true), "question", HC.Cyan);
-            Pair("HANDBOOK", () => Application.OpenURL(BookUrl), "book", HC.Green, "GITHUB", () => Application.OpenURL(GithubUrl), "github", HC.Green);
-            if (Application.platform != RuntimePlatform.WebGLPlayer)
-                Pair("SETTINGS", () => OpenSettings(), "gear", HC.Cyan, "QUIT", () => { if (OnQuit != null) OnQuit(); else Application.Quit(); }, "exit", HC.Cyan);
-            else Pair("SETTINGS", () => OpenSettings(), "gear", HC.Cyan, null, null, null, default);
+            // dark on the left (the menu reads well on the bright sky) and a little dark along the bottom
+            var shadeL = UIX.Img(title.transform, "ShadeLeft", new Color(0.015f, 0.02f, 0.035f, 0.94f), UISprites.HGradient);
+            shadeL.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(1250, 0));
+            var shadeB = UIX.Img(title.transform, "ShadeBottom", new Color(0.015f, 0.02f, 0.035f, 0.7f), UISprites.VGradient);
+            shadeB.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 200));
 
-            // where it all comes from (instead of a row of buttons: one calm box)
-            var cr = UIX.Img(bp, "Credits", new Color(0.04f, 0.05f, 0.07f, 0.8f), UISprites.Round); var crt = cr.rectTransform;
-            crt.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y - 8), new Vector2(W, 118)); pops.Add(crt);
-            var crl = UIX.Img(cr.transform, "Line", new Color(1f, 0.55f, 0.25f, 0.45f), UISprites.RoundOutline); crl.rectTransform.Fill();
-            var crh = UIX.Text(cr.transform, "MADE WITH REAL NASA DATA", 18, HC.Amber, R.Bold, TextAlignmentOptions.Center); crh.characterSpacing = 6;
-            crh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(0, 26));
-            var crb = UIX.Text(cr.transform, "Mars weather, solar flares and photos: NASA open data\nAstronaut and ice cave models: Jungle Jim (CC-BY)  ·  Mars model: JanesBT (CC-BY)  ·  Sounds: Kenney (CC0)  ·  Music: OpenGameArt (CC0)\nNot an official NASA product", 15, new Color(1, 1, 1, 0.62f), R.Body, TextAlignmentOptions.Center);
-            crb.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -14), new Vector2(-30, -40)); crb.enableAutoSizing = true; crb.fontSizeMin = 9; crb.fontSizeMax = 15; crb.enableWordWrapping = false;
+            // the real NOVA, floating in the sky between the astronaut and the rocket (it moves with the picture on any screen shape)
+            BuildTitleNova(picture);
+
+            // the name: MISSION (white) over MARS (orange), with a soft shadow, then THE 2-YEAR WINDOW between two lines
+            var tp = UIX.Go("Head", title.transform).RT(); tp.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(104, -60), new Vector2(640, 330));
+            titleHead = tp; tp.gameObject.AddComponent<CanvasGroup>();
+            for (int sh = 0; sh < 2; sh++)
+            {
+                Vector2 o = sh == 0 ? new Vector2(5, -6) : Vector2.zero;
+                var m1 = UIX.Text(tp, "MISSION", 150, sh == 0 ? new Color(0, 0, 0, 0.55f) : Color.white, R.Title, TextAlignmentOptions.Left);
+                m1.enableWordWrapping = false; m1.enableAutoSizing = true; m1.fontSizeMin = 60; m1.fontSizeMax = 150; m1.characterSpacing = 4; m1.fontStyle = FontStyles.Bold;
+                m1.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), o, new Vector2(0, 150));
+                var m2 = UIX.Text(tp, "MARS", 168, sh == 0 ? new Color(0.2f, 0.04f, 0, 0.6f) : Color.white, R.Title, TextAlignmentOptions.Left);
+                m2.enableWordWrapping = false; m2.enableAutoSizing = true; m2.fontSizeMin = 60; m2.fontSizeMax = 168; m2.characterSpacing = 6; m2.fontStyle = FontStyles.Bold;
+                m2.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), o + new Vector2(0, -128), new Vector2(0, 170));
+                if (sh == 1)
+                {
+                    m1.enableVertexGradient = true; m1.colorGradient = new VertexGradient(Color.white, Color.white, new Color(0.93f, 0.87f, 0.78f), new Color(0.93f, 0.87f, 0.78f));
+                    var top = new Color(1f, 0.66f, 0.28f); var bot = new Color(0.93f, 0.3f, 0.07f);
+                    m2.enableVertexGradient = true; m2.colorGradient = new VertexGradient(top, top, bot, bot);
+                }
+            }
+            var t2 = UIX.Text(tp, "THE 2-YEAR WINDOW", 28, new Color(0.92f, 0.9f, 0.86f), R.Bold, TextAlignmentOptions.Center); t2.characterSpacing = 12;
+            t2.enableWordWrapping = false; t2.enableAutoSizing = true; t2.fontSizeMin = 16; t2.fontSizeMax = 28;
+            t2.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(300, -298), new Vector2(420, 36));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var ln = UIX.Img(tp, "Line", new Color(1, 1, 1, 0.45f));
+                ln.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(300 + s * 215, -316), new Vector2(84, 2));
+            }
+
+            // the menu: one column of big lines. START MISSION is chosen first.
+            var mp = UIX.Go("Menu", title.transform).RT(); mp.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(100, -440), new Vector2(MenuW, 600));
+            titlePanel = mp;
+            menuLine = UIX.Img(mp, "Rail", new Color(1, 1, 1, 0.16f)).rectTransform;
+            startItem = AddItem("START MISSION", "play", () => OnPlay?.Invoke());
+            AddItem("NASA DATA", "data", () => OpenData(false));
+            AddItem("HOW TO PLAY", "question", () => Show(controls, true));
+            AddItem("HANDBOOK", "book", () => Application.OpenURL(BookUrl));
+            AddItem("SETTINGS", "gear", () => OpenSettings());
+            if (Application.platform != RuntimePlatform.WebGLPlayer) AddItem("QUIT", "exit", () => { if (OnQuit != null) OnQuit(); else Application.Quit(); });
+            LayoutMenu(); SelectItem(0, false);
+
+            // top right: GitHub, sound on/off, language
+            titleSound = CornerBtn(new Vector2(-140, -56), "sound", null, () => { AudioManager.MusicOn = !AudioManager.MusicOn; RefreshSettings(); });
+            titleMute = UIX.Img(titleSound.transform, "Off", new Color(1f, 0.35f, 0.3f)); titleMute.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 5)); titleMute.transform.localRotation = Quaternion.Euler(0, 0, 45);
+            var langCorner = CornerBtn(new Vector2(-56, -56), null, "EN", () => { Loc.Set(!Loc.RU); RefreshSettings(); });
+            titleLang = langCorner.GetComponentInChildren<TextMeshProUGUI>();
+            CornerBtn(new Vector2(-224, -56), "github", null, () => Application.OpenURL(GithubUrl));
+
+            // bottom left: what this is, and where everything comes from
+            var made = UIX.Text(title.transform, "NASA SPACE APPS 2026  ·  MADE WITH REAL NASA DATA", 20, new Color(1, 1, 1, 0.86f), R.Bold, TextAlignmentOptions.BottomLeft); made.characterSpacing = 3;
+            made.enableWordWrapping = false; made.enableAutoSizing = true; made.fontSizeMin = 12; made.fontSizeMax = 20;
+            made.rectTransform.Set(Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(104, 70), new Vector2(900, 28));
+            var crd = UIX.Text(title.transform, "Astronaut and ice cave models: Jungle Jim (CC-BY)  ·  Mars model: JanesBT (CC-BY)  ·  Sounds: Kenney (CC0)  ·  Music: OpenGameArt (CC0)  ·  Not an official NASA product", 14, new Color(1, 1, 1, 0.55f), R.Body, TextAlignmentOptions.BottomLeft);
+            crd.enableWordWrapping = false; crd.enableAutoSizing = true; crd.fontSizeMin = 9; crd.fontSizeMax = 14;
+            crd.rectTransform.Set(Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(104, 40), new Vector2(1000, 22));
+
+            // bottom right: the keys
+            var keys = UIX.Img(title.transform, "Keys", new Color(0.02f, 0.03f, 0.05f, 0.62f), UISprites.Round);
+            keys.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-56, 40), new Vector2(10, 58));
+            var kOut = UIX.Img(keys.transform, "Edge", new Color(1, 1, 1, 0.18f), UISprites.RoundOutline); kOut.rectTransform.Fill();
+            kOut.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var hl = keys.gameObject.AddComponent<HorizontalLayoutGroup>(); hl.padding = new RectOffset(16, 20, 10, 10); hl.spacing = 10; hl.childAlignment = TextAnchor.MiddleLeft;
+            hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+            keys.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            foreach (var (key, word) in new[] { ("ENTER", "Select"), ("W / S", "Move"), ("ESC", "Back") })
+            {
+                var cap = UIX.Img(keys.transform, "Key", new Color(1, 1, 1, 0.1f), UISprites.Round);
+                var ce = UIX.Img(cap.transform, "Edge", new Color(1, 1, 1, 0.55f), UISprites.RoundOutline); ce.rectTransform.Fill(); ce.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                var cl = cap.gameObject.AddComponent<HorizontalLayoutGroup>(); cl.padding = new RectOffset(10, 10, 4, 4); cl.childControlWidth = true; cl.childControlHeight = true; cl.childForceExpandWidth = false;
+                var kt = UIX.Text(cap.transform, key, 17, Color.white, R.Bold, TextAlignmentOptions.Center); kt.enableWordWrapping = false; kt.characterSpacing = 2;
+                var wt = UIX.Text(keys.transform, word, 22, new Color(1, 1, 1, 0.9f), R.Body, TextAlignmentOptions.MidlineLeft); wt.enableWordWrapping = false;
+                wt.gameObject.AddComponent<LayoutElement>().minWidth = 10; wt.margin = new Vector4(0, 0, 10, 0);
+            }
 
 
 
@@ -422,16 +457,181 @@ namespace MissionMars
             }
             if (langBtn) langBtn.GetComponentInChildren<TextMeshProUGUI>().text = Loc.RU ? "РУССКИЙ" : "ENGLISH";
             if (mouseVal) mouseVal.text = PlayerController.Sensitivity.ToString("0.00");
+            if (titleMute) titleMute.gameObject.SetActive(!on); // the title's round sound button: a red line through it = OFF
+            if (titleLang) titleLang.text = Loc.RU ? "RU" : "EN";
         }
 
         public void ShowTitle(bool on) { Show(title, on); if (on) { if (popCo != null) StopCoroutine(popCo); popCo = StartCoroutine(PopIn()); } }
 
-        Button startBtn; RectTransform titlePanel, titleHead, startHolder, bubble; Coroutine popCo;
-        readonly List<RectTransform> pops = new List<RectTransform>();
-        /// <summary>An empty box that holds one button; the box (not the button) is scaled when it pops in.</summary>
-        RectTransform PopHolder(RectTransform p, Vector2 pos, Vector2 size)
+        // ---------------- the title menu ----------------
+        const float MenuW = 540, ItemH = 74, ItemGap = 8;
+        static readonly Color MenuOrange = new Color(1f, 0.5f, 0.16f);
+        class TitleItem { public RectTransform Holder; public CanvasGroup G; public Image Glow, Bar, Icon; public TextMeshProUGUI Label, Sub; public Action Act; public float K, In = 1; }
+        readonly List<TitleItem> items = new List<TitleItem>();
+        TitleItem startItem; int sel; float menuBlock;
+        RectTransform titlePanel, titleHead, menuLine; Coroutine popCo;
+        Image titleSound, titleMute; TextMeshProUGUI titleLang;
+
+        /// <summary>One line of the title menu: an icon and a big word. Chosen = an orange bar on the left and an orange glow behind.</summary>
+        TitleItem AddItem(string label, string icon, Action a, int at = -1)
         {
-            var h = UIX.Go("Pop", p).RT(); h.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), pos, size); pops.Add(h); return h;
+            var h = UIX.Go("Item", titlePanel).RT(); h.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(MenuW, ItemH));
+            var it = new TitleItem { Holder = h, Act = a, G = h.gameObject.AddComponent<CanvasGroup>() };
+            var hit = UIX.Img(h, "Hit", new Color(0, 0, 0, 0), null, true); hit.rectTransform.Fill();
+            it.Glow = UIX.Img(h, "Glow", new Color(MenuOrange.r, MenuOrange.g, MenuOrange.b, 0), UISprites.HGradient); it.Glow.rectTransform.Fill();
+            it.Bar = UIX.Img(h, "Bar", MenuOrange); it.Bar.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(6, 0));
+            it.Icon = UIX.Img(h, "Icon", Color.white, Icons.Get(icon)); it.Icon.preserveAspect = true;
+            it.Icon.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(46, 0), new Vector2(32, 32));
+            it.Label = UIX.Text(h, label, 36, Color.white, R.Bold, TextAlignmentOptions.MidlineLeft); it.Label.characterSpacing = 3;
+            it.Label.enableWordWrapping = false; it.Label.enableAutoSizing = true; it.Label.fontSizeMin = 20; it.Label.fontSizeMax = 36;
+            it.Label.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(84, 0), new Vector2(-100, -16));
+            var b = h.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = hit; b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => UseItem(it));
+            h.gameObject.AddComponent<UIHover>().Enter = () => SelectItem(items.IndexOf(it), true);
+            if (at < 0) items.Add(it); else items.Insert(at, it);
+            return it;
+        }
+        void LayoutMenu()
+        {
+            for (int i = 0; i < items.Count; i++) items[i].Holder.anchoredPosition = new Vector2(items[i].Holder.anchoredPosition.x, -i * (ItemH + ItemGap) - ItemH / 2);
+            menuBlock = items.Count * (ItemH + ItemGap) - ItemGap;
+            menuLine.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(2, menuBlock));
+        }
+        void SelectItem(int i, bool sound)
+        {
+            if (i < 0 || i >= items.Count) return;
+            if (sound && i != sel) Sfx.Play("click", 0.25f);
+            sel = i;
+        }
+        void UseItem(TitleItem it)
+        {
+            if (!TitleFree()) return;
+            SelectItem(items.IndexOf(it), false);
+            Sfx.Play("click"); it.Act?.Invoke();
+        }
+        /// <summary>The title menu is on screen and nothing is open over it.</summary>
+        bool TitleFree() => title && title.blocksRaycasts && title.alpha > 0.5f && !holdOn && !(settings && settings.blocksRaycasts) && !controls.blocksRaycasts && !data.blocksRaycasts && !(Computers.I && Computers.I.IsOpen);
+
+        /// <summary>A round button in the top right corner (an icon or 2 letters).</summary>
+        Image CornerBtn(Vector2 pos, string icon, string letters, Action a)
+        {
+            var c = UIX.Img(title.transform, "Corner", new Color(0.02f, 0.03f, 0.05f, 0.45f), UISprites.Circle, true);
+            c.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(0.5f, 0.5f), pos, new Vector2(66, 66));
+            var ring = UIX.Img(c.transform, "Ring", new Color(1, 1, 1, 0.55f), UISprites.Ring); ring.rectTransform.Fill();
+            if (icon != null) { var ic = UIX.Img(c.transform, "Icon", Color.white, Icons.Get(icon)); ic.preserveAspect = true; ic.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30, 30)); }
+            else { var tx = UIX.Text(c.transform, letters, 22, Color.white, R.Bold, TextAlignmentOptions.Center); tx.rectTransform.Fill(); tx.characterSpacing = 2; }
+            var b = c.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => { Sfx.Play("click"); a(); });
+            var hv = c.gameObject.AddComponent<UIHover>(); var rt = c.rectTransform;
+            hv.Enter = () => { rt.localScale = Vector3.one * 1.1f; ring.color = MenuOrange; };
+            hv.Exit = () => { rt.localScale = Vector3.one; ring.color = new Color(1, 1, 1, 0.55f); };
+            return c;
+        }
+
+        /// <summary>Every frame on the title: keys move the orange line, the lines slide to their look, NOVA floats.</summary>
+        void TitleTick()
+        {
+            if (!title || !title.gameObject.activeSelf) return;
+            if (TitleFree() && items.Count > 0)
+            {
+                int d = 0;
+                if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow)) d = -1;
+                if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)) d = 1;
+                if (d != 0) SelectItem((sel + d + items.Count) % items.Count, true);
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) UseItem(items[sel]);
+            }
+            float dt = Time.unscaledDeltaTime;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                it.K = Mathf.MoveTowards(it.K, i == sel ? 1 : 0, dt * 6f); float k = Mathf.SmoothStep(0, 1, it.K);
+                it.Glow.color = new Color(MenuOrange.r, MenuOrange.g, MenuOrange.b, 0.4f * k);
+                it.Bar.color = new Color(MenuOrange.r, MenuOrange.g, MenuOrange.b, k);
+                it.Label.color = Color.Lerp(new Color(1, 1, 1, 0.8f), Color.white, k);
+                it.Icon.color = Color.Lerp(new Color(1, 1, 1, 0.75f), MenuOrange, k);
+                it.Label.rectTransform.anchoredPosition = new Vector2(84 + 12 * k, it.Sub ? 12 : 0);
+                it.Icon.rectTransform.anchoredPosition = new Vector2(46 + 12 * k, 0);
+                if (it.Sub) it.Sub.rectTransform.anchoredPosition = new Vector2(86 + 12 * k, -20);
+                var p = it.Holder.anchoredPosition; it.Holder.anchoredPosition = new Vector2(-70 * (1 - Tween.EaseOut(it.In)), p.y); it.G.alpha = it.In;
+            }
+            NovaTick();
+        }
+
+        /// <summary>The title comes in: the name fades in and grows a little, then the menu lines slide in one after the other.</summary>
+        IEnumerator PopIn()
+        {
+            var hg = titleHead ? titleHead.GetComponent<CanvasGroup>() : null;
+            foreach (var it in items) it.In = 0;
+            for (float t = 0; t < 1.6f; t += Time.unscaledDeltaTime)
+            {
+                float h = Mathf.Clamp01(t / 0.6f);
+                if (hg) hg.alpha = h;
+                if (titleHead) titleHead.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, Tween.EaseOut(h));
+                for (int i = 0; i < items.Count; i++) items[i].In = Mathf.Clamp01((t - 0.35f - i * 0.07f) / 0.35f);
+                yield return null;
+            }
+            if (hg) hg.alpha = 1; if (titleHead) titleHead.localScale = Vector3.one;
+            foreach (var it in items) it.In = 1;
+            popCo = null;
+        }
+        /// <summary>A saved game exists: CONTINUE goes on top (chosen first, with where you are under it), START MISSION becomes NEW GAME.</summary>
+        public void SetContinue(int mission, int stars, Action onContinue)
+        {
+            if (startItem != null) startItem.Label.text = "NEW GAME";
+            var c = AddItem("CONTINUE", "play", () => onContinue?.Invoke(), 0);
+            if (startItem != null) startItem.Icon.sprite = Icons.Get("plus");
+            c.Sub = UIX.Text(c.Holder, $"Saved game: MISSION {Mathf.Min(mission, Guide.Total)} OF {Guide.Total}  ·  {stars} stars", 17, new Color(1f, 0.78f, 0.45f), R.Bold, TextAlignmentOptions.MidlineLeft);
+            c.Sub.enableWordWrapping = false; c.Sub.enableAutoSizing = true; c.Sub.fontSizeMin = 11; c.Sub.fontSizeMax = 17;
+            c.Sub.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(86, -20), new Vector2(-100, 22));
+            c.Label.rectTransform.offsetMin = new Vector2(c.Label.rectTransform.offsetMin.x, 8); c.Label.fontSizeMax = 32;
+            LayoutMenu(); SelectItem(0, false);
+        }
+        public void TestSelect(int i) => SelectItem(i, false); // -titleshot only
+
+        // ---------------- the real NOVA on the title (a small studio far away, filmed into a picture) ----------------
+        const int NovaLayer = 29;
+        static readonly Vector3 NovaStudio = new Vector3(0, 3600, 0);
+        Camera novaCam; RenderTexture novaRT; Transform novaBody, novaEye; RawImage novaImg; Image novaJet; float novaBlink = 2f;
+        void BuildTitleNova(RectTransform picture)
+        {
+            try
+            {
+                var st = new GameObject("TitleNovaStudio"); st.transform.position = NovaStudio;
+                novaRT = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "TitleNova" };
+                var camGo = new GameObject("TitleNovaCam"); camGo.transform.SetParent(st.transform, false);
+                camGo.transform.localPosition = new Vector3(0, 0.02f, 3.4f); camGo.transform.localRotation = Quaternion.Euler(0, 180, 0);
+                novaCam = camGo.AddComponent<Camera>(); novaCam.cullingMask = 1 << NovaLayer; novaCam.clearFlags = CameraClearFlags.SolidColor; novaCam.backgroundColor = new Color(0, 0, 0, 0);
+                novaCam.fieldOfView = 21; novaCam.nearClipPlane = 0.5f; novaCam.farClipPlane = 8; novaCam.targetTexture = novaRT; novaCam.depth = -60; novaCam.allowHDR = false; novaCam.allowMSAA = true;
+                var cd = novaCam.GetUniversalAdditionalCameraData(); cd.renderPostProcessing = false; cd.renderShadows = false;
+                novaBody = new GameObject("NOVA").transform; novaBody.SetParent(st.transform, false);
+                Robot.Drone(novaBody, out _, out _, out _, out novaEye, out _);
+                foreach (var t in novaBody.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = NovaLayer;
+                foreach (var c in novaBody.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                // light like the picture: warm low sun from the left, a cool sky light from the right and behind
+                foreach (var (pos, inten, col) in new[] { (new Vector3(2.4f, 1.0f, 2.2f), 7f, new Color(1f, 0.82f, 0.6f)), (new Vector3(-2.2f, 1.4f, 1.2f), 4f, new Color(0.55f, 0.75f, 1f)), (new Vector3(0, 2.2f, -1.6f), 3f, new Color(0.7f, 0.85f, 1f)) })
+                {
+                    var l = new GameObject("NovaLight").AddComponent<Light>(); l.transform.SetParent(st.transform, false); l.transform.localPosition = pos;
+                    l.type = LightType.Point; l.range = 6f; l.intensity = inten; l.color = col; l.shadows = LightShadows.None; l.cullingMask = 1 << NovaLayer;
+                }
+                // her jets glow on the picture under her
+                novaJet = UIX.Img(picture, "NovaJet", new Color(0.45f, 0.9f, 1f, 0.5f), UISprites.Glow);
+                novaJet.rectTransform.Set(new Vector2(0.775f, 0.6f), new Vector2(0.775f, 0.6f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220, 80));
+                novaImg = new GameObject("NOVA").AddComponent<RawImage>(); novaImg.transform.SetParent(picture, false); novaImg.texture = novaRT; novaImg.raycastTarget = false;
+                novaImg.rectTransform.Set(new Vector2(0.775f, 0.665f), new Vector2(0.775f, 0.665f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(350, 350));
+            }
+            catch (Exception e) { Debug.LogWarning("[Title] no 3D NOVA: " + e.Message); }
+        }
+        void NovaTick()
+        {
+            if (!novaBody) return;
+            bool on = title.alpha > 0.01f; if (novaCam.enabled != on) novaCam.enabled = on; if (!on) return;
+            float t = Time.unscaledTime;
+            novaBody.localPosition = new Vector3(0, Mathf.Sin(t * 1.6f) * 0.05f, 0);
+            novaBody.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.9f) * 4f, 24f + Mathf.Sin(t * 0.5f) * 10f, Mathf.Sin(t * 1.1f) * 3f);
+            novaImg.rectTransform.anchoredPosition = new Vector2(0, Mathf.Sin(t * 1.6f) * 6f);
+            if (novaJet) { var c = novaJet.color; c.a = 0.38f + 0.12f * Mathf.PerlinNoise(t * 6f, 0.3f); novaJet.color = c; novaJet.rectTransform.anchoredPosition = new Vector2(0, Mathf.Sin(t * 1.6f) * 6f); }
+            novaBlink -= Time.unscaledDeltaTime; // she blinks now and then
+            if (novaEye) { float s = novaBlink < 0.12f ? 0.15f : 1f; novaEye.localScale = new Vector3(0.2f, 0.09f * s, 0.04f); if (novaBlink < 0) novaBlink = UnityEngine.Random.Range(2f, 4.5f); }
         }
         static Button TitleBtn(RectTransform holder, string label, Action a, float w, float h, Color fill, Color accent, float font, string icon = null)
         {
@@ -446,34 +646,6 @@ namespace MissionMars
                 ic.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 0), new Vector2(h * 0.46f, h * 0.46f));
             }
             return b;
-        }
-        /// <summary>The title springs in: the big name first, then the buttons pop up one after the other.</summary>
-        IEnumerator PopIn()
-        {
-            foreach (var h in pops) if (h) h.localScale = Vector3.zero;
-            if (titleHead) titleHead.localScale = Vector3.one * 0.6f;
-            for (float t = 0; t < 2f; t += Time.unscaledDeltaTime)
-            {
-                if (titleHead) titleHead.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1f, Tween.Back(t / 0.55f));
-                for (int i = 0; i < pops.Count; i++) if (pops[i]) { float k = (t - 0.3f - i * 0.07f) / 0.32f; pops[i].localScale = Vector3.one * (k <= 0 ? 0 : Tween.Back(k)); }
-                yield return null;
-            }
-            if (titleHead) titleHead.localScale = Vector3.one;
-            foreach (var h in pops) if (h) h.localScale = Vector3.one;
-            popCo = null;
-        }
-        /// <summary>A saved game exists: CONTINUE (big) and NEW GAME (next to it), plus a line about the save.</summary>
-        public void SetContinue(int mission, int stars, Action onContinue)
-        {
-            // CONTINUE (green, left) and NEW GAME (orange, right) share the top row
-            const float W = 700, G = 12; float half = (W - G) / 2;
-            startHolder.anchoredPosition = new Vector2((half + G) / 2, 0); startHolder.sizeDelta = new Vector2(half, 80);
-            var st = startBtn.GetComponentInChildren<TextMeshProUGUI>(); if (st) st.text = "NEW GAME";
-            var ch = PopHolder(titlePanel, new Vector2(-(half + G) / 2, 0), new Vector2(half, 80));
-            pops.Remove(ch); pops.Insert(0, ch);
-            TitleBtn(ch, "CONTINUE", () => onContinue?.Invoke(), half, 80, new Color(0.12f, 0.55f, 0.28f, 0.97f), HC.Green, 32, "play");
-            var note = UIX.Text(titleHead, $"Saved game: MISSION {Mathf.Min(mission, Guide.Total)} OF {Guide.Total}  ·  {stars} stars", 19, HC.Green, R.Bold, TextAlignmentOptions.Center);
-            note.rectTransform.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(900, 28));
         }
         public bool PauseOpen => pause.blocksRaycasts;
 
@@ -513,16 +685,6 @@ namespace MissionMars
         {
             Show(data, false);
             if (!Game.InMenu && !dataFromPause && !PauseOpen) UIState.Pop();
-        }
-
-        void PlaceHello()
-        {
-            var sp = SpaceSet.I;
-            if (!bubble || !title || title.alpha <= 0 || !sp || !sp.Astronaut || !sp.Astronaut.gameObject.activeInHierarchy || !sp.Cam) return;
-            var scr = sp.Cam.WorldToScreenPoint(sp.AstroTop);
-            if (scr.z <= 0) return;
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)title.transform, scr, null, out var lp))
-                bubble.anchoredPosition = lp + new Vector2(0, 26);
         }
 
         // ---------------- the quick pause: the window lost focus (or ESC in a film / while NOVA talks) ----------------
@@ -683,7 +845,7 @@ namespace MissionMars
         public void TourContinue() { pzContinue = true; }
         void LateUpdate()
         {
-            PlaceHello();
+            TitleTick();
             if (!puzzle.blocksRaycasts) return;
             for (int i = 0; i < 4; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i)) PzChoose(i);
             if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) && pzNext.gameObject.activeSelf) pzContinue = true;
@@ -699,5 +861,16 @@ namespace MissionMars
         {
             foreach (var g in new[] { title, pause, puzzle, data, ending, controls, settings }) { g.alpha = 0; g.blocksRaycasts = false; g.interactable = false; g.gameObject.SetActive(false); }
         }
+    }
+}
+
+namespace MissionMars
+{
+    /// <summary>Tells when the mouse comes onto (and leaves) a menu line or a corner button.</summary>
+    public class UIHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public Action Enter, Exit;
+        public void OnPointerEnter(PointerEventData e) => Enter?.Invoke();
+        public void OnPointerExit(PointerEventData e) => Exit?.Invoke();
     }
 }

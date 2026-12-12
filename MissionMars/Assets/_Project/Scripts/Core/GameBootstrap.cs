@@ -1523,15 +1523,12 @@ namespace MissionMars
             yield return new WaitForSeconds(6f);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(file);
-            yield return new WaitForSeconds(0.23f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_b.png")); // a moment later: the waving hand has moved 
-            yield return new WaitForSeconds(0.3f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_c.png"));
-            yield return new WaitForSeconds(0.3f); ScreenCapture.CaptureScreenshot(file.Replace(".png", "_d.png"));
-            foreach (var tw in new[] { 160f, 180f, 200f })
-                foreach (var pi in new[] { -30f, 0f, 30f })
-                {   // the palm test: which wrist turn and tilt shows the palm best to the player?
-                    AstroRig.WaveHandTwist = tw; AstroRig.WaveHandPitch = pi; yield return new WaitForSeconds(0.4f); yield return new WaitForEndOfFrame();
-                    ScreenCapture.CaptureScreenshot(file.Replace(".png", "_tw" + (int)tw + "_p" + (int)pi + ".png"));
-                }
+            // the orange line on another menu item, then the same screen in Russian
+            yield return new WaitForSeconds(0.5f); Screens.I.TestSelect(2); yield return new WaitForSeconds(0.8f); yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(file.Replace(".png", "_b.png"));
+            Loc.Set(true); yield return new WaitForSeconds(1.5f); yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(file.Replace(".png", "_ru.png"));
+            Loc.Set(false);
             yield return new WaitForSeconds(1f);
             Application.Quit();
         }
