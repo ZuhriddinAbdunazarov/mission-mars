@@ -14,7 +14,7 @@
 :root{color-scheme:light;--o:#f97316;--o2:#c2410c;--o3:#9a3412;--cy:#22d3ee;--dk:#1a0f0b;--dk2:#24150f;--paper:#fff8f3;--ink:#22150f;--soft:#6f5d55;--card:#ffffff;--line:#f1dfd4}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
-@media(min-width:1100px){html{zoom:1.2}} /* on computer screens everything is 20% bigger (the look the team chose) */
+@media(min-width:1100px){html{zoom:1.2}.info .box{max-height:calc(100vh / 1.2 - 90px)}} /* on computer screens everything is 20% bigger (the look the team chose) */
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
 a{color:inherit}
@@ -114,6 +114,44 @@ footer svg{width:16px;height:16px}
 .keys .box{background:var(--card);color:var(--ink);border-radius:22px;padding:26px;max-width:540px;width:100%}
 .keys ul{list-style:none;padding:0;margin:14px 0 20px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
 kbd{display:inline-block;min-width:34px;text-align:center;background:var(--o2);color:#fff;border-radius:8px;padding:2px 8px;font:800 14px Nunito;margin-right:8px}
+.info{position:fixed;inset:0;background:rgba(14,7,4,.62);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;z-index:60}
+.info.open{display:flex}
+.info .box{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:26px;padding:22px;max-width:960px;width:100%;max-height:calc(100vh - 90px);overflow:auto;min-width:0;color:#f4ece7;border:1.5px solid transparent;border-radius:24px;background:linear-gradient(#1c1310,#1c1310) padding-box,linear-gradient(135deg,#22d3ee 0%,#3b8796 40%,#f97316 100%) border-box;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 40px rgba(34,211,238,.12)}
+.info .pic{position:relative;border-radius:18px;overflow:hidden;min-height:300px;background:radial-gradient(ellipse at 50% 55%,#16404a 0%,#0e2026 75%);display:grid;place-items:center}
+.info .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.info .pic svg{width:70%;max-width:260px;height:auto;color:var(--cy)}
+.info .cap{position:absolute;left:12px;right:12px;bottom:12px;width:max-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:rgba(20,12,8,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);font-size:13px;color:#f1e6de}
+.info .cap::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--cy)}
+.info .txt{display:flex;flex-direction:column;gap:12px;padding:6px 8px 4px 0;min-width:0}
+.info .tag{align-self:flex-start;background:var(--cy);color:#05262c;font-weight:800;font-size:13px;letter-spacing:.04em;border-radius:99px;padding:4px 14px}
+.info h3{font:800 clamp(30px,4vw,42px)/1.05 "Baloo 2",Nunito,sans-serif;margin:0;letter-spacing:.01em}
+.info .sub{margin:-6px 0 0;color:#cbb9ae;font-size:17px}
+.info .lead{margin:0;color:#efe4dc;font-size:16px}
+.info .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.info .st{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 6px 9px;text-align:center}
+.info .st svg{width:24px;height:24px;color:#e8dcd4;display:block;margin:0 auto 4px}
+.info .st b{display:block;font:800 clamp(20px,2.4vw,26px)/1.1 "Baloo 2",Nunito,sans-serif;color:#fff;white-space:nowrap}
+.info .st span{display:block;font-size:12.5px;color:#bfaea3;line-height:1.25;margin-top:2px}
+.info .tip{display:flex;gap:12px;align-items:center;border-radius:14px;padding:10px 14px;font-size:14.5px;line-height:1.35}
+.info .tip svg{flex:none;width:34px;height:34px;padding:6px;border-radius:50%}
+.info .tip b{display:block;font-size:15px;color:#fff}
+.info .dyk{background:rgba(34,211,238,.06);border:1.5px solid transparent;background:linear-gradient(#211915,#211915) padding-box,linear-gradient(90deg,#f97316,#22d3ee) border-box;color:#e8dcd4}
+.info .dyk svg{color:#fbbf24;background:rgba(251,191,36,.12)}
+.info .ing{background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.45);color:#efe1d7}
+.info .ing svg{color:#fb923c;background:rgba(249,115,22,.14)}
+.info .ing em{font-style:normal;font-weight:800;color:#fb923c}
+.info .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.info .row .go{flex:1 1 180px;justify-content:center;font-size:19px;min-height:52px}
+.info .nasa{white-space:nowrap;flex:1 1 180px;display:inline-flex;align-items:center;justify-content:center;min-height:50px;border:1.5px solid rgba(255,255,255,.4);border-radius:14px;color:#fff;font-weight:800;text-decoration:none;font-size:15px;padding:0 14px}
+.info .nasa:hover{border-color:var(--cy);color:var(--cy)}
+.info .x{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:600 22px/1 Nunito,sans-serif;cursor:pointer;z-index:3}
+.info .x:hover{border-color:var(--cy)}
+.info .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;border-bottom:1px solid rgba(255,255,255,.15)}
+.info .tabs button{display:flex;align-items:center;gap:8px;background:none;border:0;border-bottom:3px solid transparent;color:#cdbdb3;font:700 15px Nunito,sans-serif;padding:6px 12px 8px;cursor:pointer}
+.info .tabs button::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6}
+.info .tabs button.on{color:var(--cy);border-bottom-color:var(--cy)}
+.info .tabs button.on::before{opacity:1}
+@media(max-width:760px){.info{justify-content:flex-start}.info .box{grid-template-columns:1fr;gap:14px;padding:14px;max-height:calc(100vh - 80px)}.info .pic{min-height:200px;aspect-ratio:16/9}.info .txt{padding:0}.info .stats{gap:6px}.info .row>*{flex-basis:100%}}
 @media(max-width:820px){.book .wrap{grid-template-columns:1fr}.hero::before{background:linear-gradient(180deg,rgba(22,10,5,.6),rgba(22,10,5,.92))}.hud{width:44px;height:44px}.links a span{display:none}.keys ul{grid-template-columns:1fr}}
 @media(max-width:560px){.links{display:none}nav .btn.go{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn.go{transition:none}}
@@ -177,13 +215,13 @@ kbd{display:inline-block;min-width:34px;text-align:center;background:var(--o2);c
   </div>
   <div class="data">
     <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="118" cy="28" r="13" stroke="#fbbf24"/><path d="M118 8v6M118 42v6M98 28h6M132 28h6M104 14l4 4M128 38l4 4M104 42l4-4M128 18l4-4" stroke="#fbbf24"/><rect x="58" y="52" width="22" height="16" rx="3" transform="rotate(-25 69 60)"/><path d="M40 78l20-12M80 52l20-12"/><rect x="18" y="74" width="30" height="16" transform="rotate(-25 33 82)"/><rect x="92" y="30" width="30" height="16" transform="rotate(-25 107 38)" opacity=".0"/><path d="M14 52h22M20 46h10" stroke="#f97316"/></svg></div>
-      <div class="b"><span class="pill cy">SPACE WEATHER</span><h3>NASA DONKI</h3><p>The solar storm is a real flare measured by NASA.</p><a href="https://kauai.ccmc.gsfc.nasa.gov/DONKI/" target="_blank" rel="noopener">See NASA DONKI →</a></div></div>
+      <div class="b"><span class="pill cy">SPACE WEATHER</span><h3>NASA DONKI</h3><p>The solar storm is a real flare measured by NASA.</p><a href="https://kauai.ccmc.gsfc.nasa.gov/DONKI/" target="_blank" rel="noopener" data-info="donki">See NASA DONKI →</a></div></div>
     <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M45 35l30-15 30 15v38l-30 15-30-15z"/><path d="M45 35l30 15 30-15M75 50v38"/><path d="M57 58h10M57 66h10M83 58h10"/><path d="M108 28h16" /><text x="112" y="24" fill="currentColor" stroke="none" font-size="11" font-family="Nunito">O₂</text><path d="M20 60h22M20 68h14" opacity=".6"/></svg></div>
-      <div class="b"><span class="pill cy">AIR</span><h3>MOXIE</h3><p>Perseverance's MOXIE made oxygen from Mars air. So does your machine.</p><a href="https://science.nasa.gov/mission/mars-2020-perseverance/" target="_blank" rel="noopener">See MOXIE →</a></div></div>
+      <div class="b"><span class="pill cy">AIR</span><h3>MOXIE</h3><p>Perseverance's MOXIE made oxygen from Mars air. So does your machine.</p><a href="https://science.nasa.gov/mission/mars-2020-perseverance/" target="_blank" rel="noopener" data-info="moxie">See MOXIE →</a></div></div>
     <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M75 16L30 70h90z" fill="rgba(34,211,238,.12)"/><path d="M75 16v54M52 43h46" opacity=".6"/><path d="M10 78c20-6 40 6 65 0s45-6 65 0" /><path d="M10 92c20-6 40 6 65 0s45-6 65 0" stroke="#bfefff" opacity=".7"/><rect x="66" y="8" width="18" height="10" rx="2"/></svg></div>
-      <div class="b"><span class="pill cy">WATER</span><h3>Ice under the ground</h3><p>NASA radar found ice sheets under Mars. You drill it and melt it.</p><a href="https://science.nasa.gov/mission/mars-reconnaissance-orbiter/" target="_blank" rel="noopener">See Mars ice radar →</a></div></div>
+      <div class="b"><span class="pill cy">WATER</span><h3>Ice under the ground</h3><p>NASA radar found ice sheets under Mars. You drill it and melt it.</p><a href="https://science.nasa.gov/mission/mars-reconnaissance-orbiter/" target="_blank" rel="noopener" data-info="ice">See Mars ice radar →</a></div></div>
     <div class="d"><div class="art"><svg viewBox="0 0 150 110" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="80" cy="58" r="34"/><path d="M58 78a28 28 0 0 1 44 0"/><path d="M80 58l14-16" stroke="#f97316" stroke-width="3"/><circle cx="80" cy="58" r="3" fill="currentColor"/><circle cx="28" cy="26" r="11" stroke="#fbbf24"/><path d="M28 26l-6-8h12zM28 26l9 5-6 6zM28 26l-9 5 6 6z" fill="#fbbf24" stroke="none"/><path d="M10 92l8-8 6 6 8-12 6 8" opacity=".7"/></svg></div>
-      <div class="b"><span class="pill cy">RADIATION</span><h3>Curiosity RAD</h3><p>Your radiation meter uses Curiosity's real measurements.</p><a href="https://science.nasa.gov/mission/msl-curiosity/" target="_blank" rel="noopener">See Curiosity RAD →</a></div></div>
+      <div class="b"><span class="pill cy">RADIATION</span><h3>Curiosity RAD</h3><p>Your radiation meter uses Curiosity's real measurements.</p><a href="https://science.nasa.gov/mission/msl-curiosity/" target="_blank" rel="noopener" data-info="rad">See Curiosity RAD →</a></div></div>
   </div>
 </div></section>
 
@@ -226,6 +264,24 @@ kbd{display:inline-block;min-width:34px;text-align:center;background:var(--o2);c
   <button class="btn go" type="button" id="keysClose" style="font-size:19px;min-height:52px">Got it!</button>
 </div></div>
 
+<div class="info" id="info" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="box">
+    <button class="x" type="button" id="infoX" aria-label="Close">×</button>
+    <div class="pic" id="infoPic"><span class="cap" id="infoCap"></span></div>
+    <div class="txt">
+      <span class="tag" id="infoTag"></span>
+      <h3 id="infoTitle"></h3>
+      <p class="sub" id="infoSub"></p>
+      <p class="lead" id="infoLead"></p>
+      <div class="stats" id="infoStats"></div>
+      <div class="tip dyk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><div><b>Did you know?</b><span id="infoDyk"></span></div></div>
+      <div class="tip ing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/><circle cx="18" cy="13.5" r="1" fill="currentColor"/></svg><div><em>In the game:</em> <span id="infoGame"></span></div></div>
+      <div class="row"><button class="btn go" type="button" id="infoClose">Got it!</button><a class="nasa" id="infoLink" target="_blank" rel="noopener">See it on NASA's website →</a></div>
+    </div>
+  </div>
+  <div class="tabs" id="infoTabs" role="tablist"></div>
+</div>
+
 <script>
 {
   // a saved game on this computer: the big button says CONTINUE
@@ -249,6 +305,71 @@ kbd{display:inline-block;min-width:34px;text-align:center;background:var(--o2);c
   document.getElementById('keysClose').onclick = () => open(false);
   k.onclick = e => { if (e.target === k) open(false); };
   addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  // the "Real NASA data" cards: each button opens a panel (photo on the left, facts on the right, tabs to the other cards)
+  const IC = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    mol: '<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="17" r="3"/><path d="M9.5 8.5l1.5 6M14.5 8.5l-1.5 6M10 7h4"/>',
+    check: '<path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    temp: '<path d="M14 14.5V5a2 2 0 0 0-4 0v9.5a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',
+    sat: '<path d="M8 8l8 8M5 11l6-6 3 3-6 6zM13 19l6-6 3 3-6 6z" transform="translate(-2 -2)"/><path d="M15 6a5 5 0 0 1 3 3"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    gauge: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/>',
+    rocket: '<path d="M12 2c3 2 5 6 4 11l-4 4-4-4c-1-5 1-9 4-11z"/><circle cx="12" cy="9" r="1.6"/><path d="M8 13l-3 2 1 4 3-2M16 13l3 2-1 4-3-2"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  };
+  const INFO = {
+    donki: { tab: 'Space weather', tag: 'SPACE WEATHER', title: 'NASA DONKI', sub: "NASA's diary of storms from the Sun", pic: 'img/data_donki.jpg', pos: '8% 50%',
+      cap: 'A solar flare blasting toward Mars (artist view)',
+      lead: 'Scientists at NASA write down every big blast from the Sun: solar flares, clouds of hot gas and the space storms they cause.',
+      stats: [['bolt', 'X9.0', 'biggest flare of 2024'], ['sun', '10×', 'stronger for each flare letter'], ['clock', '13 min', 'for flare light to reach Mars']],
+      dyk: 'Flares get letters: A, B, C, M and X. X flares are the strongest!',
+      game: 'the solar storm is a real flare from DONKI. When the alarm rings, run to the shelter!' },
+    moxie: { tab: 'Air', tag: 'AIR', title: 'MOXIE', sub: 'The machine that made oxygen on Mars', pic: 'img/data_moxie.jpg', pos: '50% 50%',
+      cap: 'NASA Perseverance rover · Jezero Crater, Mars (artist view)',
+      lead: "MOXIE was a machine inside NASA's Perseverance rover. It made oxygen out of the thin Mars air.",
+      stats: [['mol', '122 g', 'oxygen made'], ['check', '16', 'times it worked'], ['temp', '800 °C', 'how hot it got']],
+      dyk: 'Mars air is 95% carbon dioxide. People cannot breathe it.',
+      game: 'your oxygen machine works like MOXIE. Carry it into the shelter and switch it on.' },
+    ice: { tab: 'Water', tag: 'WATER', title: 'Ice under the ground', sub: "NASA's radar found buried ice sheets", pic: 'img/data_ice.jpg', pos: '58% 50%',
+      cap: 'Mars Reconnaissance Orbiter over buried ice (artist view)',
+      lead: "NASA's Mars Reconnaissance Orbiter has flown around Mars since 2006. Its radar looks under the ground, and it found thick sheets of ice.",
+      stats: [['sat', '2006', 'orbiting Mars since'], ['layers', '100 m', 'thick ice cliffs (up to)'], ['flag', '2008', 'Phoenix lander touched ice']],
+      dyk: "One buried ice sheet holds about as much water as Lake Superior, one of Earth's biggest lakes!",
+      game: 'you drill ice with the hand drill and the auto drill, then melt it into water.' },
+    rad: { tab: 'Radiation', tag: 'RADIATION', title: 'Curiosity RAD', sub: 'A radiation meter on the Curiosity rover', pic: 'img/data_rad.jpg', pos: '50% 50%',
+      cap: 'NASA Curiosity rover · Gale Crater, Mars',
+      lead: 'RAD measures the invisible radiation on Mars. It has worked since Curiosity landed in Gale Crater in 2012.',
+      stats: [['gauge', '0.7 mSv', 'each day on Mars'], ['rocket', '1.8 mSv', 'each day in space'], ['cal', '2012', 'measuring since']],
+      dyk: 'One day on Mars gives about as much radiation as 3 months on Earth.',
+      game: "your radiation meter uses Curiosity's numbers. In a solar storm, hide in the shelter under the soil hill!" },
+  };
+  const inf = document.getElementById('info'), $ = id => document.getElementById(id), box = inf.querySelector('.box');
+  const show = o => { inf.classList.toggle('open', o); document.body.style.overflow = o ? 'hidden' : ''; if (o) { box.scrollTop = 0; $('infoClose').focus({ preventScroll: true }); } };
+  const links = {}; document.querySelectorAll('a[data-info]').forEach(a => links[a.dataset.info] = a);
+  const svg = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>';
+  const tabs = $('infoTabs');
+  Object.keys(INFO).forEach(id => { if (!links[id]) return; const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.textContent = INFO[id].tab; b.dataset.id = id; b.onclick = () => fill(id); tabs.append(b); });
+  function fill(id) {
+    const d = INFO[id], a = links[id];
+    $('infoTag').textContent = d.tag; $('infoTitle').textContent = d.title; $('infoSub').textContent = d.sub; $('infoLead').textContent = d.lead;
+    $('infoDyk').textContent = ' ' + d.dyk; $('infoGame').textContent = d.game; $('infoCap').textContent = d.cap; $('infoLink').href = a.href;
+    $('infoStats').innerHTML = d.stats.map(s => '<div class="st">' + svg(s[0]) + '<b>' + s[1] + '</b><span>' + s[2] + '</span></div>').join('');
+    tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    // the photo (img/data_*.jpg); while it loads, or if it is missing, the card's own drawing, big
+    const pic = $('infoPic'); pic.querySelectorAll('img,svg').forEach(n => n.remove());
+    const art = a.closest('.d').querySelector('.art svg').cloneNode(true); pic.prepend(art);
+    const img = new Image(); img.alt = d.cap; img.style.objectPosition = d.pos; img.onload = () => { if (pic.contains(art)) { art.remove(); pic.prepend(img); } }; img.src = d.pic;
+    box.scrollTop = 0;
+  }
+  Object.entries(links).forEach(([id, a]) => a.addEventListener('click', e => { e.preventDefault(); fill(id); show(true); }));
+  $('infoClose').onclick = $('infoX').onclick = () => show(false);
+  inf.onclick = e => { if (e.target === inf) show(false); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+  // a link like index.html#info-moxie opens that panel straight away
+  const hm = location.hash.match(/^#info-(\w+)$/); if (hm) { const a = document.querySelector('a[data-info="' + hm[1] + '"]'); if (a) a.click(); }
 }
 </script>
 </body>
