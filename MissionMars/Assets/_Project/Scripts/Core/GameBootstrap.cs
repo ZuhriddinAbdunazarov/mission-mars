@@ -74,6 +74,8 @@ namespace MissionMars
             if (cshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(CaveShot(cshot)); }
             string oshot = Arg("-orbitshot");
             if (oshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(OrbitShot(oshot)); }
+            string skshot = Arg("-sheetshot");
+            if (skshot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(SheetShot(skshot)); }
             string ushot = Arg("-uishot");
             if (ushot != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(UiShot(ushot)); }
             string shshot = Arg("-sheltershot");
@@ -110,6 +112,15 @@ namespace MissionMars
             if (shots2 != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(Tour2(shots2)); }
             string shots = Arg("-shots");
             if (shots != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(Tour(shots)); }
+            string rtest2 = Arg("-rockettest");
+            if (rtest2 != null)
+            {   // mission 6 (Dec 2026: no part hunt): go to the pad crane, answer, the parts fly in. Pictures, then quits.
+                Application.runInBackground = true; Directory.CreateDirectory(rtest2);
+                Guide.AutoClose = true; Quiz.AutoAnswer = true; AtlasCard.SkipForTests = true; NovaTalk.AutoNext = true;
+                SaveGame.Write(new SaveData { cp = 6, sol = 30, startDate = System.DateTime.UtcNow.ToString("yyyy-MM-dd"), stars = 14, done = new[] { "storm", "power", "code", "moxie", "water", "ice" }, o2 = 90, health = 95 });
+                Story.AutoContinue = true;
+                StartCoroutine(RocketTest(rtest2));
+            }
             string etest = Arg("-exptest");
             if (etest != null)
             {   // the two science trips (missions 7 and 8), played by themselves, with pictures
@@ -708,6 +719,68 @@ namespace MissionMars
                 PlayerController.FakeOrbitYaw = 180; PlayerController.FakeOrbitPitch = 65f; yield return Shot(dir, s.name + "_high", 0.6f);
                 PlayerController.FakeOrbit = false; yield return Shot(dir, s.name + "_back", 0.8f);
             }
+            Application.Quit();
+        }
+
+        /// <summary>Pictures of every screen made from the team's UI design sheet (Dec 12), then quits. Add -ru for Russian.</summary>
+        IEnumerator SheetShot(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            NovaTalk.AutoNext = true; HudTour.AutoNext = true; NovaTalk.AutoNextDelay = 0.2f;
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic || NovaTalk.Open || HudTour.Running) && t < 150) { t += Time.unscaledDeltaTime; yield return null; } }
+            yield return new WaitForSecondsRealtime(2f);
+            if (Arg("-ru") != null) Loc.Set(true);
+            var sc = Screens.I;
+            sc.TogglePause(true); yield return Shot(dir, "pause", 1.2f);
+            sc.OpenSettings(); yield return Shot(dir, "settings", 1.2f); sc.SendMessage("TestHideSettings");
+            sc.ShowControls(true); yield return Shot(dir, "controls", 1.2f); sc.ShowControls(false);
+            sc.OpenData(true); yield return Shot(dir, "data", 2f); sc.SendMessage("CloseData");
+            sc.TogglePause(false); yield return new WaitForSecondsRealtime(0.5f);
+            StartCoroutine(sc.ShowInfo("MOXIE", "air", HC.Cyan, "MOXIE breathes in the thin Mars air (it is mostly carbon dioxide).\nIt heats the gas to 800 °C inside a ceramic cell.\nOut comes OXYGEN: air for astronauts to breathe!", "Chapter 3 · Air on Mars"));
+            yield return Shot(dir, "info", 1.4f); sc.SendMessage("CloseInfoForTour"); yield return new WaitForSecondsRealtime(0.8f);
+            var pz = new Puzzle("Which machine makes OXYGEN from Mars air?", new[] { "MOXIE", "The fuel tank", "The radio", "The parachute" }, 0, "It is in the book!", "MOXIE turns Mars air into oxygen.");
+            StartCoroutine(sc.RunQuiz("MOXIE", pz, null, "MACHINE CALIBRATION  ·  ANSWER TO SWITCH ON"));
+            yield return Shot(dir, "quiz", 1.2f); sc.TourAnswer(); yield return Shot(dir, "quiz_right", 0.8f); sc.TourContinue(); yield return new WaitForSecondsRealtime(0.8f);
+            yield return Shot(dir, "hud", 1f);
+            NovaTalk.AutoNext = false; StartCoroutine(NovaTalk.Explain("THE LAUNCH WINDOW", "Earth and Mars meet every 26 months. Let's go!", "Second page."));
+            yield return Shot(dir, "nova", 2.5f); NovaTalk.AutoNext = true; yield return new WaitForSecondsRealtime(2.5f);
+            AstroPass.Award("sheet_test", "TEST", 6); yield return Shot(dir, "rankup", 4.2f); yield return new WaitForSecondsRealtime(4f);
+            StartCoroutine(Keypad.Ask()); yield return new WaitForSecondsRealtime(1f);
+            var kp = FindObjectOfType<Keypad>(); if (kp) { kp.SendMessage("Press", "1"); kp.SendMessage("Press", "1"); }
+            yield return Shot(dir, "keypad", 0.6f);
+            for (int tries = 0; tries < 4 && kp; tries++) { foreach (var k in new[] { "C", "1", "1", "2", "2" }) kp.SendMessage("Press", k); yield return new WaitForSecondsRealtime(1f); Debug.Log("SHEETSHOT keypad try " + tries); }
+            yield return new WaitForSecondsRealtime(2f);
+            if (TowerScreen.I)
+            {   // the big LAUNCH WINDOW screen with the planet map, and its NAVIGATION post
+                var scr = TowerScreen.I.transform.parent; var fw = Vector3.ProjectOnPlane(scr.forward, Vector3.up).normalized;
+                var p = scr.position - fw * 14f; Game.Player.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); yield return null; Game.Player.LookAt(scr.position);
+                yield return Shot(dir, "tower", 2.5f);
+                var post = GameObject.Find("NavPost");
+                if (post) { var q = post.transform.position - fw * 2.2f; Game.Player.Teleport(MarsWorld.G(q.x, q.z, 0.1f), 0); yield return null; Game.Player.LookAt(post.transform.position + Vector3.up * 1.1f); yield return Shot(dir, "towerpost", 1.5f); }
+            }
+            Computers.I.OpenPower(); yield return Shot(dir, "power", 2f); Computers.I.SendMessage("Close"); yield return new WaitForSecondsRealtime(1f);
+            CardView.AutoAnswer = true; CardView.Open(0); yield return Shot(dir, "card", 2.6f); yield return new WaitForSecondsRealtime(6f);
+            sc.ShowEnding("You survived 41 sols on Mars and flew home.\nRadiation dose: 212 mSv of the 600 mSv NASA limit  ·  Launch windows missed: 0\nPuzzles solved first try: 7 / 8", "8 / 8", "27", "COMMANDER");
+            yield return Shot(dir, "ending", 1.5f);
+            Application.Quit();
+        }
+
+        IEnumerator RocketTest(string dir)
+        {
+            { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic || MarsWorld.Parts == null || !MarsWorld.Rocket) && t < 200) { t += Time.unscaledDeltaTime; yield return null; } }
+            { float t = 0; while (!System.Array.Exists(MarsWorld.Parts, p => p.Loaded) && t < 150) { t += Time.unscaledDeltaTime; yield return null; } } // the mission has begun
+            yield return new WaitForSeconds(3f);
+            var rp = MarsWorld.Rocket.position; var at = MarsWorld.G(rp.x + 12f, rp.z + 12f, 0.1f);
+            Game.Player.Teleport(at, 0); yield return null; Game.Player.LookAt(rp + Vector3.up * 3f);
+            yield return Shot(dir, "rocket_before", 2f);
+            Debug.Log("ROCKETTEST parts loaded: " + System.Array.FindAll(MarsWorld.Parts, p => p.Loaded).Length + " installed: " + System.Array.FindAll(MarsWorld.Parts, p => p.Installed).Length);
+            Game.Story.StartCoroutine("InstallParts");
+            yield return Shot(dir, "rocket_quiz", 1.5f);
+            for (float t = 0; t < 120 && System.Array.Exists(MarsWorld.Parts, p => !p.Installed); t += 3f) { yield return new WaitForSeconds(3f); }
+            yield return Shot(dir, "rocket_after", 4f);
+            Debug.Log("ROCKETTEST done, installed: " + System.Array.FindAll(MarsWorld.Parts, p => p.Installed).Length + " / " + MarsWorld.Parts.Length);
+            yield return new WaitForSeconds(6f);
+            yield return Shot(dir, "rocket_next", 1f);
             Application.Quit();
         }
 

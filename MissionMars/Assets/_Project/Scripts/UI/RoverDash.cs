@@ -29,16 +29,17 @@ namespace MissionMars
             var right = new Vector2(1, 0);
             meter = UIX.Img(safeArea, "RoverBattery", Glass, UISprites.Round);
             meter.rectTransform.At(right, new Vector2(-52, 64), new Vector2(430, 128));
+            meter.color = SK.Navy; meter.pixelsPerUnitMultiplier = 1.3f; SK.Edge(meter.transform).pixelsPerUnitMultiplier = 1.3f; // (design sheet)
             bolt = UIX.Img(meter.transform, "Bolt", HC.Green, Icons.Get("power"));
             bolt.rectTransform.At(Vector2.zero, new Vector2(23, 63), new Vector2(38, 44));
-            var title = meterTitle = UIX.Text(meter.transform, "BATTERY", 26, Color.white, R.Bold, TextAlignmentOptions.MidlineLeft);
+            var title = meterTitle = UIX.Text(meter.transform, "BATTERY", 26, SK.Cyan, R.Bold, TextAlignmentOptions.MidlineLeft); title.characterSpacing = 4;
             title.rectTransform.At(Vector2.zero, new Vector2(76, 64), new Vector2(200, 44));
             title.enableWordWrapping = false; title.enableAutoSizing = true; title.fontSizeMin = 15; title.fontSizeMax = 26;
             percent = UIX.Text(meter.transform, "", 46, Color.white, R.Bold, TextAlignmentOptions.MidlineRight);
             percent.rectTransform.At(right, new Vector2(-24, 56), new Vector2(140, 56));
-            var track = UIX.Img(meter.transform, "Track", new Color(.39f, .40f, .40f), UISprites.Round);
+            var track = UIX.Img(meter.transform, "Track", SK.SwitchOff, UISprites.Round); track.pixelsPerUnitMultiplier = 22f / 12f;
             track.rectTransform.At(Vector2.zero, new Vector2(24, 22), new Vector2(382, 24));
-            fill = UIX.Img(track.transform, "Charge", HC.Green, UISprites.Round);
+            fill = UIX.Img(track.transform, "Charge", HC.Green, UISprites.Round); fill.pixelsPerUnitMultiplier = 22f / 12f;
             fill.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
             meter.gameObject.SetActive(false);
         }

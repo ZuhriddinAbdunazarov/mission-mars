@@ -118,14 +118,14 @@ namespace MissionMars
             g.AddComponent<GraphicRaycaster>();
             var root = (RectTransform)g.transform;
             var grp = g.AddComponent<CanvasGroup>(); grp.alpha = 0;
-            var box = UIX.Img(root, "Box", new Color(0.035f, 0.06f, 0.13f, 0.93f), UISprites.Round, true);
+            var box = UIX.Img(root, "Box", SK.Navy, UISprites.Round, true); // (design sheet) navy glass, glowing cyan-to-orange edge, an orange name tab and NEXT
             var brt = box.rectTransform; brt.Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-150, 70), new Vector2(1180, 240));
             if (GuideBox.HasValue) brt.sizeDelta = new Vector2(960, 230); // the tour: a narrower box, it moves out of the way of what NOVA shows
-            var glow = UIX.Img(brt, "Glow", new Color(0.3f, 0.85f, 1f, 0.22f), UISprites.Glow); glow.rectTransform.Fill(-40); glow.transform.SetAsFirstSibling();
-            var edge = UIX.Img(brt, "Edge", new Color(0.35f, 0.9f, 1f, 0.95f), UISprites.RoundOutline); edge.rectTransform.Fill();
+            var glow = UIX.Img(brt, "Glow", new Color(0.3f, 0.85f, 1f, 0.07f), UISprites.Glow); glow.rectTransform.Fill(-40); glow.transform.SetAsFirstSibling();
+            var edge = SK.Edge(brt);
             // the name tab on top of the box
-            var tab = UIX.Img(brt, "Tab", new Color(0.03f, 0.08f, 0.16f, 1f), UISprites.Round); tab.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(26, -6), new Vector2(190, 54));
-            var tabEdge = UIX.Img(tab.transform, "Edge", new Color(0.35f, 0.9f, 1f, 0.95f), UISprites.RoundOutline); tabEdge.rectTransform.Fill();
+            var tab = UIX.Img(brt, "Tab", Color.white, UISprites.Round); { var tg = tab.gameObject.AddComponent<UIGradient>(); tg.A = new Color32(255, 143, 71, 255); tg.B = new Color32(255, 106, 26, 255); tg.Angle = -90; } tab.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0), new Vector2(26, -6), new Vector2(190, 54));
+            var tabEdge = UIX.Img(tab.transform, "Edge", new Color32(255, 176, 124, 255), UISprites.RoundOutline); tabEdge.rectTransform.Fill();
             var name = UIX.Text(tab.transform, "NOVA", 32, Color.white, R.Bold, TextAlignmentOptions.Center); name.rectTransform.Fill(); name.characterSpacing = 6;
             TextMeshProUGUI topicTxt = null;
             if (!string.IsNullOrEmpty(topic))
@@ -137,11 +137,11 @@ namespace MissionMars
             text.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(44, -48), new Vector2(-300, -76));
             text.enableAutoSizing = true; text.fontSizeMin = 22; text.fontSizeMax = 36;
             // NEXT button
-            var nb = UIX.Img(brt, "Next", new Color(0.04f, 0.1f, 0.18f, 1f), UISprites.Round);
+            var nb = UIX.Img(brt, "Next", Color.white, UISprites.Round); { var ng = nb.gameObject.AddComponent<UIGradient>(); ng.A = new Color32(255, 143, 71, 255); ng.B = new Color32(255, 106, 26, 255); ng.Angle = -90; }
             nb.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-26, 24), new Vector2(210, 64));
-            var nbEdge = UIX.Img(nb.transform, "Edge", new Color(0.35f, 0.9f, 1f, 1f), UISprites.RoundOutline); nbEdge.rectTransform.Fill();
+            var nbEdge = UIX.Img(nb.transform, "Edge", new Color32(255, 176, 124, 255), UISprites.RoundOutline); nbEdge.rectTransform.Fill();
             var nbTxt = UIX.Text(nb.transform, Loc.T("NEXT"), 30, Color.white, R.Bold, TextAlignmentOptions.Center); nbTxt.rectTransform.Fill(); nbTxt.characterSpacing = 4;
-            var dots = UIX.Text(brt, "", 22, new Color(0.6f, 0.8f, 0.95f), R.Bold, TextAlignmentOptions.Right);
+            var dots = UIX.Text(brt, "", 22, SK.Muted, R.Bold, TextAlignmentOptions.Right);
             dots.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-250, 36), new Vector2(200, 40));
             if (GuideBox.HasValue) dots.rectTransform.anchoredPosition = new Vector2(-26, 98); // the tour's narrow box: the page count goes above NEXT
             var hint = UIX.Text(root, Loc.T("E / ENTER / CLICK"), 17, new Color(0.7f, 0.85f, 1f, 0.7f), R.Bold, TextAlignmentOptions.Center);
@@ -328,7 +328,7 @@ namespace MissionMars
                     if (AutoNext && shown > AutoNextDelay) press = true;
                     if (film && text.maxVisibleCharacters >= n && shown > Mathf.Max(2.4f, n / 18f + 1.2f)) press = true; // a film goes on by itself
                     if (press && shown > 0.3f && text.maxVisibleCharacters >= n) { Debug.Log($"[NovaTalk] next after {shown:F1}s (auto {AutoNext}, key/click {Input.anyKeyDown})"); break; }
-                    nbEdge.color = text.maxVisibleCharacters >= n ? Color.Lerp(new Color(0.35f, 0.9f, 1f), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f)) : new Color(0.35f, 0.9f, 1f, 0.6f);
+                    nbEdge.color = text.maxVisibleCharacters >= n ? Color.Lerp(new Color32(255, 176, 124, 255), Color.white, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f)) : new Color32(255, 176, 124, 150);
                     Animate(dt, 1);
                     if (GuideBox.HasValue) { brt.anchoredPosition = Vector2.Lerp(brt.anchoredPosition, GuideBox.Value, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 6f)); hint.rectTransform.anchoredPosition = brt.anchoredPosition + new Vector2(0, -40); }
                     yield return null;

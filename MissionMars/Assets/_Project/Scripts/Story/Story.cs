@@ -43,7 +43,7 @@ namespace MissionMars
         public static bool QuickStart;
         public static bool AutoContinue; // test mode: pick CONTINUE by itself
 
-        public void Init(Camera cine, Screens s) { cineCam = cine; screens = s; Game.Story = this; }
+        public void Init(Camera cine, Screens s) { cineCam = cine; screens = s; Game.Story = this; FilmLook.On(cine); } // films: the mouse looks around too
 
         public string ClockText()
         {
@@ -656,7 +656,7 @@ namespace MissionMars
             // small sign over the shelter door
             if (MarsWorld.TimerText) MarsWorld.TimerText.text = DaysLeft > 0 ? $"EARTH WINDOW IN <color=#7FFF9F>{DaysLeft}</color> DAYS" : "<color=#7FFF9F>LAUNCH WINDOW OPEN</color>";
             // the BIG screen on the rocket tower (updated 4 times a second)
-            if (MarsWorld.TowerText && Time.time > towerT)
+            if ((MarsWorld.TowerText || TowerScreen.I) && Time.time > towerT)
             {
                 towerT = Time.time + 0.25f;
                 int days; System.DateTime when;
@@ -666,7 +666,8 @@ namespace MissionMars
                     if (previewWindow == default) { if (!NasaLive.NextClosest(Date.AddDays(45), out previewWindow, out _)) previewWindow = Date.AddDays(780); }
                     when = previewWindow; days = Mathf.Max(0, (int)(when - Date).TotalDays);
                 }
-                MarsWorld.TowerText.text = days > 0
+                if (TowerScreen.I) TowerScreen.I.Set(days, DateText(when), Date, 1f - days / 780f); // the big screen with the planet map
+                if (MarsWorld.TowerText) MarsWorld.TowerText.text = days > 0
                     ? $"<size=62%>LAUNCH WINDOW TO EARTH</size>\n{days} DAYS\n<size=55%>{DateText(when)}  ·  {days / 30.4f:0.0} MONTHS</size>"
                     : "<size=62%>LAUNCH WINDOW TO EARTH</size>\n<color=#7FFF9F>OPEN!</color>\n<size=55%>GO TO THE LAUNCH CONSOLE</size>";
                 if (MarsWorld.TowerBar) MarsWorld.TowerBar.localScale = new Vector3(Mathf.Clamp(1f - days / 780f, 0.01f, 1f) * 6.6f, 1, 1);
@@ -1645,19 +1646,18 @@ namespace MissionMars
             ChooseWindow(Date.AddDays(45)); ClockRunning = true;
             hud.Toast("EARTH LAUNCH WINDOW", $"Real date from NASA JPL: {WindowDate:d MMMM yyyy}. That is {DaysLeft} days from today!", "clock", HC.Cyan);
             yield return hud.SayWait($"Earth comes close on {WindowDate:d MMMM yyyy}. That's our trip HOME!", 5);
-            { var rowsP = new List<string>(); foreach (var rp in MarsWorld.Parts) rowsP.Add("Find the " + rp.Name.ToUpper()); rowsP.Add("Drive them to the PAD CRANE");
-              guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", rowsP.ToArray()); }
+            // (Dec 2026) no more hunting for lost parts: the 3 parts already wait at the PAD CRANE. Go there and build!
+            guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", "Go to the PAD CRANE at the launch pad", "Answer 3 rocket questions: the parts fly in");
             yield return Brief($"{DaysLeft} days to build the rocket. Watch the clock!",
-                "Let's BUILD a rocket! Follow the coloured lights to 3 lost parts.");
+                "Let's BUILD a rocket! Our 3 parts wait at the PAD CRANE.");
             foreach (var p in MarsWorld.Parts)
             {
                 var pp = p;
-                if (p.Installed) { if (p.Go) p.Go.SetActive(false); continue; } // built before the game was closed
-                p.Go.SetActive(true);
-                p.Use.OnUse = () => { if (!busy && !pp.Moving && !pp.Found && pp.Stage >= pp.Path.Length - 1) StartCoroutine(CatchPart(pp)); };
-                partWps[p] = hud.AddWaypoint(p.Name.ToUpper(), () => pp.Go ? pp.Go.transform.position : Vector3.zero, p.Color, p.Icon);
+                if (p.Go) p.Go.SetActive(false); // no part lies on the map: they all wait at the crane
+                if (p.Installed) continue; // built before the game was closed
+                p.Found = true; p.Loaded = true;
             }
-            wpRocket = hud.AddWaypoint("LAUNCH PAD", () => MarsWorld.Rocket.position, HC.Amber); wpRocket.On = false;
+            wpRocket = hud.AddWaypoint("PAD CRANE", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, HC.Amber);
             MarsWorld.RocketUse.enabled = true;
             MarsWorld.RocketUse.OnUse = () => StartCoroutine(InstallParts());
             hazardQueue = new List<int> { 0, 1, 2, 0 };
@@ -1674,14 +1674,9 @@ namespace MissionMars
             var rv = MarsWorld.TheRover; bool roverAtPad = rv && Vector3.Distance(rv.transform.position, MarsWorld.Rocket.position) < 28f;
             if (guide.Key == "rocket")
             {
-                RocketPart nearest = null; int ni = -1; float nd = 1e9f;
-                for (int i = 0; i < MarsWorld.Parts.Length; i++) { var p = MarsWorld.Parts[i]; if (p.Loaded || p.Installed) { guide.Done(i); continue; } float d = Vector3.Distance(pp, p.Go.transform.position); if (d < nd) { nd = d; nearest = p; ni = i; } }
-                if ((carried > 0 && (nearest == null || roverAtPad)) || nearest == null)
-                    guide.Focus(MarsWorld.Parts.Length, "Drive the parts to the PAD CRANE, get out, press E.", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false);
-                else if (nearest.Found)
-                    guide.Focus(ni, $"Drive the ROVER next to the {nearest.Name.ToUpper()}: it loads itself.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
-                else
-                    guide.Focus(ni, $"Find the {nearest.Name.ToUpper()} at its light beam. Press E for its puzzle.", () => nearest.Go.transform.position, nearest.Name.ToUpper(), null, false);
+                bool atPad = Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f;
+                if (carried > 0 && !atPad) guide.Focus(0, "Go to the PAD CRANE at the launch pad.", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false);
+                else if (carried > 0) { guide.Done(0); guide.Focus(1, "Press E at the CRANE: answer, and a part flies in!", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false); }
             }
             if (wpRocket != null) wpRocket.On = carried > 0;
             // easy "press E" when you are simply NEAR a part (no need to aim)
@@ -1693,10 +1688,10 @@ namespace MissionMars
                 bool aiming = hud.Interactor && hud.Interactor.Current;
                 if (near != null && !near.Found) { fp = $"SOLVE PUZZLE  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) StartCoroutine(CatchPart(near)); }
                 else if (near != null) { fp = $"LOAD ONTO THE ROVER  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) LoadPart(near); }
-                else if (carried > 0 && roverAtPad && Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f)
+                else if (carried > 0 && Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f)
                 {   // first get out of the rover, then press E: one question, and the crane lifts the part up
                     if (InRover) { inRoverFrame = Time.frameCount; fp = "<color=#FFB347>PAD CRANE: get OUT of the rover (E), then press E</color>"; }
-                    else { fp = "<color=#FFB347>PAD CRANE: ANSWER A QUESTION, THEN IT LIFTS THE PART</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy && Time.frameCount > inRoverFrame + 3) StartCoroutine(InstallParts()); }
+                    else { fp = "<color=#FFB347>PAD CRANE: PRESS E TO BUILD THE ROCKET</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy && Time.frameCount > inRoverFrame + 3) StartCoroutine(InstallParts()); }
                 }
             }
             hud.ForcedPrompt = fp;
@@ -1853,16 +1848,16 @@ namespace MissionMars
                 {
                     bool first = false;
                     if (Quiz.AutoAnswer) StartCoroutine(Quiz.AnswerSoon());
-                    yield return screens.RunQuiz(p.Name.ToUpper(), LiftQuestion(p.Id), ok => first = ok, "PAD CRANE  ·  ANSWER TO LIFT THE PART  ·  RIGHT FIRST TIME = BONUS STAR");
+                    yield return screens.RunQuiz(p.Name.ToUpper(), LiftQuestion(p.Id), ok => first = ok, "PAD CRANE  ·  ANSWER TO BUILD THIS PART  ·  RIGHT FIRST TIME = BONUS STAR");
                     if (first) AstroPass.Award("lift_" + p.Id, "Rocket quiz: " + p.Name, 1);
                 }
                 p.Installed = true; added++; partsInstalled++;
-                yield return CraneLift(p);         // the crane lifts the real part off the rover into its place
+                yield return FlyPartToRocket(p);   // the real part flies in an arc into its place on the rocket
                 MarsWorld.BuildSection(p.Section);
                 Sfx.Play("build", 0.8f);
                 yield return new WaitForSeconds(0.5f);
             }
-            if (added == 0) { hud.Say("Load a part onto the ROVER first, then drive here!"); yield break; }
+            if (added == 0) yield break;
             int total = MarsWorld.Parts.Length;
             if (partsInstalled < total) busy = false; // (when the rocket is complete, busy stays on until the crane has moved away)
             hud.Toast($"NEW ROCKET: {partsInstalled} / {total} BUILT", partsInstalled < total ? "Keep going!" : "The rocket is complete!", "rocket", HC.Amber);
@@ -2101,11 +2096,11 @@ namespace MissionMars
             int days = Sol;
             SaveGame.Clear(); // the mission is complete: next time starts fresh
             AstroPass.AwardSilent("launch", 3);
-            string rank = AstroPass.I ? $"ASTRONAUT PASS: <color={HC.Hex(HC.Amber)}>{AstroPass.I.RankName}</color> with {AstroPass.I.Stars} stars\n" : "";
-            screens.ShowEnding(rank + $"You survived <color={HC.Hex(HC.Cyan)}>{days} sols</color> on Mars and flew home.\n" +
+            screens.ShowEnding($"You survived <color={HC.Hex(HC.Cyan)}>{days} sols</color> on Mars and flew home.\n" +
                 $"Radiation dose: <color={HC.Hex(HC.Amber)}>{suit.DoseMSv:0} mSv</color> of the 600 mSv NASA limit  ·  Launch windows missed: {WindowsMissed}\n" +
                 $"Puzzles solved first try: <color={HC.Hex(HC.Green)}>{screens.FirstTry} / {screens.Total}</color>\n" +
-                $"<size=20>Real solar flares you faced came from NASA DONKI. Real Mars missions plan around these same launch windows.</size>");
+                $"<size=20>Real solar flares you faced came from NASA DONKI. Real Mars missions plan around these same launch windows.</size>",
+                $"{Guide.Total} / {Guide.Total}", AstroPass.I ? AstroPass.I.Stars.ToString() : "-", AstroPass.I ? Loc.T(AstroPass.I.RankName) : "-");
         }
 
         /// <summary>The end movie: the commander rides the tower lift, walks along the crew arm into the rocket, the hatch closes,
@@ -2127,7 +2122,7 @@ namespace MissionMars
             if (MarsWorld.CraneMast) MarsWorld.CraneMast.gameObject.SetActive(false); // the pad crane must not get between the camera and the rocket
             var rocket = MarsWorld.Rocket; var pad = MarsWorld.Pad;
             // a movie camera (the player's eyes are switched off for the film)
-            var camGo = new GameObject("LaunchCam"); var cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 50; cam.nearClipPlane = 0.1f; cam.farClipPlane = 5000;
+            var camGo = new GameObject("LaunchCam"); var cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 50; cam.nearClipPlane = 0.1f; FilmLook.On(cam); cam.farClipPlane = 5000;
             ConfigCam(cam);
             var myEars = player.Cam.GetComponent<AudioListener>(); if (myEars) myEars.enabled = false; camGo.AddComponent<AudioListener>();
             player.Cam.enabled = false; Game.Cam = cam;

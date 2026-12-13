@@ -75,20 +75,19 @@ namespace MissionMars
         void Build(RectTransform root)
         {
             // the short goal line, top right: the mission and the ONE thing to do now
-            panel = Hud.Glass(Game.Hud.OnFootLayer, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(520, 158)).rectTransform;
+            { var pg = Hud.Glass(Game.Hud.OnFootLayer, "Mission", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(520, 158)); Hud.Framed(pg); panel = pg.rectTransform; } // (design sheet) the glowing edge
             panel.pivot = new Vector2(1, 1); panel.anchoredPosition = new Vector2(-40, -36);
             panelGroup = panel.gameObject.AddComponent<CanvasGroup>(); panelGroup.alpha = 0;
-            var acc = UIX.Img(panel, "Acc", HC.Cyan); acc.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(4, -24));
-            head = UIX.Text(panel, "", 18, HC.Cyan, R.Bold); head.characterSpacing = 6;
+            head = UIX.Text(panel, "", 18, SK.Orange, R.Bold); head.characterSpacing = 6;
             head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -14), new Vector2(-40, 24));
-            titleTxt = UIX.Text(panel, "", 28, HC.Text, R.Kid); titleTxt.enableWordWrapping = false; titleTxt.enableAutoSizing = true; titleTxt.fontSizeMin = 17; titleTxt.fontSizeMax = 28; // one line, never on top of the step
+            titleTxt = UIX.Text(panel, "", 30, Color.white, R.Bold); titleTxt.characterSpacing = 3; titleTxt.enableWordWrapping = false; titleTxt.enableAutoSizing = true; titleTxt.fontSizeMin = 17; titleTxt.fontSizeMax = 28; // one line, never on top of the step
             titleTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -36), new Vector2(-40, 38));
             stepIcon = UIX.Img(panel, "Now", HC.Cyan, Icons.Get("play"));
             stepIcon.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -82), new Vector2(24, 24));
             stepTxt = UIX.Text(panel, "", 23, Color.white, R.KidBody); stepTxt.fontStyle = FontStyles.Bold;
             stepTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(58, -78), new Vector2(-76, 48));
             stepTxt.enableAutoSizing = false; stepTxt.enableWordWrapping = true; // the panel GROWS to fit the step (see FitPanel), so it never runs into the help line below
-            foot = UIX.Text(panel, "Stuck? Press  <b>H</b>  and NOVA helps", 16, HC.Dim, R.KidBody);
+            foot = UIX.Text(panel, "Stuck? Press  <b>H</b>  and NOVA helps", 16, SK.Muted, R.KidBody);
             foot.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(24, 8), new Vector2(-40, 22));
 
             // the big arrow, under the compass
@@ -115,11 +114,11 @@ namespace MissionMars
             card = UIX.Go("TaskCard", root).AddComponent<CanvasGroup>(); cardRt = (RectTransform)card.transform;
             // on the LEFT side, smaller, and it never stops the game (it slides in, then hides by itself)
             cardRt.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(40, 70), new Vector2(520, 250));
-            var cbg = Hud.Glass(cardRt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.035f, 0.05f, 0.88f)); cbg.rectTransform.Fill();
+            var cbg = Hud.Glass(cardRt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, SK.Navy); cbg.rectTransform.Fill(); Hud.Framed(cbg);
             cardAccent = UIX.Img(cardRt, "Side", HC.Amber); cardAccent.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(6, -20));
             cHead = UIX.Text(cardRt, "", 17, HC.Amber, R.Bold); cHead.characterSpacing = 6;
             cHead.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(26, -16), new Vector2(-46, 24));
-            cTitle = UIX.Text(cardRt, "", 32, HC.Text, R.Title); cTitle.characterSpacing = 2;
+            cTitle = UIX.Text(cardRt, "", 32, Color.white, R.Title); cTitle.characterSpacing = 4; cTitle.fontStyle = FontStyles.Bold;
             cTitle.enableAutoSizing = true; cTitle.fontSizeMin = 22; cTitle.fontSizeMax = 32;
             cTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(26, -40), new Vector2(-46, 42));
             cardIcon = UIX.Img(cardRt, "Icon", HC.Green, Icons.Get("play")); cardIcon.preserveAspect = true;
@@ -130,10 +129,10 @@ namespace MissionMars
             cHint = UIX.Text(cardRt, "", 19, HC.Dim, R.KidBody);
             cHint.enableAutoSizing = true; cHint.fontSizeMin = 14; cHint.fontSizeMax = 19;
             cHint.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(26, 40), new Vector2(-46, 64));
-            var kc = Hud.Glass(cardRt, "Key", new Vector2(0, 0), new Vector2(26, 10), new Vector2(26, 26), new Color(0.9f, 0.95f, 1f, 0.95f));
+            var kc = Hud.Glass(cardRt, "Key", new Vector2(0, 0), new Vector2(26, 10), new Vector2(26, 26), SK.KeyFill); kc.transform.GetChild(0).GetComponent<Image>().color = SK.Cyan;
             ((RectTransform)kc.transform).pivot = Vector2.zero; ((RectTransform)kc.transform).anchoredPosition = new Vector2(26, 10);
-            var kt = UIX.Text(kc.transform, "↵", 16, new Color(0.05f, 0.08f, 0.1f), R.Bold, TextAlignmentOptions.Center); kt.rectTransform.Fill(); kt.text = "E";
-            cKey = UIX.Text(cardRt, "", 15, HC.Green, R.Bold, TextAlignmentOptions.Left); cKey.characterSpacing = 2;
+            var kt = UIX.Text(kc.transform, "↵", 16, Color.white, R.Bold, TextAlignmentOptions.Center); kt.rectTransform.Fill(); kt.text = "E";
+            cKey = UIX.Text(cardRt, "", 15, SK.Cyan, R.Bold, TextAlignmentOptions.Left); cKey.characterSpacing = 2;
             cKey.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(60, 10), new Vector2(-80, 26));
             card.alpha = 0; card.gameObject.SetActive(false);
         }
@@ -302,7 +301,7 @@ namespace MissionMars
                 stepIcon.sprite = Icons.Get("check"); stepIcon.color = HC.Green; stepTxt.text = ovStep;
                 return;
             }
-            head.text = Num > 0 ? $"MISSION {Num} OF {Total}" : "YOUR JOB"; head.color = HC.Cyan;
+            head.text = Num > 0 ? $"MISSION {Num} OF {Total}" : "YOUR JOB"; head.color = SK.Orange;
             titleTxt.text = title; titleTxt.color = HC.Text;
             // only the ONE thing to do now (no long to-do list)
             int now = focus >= 0 && focus < rows.Count ? focus : -1;

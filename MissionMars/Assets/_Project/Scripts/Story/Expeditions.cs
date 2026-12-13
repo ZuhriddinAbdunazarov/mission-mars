@@ -71,7 +71,7 @@ namespace MissionMars
             busy = true;
             UIState.Cinematic = true; UIState.Refresh(); player.Frozen = true;
             hud.Show(false, 0.4f);
-            var camGo = new GameObject("RevealCam"); var cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 55; cam.nearClipPlane = 0.2f; cam.farClipPlane = 5000;
+            var camGo = new GameObject("RevealCam"); var cam = camGo.AddComponent<Camera>(); cam.fieldOfView = 55; cam.nearClipPlane = 0.2f; cam.farClipPlane = 5000; FilmLook.On(cam);
             ConfigCam(cam);
             var myEars = player.Cam.GetComponent<AudioListener>(); if (myEars) myEars.enabled = false; camGo.AddComponent<AudioListener>();
             var from = player.Cam.transform.position; var fromRot = player.Cam.transform.rotation;

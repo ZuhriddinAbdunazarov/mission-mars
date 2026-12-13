@@ -78,6 +78,27 @@ namespace MissionMars
 
         public static Sprite Round => _round ? _round : (_round = MakeRound(0));
         public static Sprite RoundOutline => _roundOutline ? _roundOutline : (_roundOutline = MakeRound(2.2f));
+        static Sprite _edge3, _shadow;
+        /// <summary>A thicker rounded edge (3 px): the glowing frame of the design-sheet panels.</summary>
+        public static Sprite Edge3 => _edge3 ? _edge3 : (_edge3 = MakeRound(3.2f));
+        /// <summary>A soft dark rounded shadow under a panel (sliced: any size).</summary>
+        public static Sprite Shadow
+        {
+            get
+            {
+                if (_shadow) return _shadow;
+                int s = 160; float r = 40, blur = 34; var t = NewTex(s, s); var px = new Color32[s * s];
+                for (int y = 0; y < s; y++)
+                    for (int x = 0; x < s; x++)
+                    {
+                        float dd = RoundRectSDF(x + 0.5f - blur, y + 0.5f - blur, s - 2 * blur, s - 2 * blur, r - 10);
+                        float a = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01(dd / blur + 0.35f));
+                        px[y * s + x] = new Color32(255, 255, 255, (byte)(a * a * 255));
+                    }
+                t.SetPixels32(px); t.Apply();
+                float b = blur + r; return _shadow = Sprite.Create(t, new Rect(0, 0, s, s), Vector2.one * 0.5f, 100, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+            }
+        }
         public static Sprite Circle => _circle ? _circle : (_circle = Radial(128, d => (1 - d) * 64f));
         public static Sprite Ring => _ring ? _ring : (_ring = Radial(128, d => Mathf.Min((1 - d) * 64f, (d - 0.82f) * 64f)));
         public static Sprite Glow => _glow ? _glow : (_glow = Radial(128, d => Mathf.Pow(Mathf.Clamp01(1 - d), 2.2f)));
@@ -326,8 +347,10 @@ namespace MissionMars
 
         public static Button Button(Transform parent, string label, Action onClick, float w = 320, float h = 56, float fontSize = 24, Color? accent = null)
         {
-            var bg = Panel(parent, "Btn_" + label, new Color(0.06f, 0.08f, 0.11f, 0.75f), true, new Color(1, 1, 1, 0.12f));
+            // the design sheet's button: a light glass fill, a thin cyan edge, less round corners
+            var bg = Panel(parent, "Btn_" + label, SK.BtnFill, true, SK.BtnLine);
             bg.rectTransform.sizeDelta = new Vector2(w, h);
+            bg.pixelsPerUnitMultiplier = 1.6f; bg.transform.GetChild(0).GetComponent<Image>().pixelsPerUnitMultiplier = 1.6f;
             var b = bg.gameObject.AddComponent<Button>();
             b.transition = Selectable.Transition.None;
             var txt = Text(bg.transform, label, fontSize, Pal.Text, R.Bold, TextAlignmentOptions.Center, "Label");
@@ -366,6 +389,11 @@ namespace MissionMars
     {
         Image bg; TextMeshProUGUI label; Color accent; bool hover; float t; Image bar;
         Color baseBg; public bool Locked;
+        /// <summary>The label's normal colour (dark on a green button).</summary>
+        public Color LabelBase = Pal.Text;
+        /// <summary>A filled (orange / green / red) button: the fill stays, the hover only glows and grows.</summary>
+        public bool Filled;
+        public void SetAccent(Color a) { accent = a; }
         /// <summary>A button that ends something (QUIT): it turns RED under the mouse.</summary>
         public bool Danger;
         public void Init(Image b, TextMeshProUGUI l, Color a)
@@ -374,7 +402,7 @@ namespace MissionMars
             // hover: a glowing rounded outline around the whole button (in the button's own colour)
             bar = UIX.Img(b.transform, "HoverLine", new Color(a.r, a.g, a.b, 0), UISprites.RoundOutline);
             bar.rectTransform.Fill(); bar.rectTransform.offsetMin = new Vector2(-2, -2); bar.rectTransform.offsetMax = new Vector2(2, 2);
-            bar.raycastTarget = false;
+            bar.raycastTarget = false; bar.pixelsPerUnitMultiplier = b.pixelsPerUnitMultiplier; // the same corners as the button
         }
         public void SetBase(Color c) { baseBg = c; }
         public void OnPointerEnter(PointerEventData e) { if (Locked) return; hover = true; } // no sound on hover
@@ -385,9 +413,9 @@ namespace MissionMars
             t = Mathf.MoveTowards(t, hover && !Locked ? 1 : 0, Time.unscaledDeltaTime * 8);
             float e = t * t * (3 - 2 * t);
             var hov = Danger ? new Color(0.78f, 0.12f, 0.09f, 0.97f) : new Color(accent.r * 0.35f, accent.g * 0.35f, accent.b * 0.35f, 0.9f);
-            if (bg) bg.color = Color.Lerp(baseBg, hov, e);
+            if (bg) bg.color = Filled ? baseBg : Color.Lerp(baseBg, hov, e);
             if (bar) { var bc = Danger ? new Color(1f, 0.45f, 0.4f) : accent; bar.color = new Color(bc.r, bc.g, bc.b, e); }
-            if (label) label.color = Color.Lerp(Pal.Text, Color.white, e);
+            if (label) label.color = Filled ? LabelBase : Color.Lerp(LabelBase, Color.white, e);
             transform.localScale = Vector3.one * (1 + 0.025f * e);
         }
     }

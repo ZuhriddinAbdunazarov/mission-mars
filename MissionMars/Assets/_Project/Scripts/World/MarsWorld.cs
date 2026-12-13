@@ -474,19 +474,20 @@ namespace MissionMars
                     leg.transform.position = new Vector3(lp.x, (lp.y + gy) / 2, lp.z); leg.transform.rotation = scr.rotation;
                 }
                 var frameM = R.Lit(new Color(0.2f, 0.21f, 0.23f), 0.4f, 0.6f);
-                ProcMesh.Prim(PrimitiveType.Cube, "Frame", scr, new Vector3(0, 0, 0.12f), new Vector3(8.4f, 4.9f, 0.2f), frameM, null, false);
-                ProcMesh.Prim(PrimitiveType.Cube, "Glass", scr, new Vector3(0, 0, 0.0f), new Vector3(8f, 4.5f, 0.05f), R.Emissive(new Color(0.01f, 0.04f, 0.06f), new Color(0.01f, 0.07f, 0.1f)), null, false);
+                // (Dec 13, the team's picture) a TALLER screen: the countdown, a live Sun / Earth / Mars map and the TIME TO LAUNCH bar
+                ProcMesh.Prim(PrimitiveType.Cube, "Frame", scr, new Vector3(0, 0, 0.12f), new Vector3(8.4f, 7.0f, 0.2f), frameM, null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Glass", scr, new Vector3(0, 0, 0.0f), new Vector3(8f, 6.6f, 0.05f), R.Emissive(new Color(0.01f, 0.03f, 0.06f), new Color(0.01f, 0.05f, 0.09f)), null, false);
                 foreach (int s in new[] { -1, 1 }) ProcMesh.Prim(PrimitiveType.Cube, "Arm", scr, new Vector3(s * 3.2f, -0.4f, 0.8f), new Vector3(0.15f, 0.15f, 1.6f), frameM, null, false);
-                TowerText = World3DText(scr, new Vector3(0, 0.55f, -0.05f), "", 6.5f, new Color(0.6f, 0.97f, 1f));
-                TowerText.rectTransform.sizeDelta = new Vector2(7.6f, 3.2f);
-                // progress bar: how much of the 26-month wait is over
-                ProcMesh.Prim(PrimitiveType.Cube, "BarBg", scr, new Vector3(0, -1.55f, -0.04f), new Vector3(6.6f, 0.36f, 0.02f), R.Emissive(new Color(0.02f, 0.05f, 0.07f), new Color(0.03f, 0.1f, 0.14f)), null, false);
-                TowerBar = new GameObject("BarPivot").transform; TowerBar.SetParent(scr, false); TowerBar.localPosition = new Vector3(-3.3f, -1.55f, -0.06f); // seen from the base, -X is the left edge
-                ProcMesh.Prim(PrimitiveType.Cube, "Bar", TowerBar, new Vector3(0.5f, 0, 0), new Vector3(1f, 0.3f, 0.02f), R.Emissive(Color.black, new Color(0.35f, 2.6f, 0.8f)), null, false);
-                TowerBar.localScale = new Vector3(0.01f, 1, 1);
-                // Mars (red) on the left end, Earth (blue) on the right end of the bar
-                ProcMesh.Prim(PrimitiveType.Sphere, "Mars", scr, new Vector3(-3.75f, -1.55f, -0.1f), Vector3.one * 0.5f, R.Emissive(new Color(0.6f, 0.2f, 0.1f), new Color(1.4f, 0.35f, 0.12f)), null, false);
-                ProcMesh.Prim(PrimitiveType.Sphere, "Earth", scr, new Vector3(3.75f, -1.55f, -0.1f), Vector3.one * 0.5f, R.Emissive(new Color(0.1f, 0.3f, 0.7f), new Color(0.2f, 0.6f, 1.6f)), null, false);
+                TowerScreen.Build(scr, new Vector2(8f, 6.6f));
+                {   // a small post under the screen: press E for the NAVIGATION computer
+                    var pp = scr.TransformPoint(new Vector3(-2.3f, 0, -1.6f)); pp = G(pp.x, pp.z); // to the side: a NASA fact card stands in the middle
+                    var post = new GameObject("NavPost"); post.transform.SetParent(Pad, false); post.transform.position = pp; post.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(scr.forward, Vector3.up));
+                    ProcMesh.Prim(PrimitiveType.Cube, "Stand", post.transform, new Vector3(0, 0.5f, 0), new Vector3(0.45f, 1f, 0.35f), frameM, null, false);
+                    ProcMesh.Prim(PrimitiveType.Cube, "Top", post.transform, new Vector3(0, 1.08f, -0.05f), new Vector3(0.7f, 0.08f, 0.5f), frameM, new Vector3(-25, 0, 0), false);
+                    ProcMesh.Prim(PrimitiveType.Cube, "TopScreen", post.transform, new Vector3(0, 1.13f, -0.07f), new Vector3(0.58f, 0.02f, 0.38f), R.Emissive(new Color(0.05f, 0.2f, 0.3f), new Color(0.2f, 0.9f, 1.4f)), new Vector3(-25, 0, 0), false);
+                    { var bc = post.AddComponent<BoxCollider>(); bc.center = new Vector3(0, 0.6f, 0); bc.size = new Vector3(0.8f, 1.3f, 0.7f); } // (the parts lose their own colliders only at the end of this frame)
+                    var it = Interactable.Add(post, "Open", "NAVIGATION", () => { if (Computers.I) Computers.I.OpenOrbit(); }); it.Range = 4f;
+                }
                 var sl = new GameObject("ScreenLight").AddComponent<Light>(); sl.transform.SetParent(scr, false); sl.transform.localPosition = new Vector3(0, 0, -2f);
                 sl.type = LightType.Point; sl.range = 8; sl.intensity = 1.2f; sl.color = new Color(0.5f, 0.9f, 1f);
             }

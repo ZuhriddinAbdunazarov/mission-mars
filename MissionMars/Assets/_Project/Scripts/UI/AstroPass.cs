@@ -43,13 +43,13 @@ namespace MissionMars
             // badge under the mission clock (top-left)
             var bg = Hud.Glass(Game.Hud.OnFootLayer, "AstroPass", new Vector2(0, 1), new Vector2(40, -140), new Vector2(430, 86));
             panel = bg.rectTransform; panel.pivot = new Vector2(0, 1); panel.anchoredPosition = new Vector2(40, -140);
-            passG = bg.gameObject.AddComponent<CanvasGroup>(); passG.alpha = 0;
+            passG = bg.gameObject.AddComponent<CanvasGroup>(); passG.alpha = 0; Hud.Framed(bg); // (design sheet)
             var star = UIX.Img(panel, "Star", amber, Icons.Get("science")); star.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 4), new Vector2(50, 50));
-            var head = UIX.Text(panel, "ASTRONAUT PASS", 15, HC.Dim, R.Bold); head.characterSpacing = 6; head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -10), new Vector2(-100, 20));
+            var head = UIX.Text(panel, "ASTRONAUT PASS", 15, SK.Cyan, R.Bold); head.characterSpacing = 6; head.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -10), new Vector2(-100, 20));
             rankTxt = UIX.Text(panel, "CADET", 28, HC.Text, R.Bold); rankTxt.characterSpacing = 4; rankTxt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(80, -30), new Vector2(-100, 34));
             starTxt = UIX.Text(panel, "0", 30, amber, R.Bold, TextAlignmentOptions.Right); starTxt.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -24), new Vector2(120, 36));
-            var track = UIX.Img(panel, "Track", new Color(1, 1, 1, 0.1f)); track.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(80, 12), new Vector2(-100, 8));
-            var f = UIX.Img(track.transform, "Fill", amber); fill = f.rectTransform; fill.Set(Vector2.zero, new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
+            var track = UIX.Img(panel, "Track", new Color(1, 1, 1, 0.1f), UISprites.Round); track.pixelsPerUnitMultiplier = 22f / 4f; track.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(80, 12), new Vector2(-100, 8));
+            var f = UIX.Img(track.transform, "Fill", amber, UISprites.Round); f.pixelsPerUnitMultiplier = 22f / 4f; fill = f.rectTransform; fill.Set(Vector2.zero, new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
             // "+2 stars" pop-up next to the badge
             popGroup = UIX.Go("PassPop", root).AddComponent<CanvasGroup>(); var prt = (RectTransform)popGroup.transform;
             prt.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(486, -150), new Vector2(560, 60));
@@ -57,12 +57,15 @@ namespace MissionMars
             popGroup.alpha = 0;
             // big RANK UP banner in the middle of the screen
             bannerGroup = UIX.Go("RankUp", root).AddComponent<CanvasGroup>(); bannerRt = (RectTransform)bannerGroup.transform;
-            bannerRt.At(new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(900, 210));
-            var bbg = Hud.Glass(bannerRt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.08f, 0.05f, 0.01f, 0.85f)); bbg.rectTransform.Fill();
-            var bstar = UIX.Img(bannerRt, "Star", amber, Icons.Get("science")); bstar.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(90, 90));
-            var bt = UIX.Text(bannerRt, "RANK UP!", 26, amber, R.Bold, TextAlignmentOptions.Center); bt.characterSpacing = 12; bt.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -48), new Vector2(0, 34));
-            bannerRank = UIX.Text(bannerRt, "", 56, HC.Text, R.Title, TextAlignmentOptions.Center); bannerRank.characterSpacing = 8; bannerRank.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -82), new Vector2(0, 70));
-            bannerReward = UIX.Text(bannerRt, "", 28, HC.Text, R.Bold, TextAlignmentOptions.Center); bannerReward.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(-40, 40));
+            bannerRt.At(new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(900, 236));
+            var bbg = Hud.Glass(bannerRt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, SK.Navy); bbg.rectTransform.Fill(); Hud.Framed(bbg);
+            // (design sheet) "RANK UP!" on an orange pill
+            var pill = UIX.Img(bannerRt, "Pill", Color.white, UISprites.Round); pill.pixelsPerUnitMultiplier = 1f; pill.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -42), new Vector2(300, 46));
+            { var pg = pill.gameObject.AddComponent<UIGradient>(); pg.A = new Color32(255, 143, 71, 255); pg.B = new Color32(255, 106, 26, 255); pg.Angle = -90; }
+            var bstar = UIX.Img(bannerRt, "Star", amber, Icons.Get("science")); bstar.enabled = false; bstar.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(90, 90));
+            var bt = UIX.Text(pill.transform, "RANK UP!", 28, Color.white, R.Bold, TextAlignmentOptions.Center); bt.characterSpacing = 12; bt.rectTransform.Fill();
+            bannerRank = UIX.Text(bannerRt, "", 56, Color.white, R.Title, TextAlignmentOptions.Center); bannerRank.characterSpacing = 10; bannerRank.fontStyle = FontStyles.Bold; bannerRank.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -98), new Vector2(0, 70));
+            bannerReward = UIX.Text(bannerRt, "", 28, SK.Green, R.Bold, TextAlignmentOptions.Center); bannerReward.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(-40, 40));
             bannerGroup.alpha = 0;
             Refresh();
         }

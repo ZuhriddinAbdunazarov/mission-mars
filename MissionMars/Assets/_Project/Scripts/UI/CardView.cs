@@ -42,10 +42,10 @@ namespace MissionMars
 
             // ---- counter under the Astronaut Pass
             var cbg = Hud.Glass(root, "Cards", new Vector2(0, 1), new Vector2(40, -238), new Vector2(290, 50)); counterRt = cbg.rectTransform; counterRt.pivot = new Vector2(0, 1); counterRt.anchoredPosition = new Vector2(40, -238);
-            counterG = cbg.gameObject.AddComponent<CanvasGroup>(); counterG.alpha = 0;
+            counterG = cbg.gameObject.AddComponent<CanvasGroup>(); counterG.alpha = 0; Hud.Framed(cbg); // (design sheet)
             // the album's key, right on the badge: kids see that C opens it (and a click opens it too)
-            var ckey = Hud.Glass(counterRt, "Key", new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(34, 34), new Color(0.9f, 0.95f, 1f, 0.95f)); ckey.rectTransform.pivot = new Vector2(1, 0.5f); ckey.rectTransform.anchoredPosition = new Vector2(-12, 0);
-            var ckt = UIX.Text(ckey.transform, "C", 20, new Color(0.05f, 0.08f, 0.1f), R.Bold, TextAlignmentOptions.Center); ckt.rectTransform.Fill();
+            var ckey = Hud.Glass(counterRt, "Key", new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(34, 34), SK.KeyFill); ckey.transform.GetChild(0).GetComponent<Image>().color = SK.Cyan; ckey.rectTransform.pivot = new Vector2(1, 0.5f); ckey.rectTransform.anchoredPosition = new Vector2(-12, 0);
+            var ckt = UIX.Text(ckey.transform, "C", 20, Color.white, R.Bold, TextAlignmentOptions.Center); ckt.rectTransform.Fill();
             var cAlb = UIX.Text(counterRt, "ALBUM", 16, HC.Dim, R.Bold, TextAlignmentOptions.MidlineRight); cAlb.characterSpacing = 3; cAlb.rectTransform.Set(new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-54, 0), new Vector2(110, 0));
             cAlb.enableWordWrapping = false; cAlb.enableAutoSizing = true; cAlb.fontSizeMin = 11; cAlb.fontSizeMax = 16;
             cbg.raycastTarget = true; cbg.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (!albumOpen && !Game.InMenu && !Game.Paused && !UIState.Cinematic && !UIState.Modal) ShowAlbum(true); });
@@ -95,7 +95,7 @@ namespace MissionMars
             var abg = UIX.Img(album.transform, "Bg", new Color(0, 0.01f, 0.03f, 0.84f)); abg.rectTransform.Fill(); abg.raycastTarget = true;
             album.alpha = 0; album.blocksRaycasts = false; album.interactable = false;
             albumPanel = UIX.Go("Panel", album.transform).RT(); albumPanel.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1640, 990));
-            var apb = Hud.Glass(albumPanel, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.06f, 0.97f)); apb.rectTransform.Fill();
+            var apb = Hud.Glass(albumPanel, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, SK.NavySolid); apb.rectTransform.Fill(); Hud.Framed(apb);
             var top = UIX.Img(albumPanel, "TopGlow", new Color(Gold.r, Gold.g, Gold.b, 0.12f), UISprites.Glow); top.rectTransform.At(new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(1500, 260));
             var rnd = new System.Random(7);
             for (int i = 0; i < 60; i++)

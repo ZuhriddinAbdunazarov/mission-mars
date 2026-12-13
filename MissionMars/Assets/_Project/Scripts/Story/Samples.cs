@@ -138,7 +138,7 @@ namespace MissionMars
         }
 
         // ------------------------------------------------------------------ 1. FIND: the metal-detector scanner
-        Transform detector, detShaft, detCoil; Light detLed; GameObject detUI; Image detBar; TMPro.TextMeshProUGUI detTitle;
+        Transform detector, detTip, detSpot; LineRenderer detBeam, detRing; Light detLed;
         float detBeep, detT;
 
         /// <summary>Runs during a sample trip: the detector comes out in a search ring and goes away outside it.</summary>
@@ -159,33 +159,51 @@ namespace MissionMars
 
         void DetectorOn()
         {
-            detector = new GameObject("Detector").transform;
-            var white = R.Lit(new Color(0.9f, 0.91f, 0.93f), 0.5f, 0.2f); var dark = R.Lit(new Color(0.12f, 0.12f, 0.14f), 0.3f, 0.4f);
-            detShaft = ProcMesh.Prim(PrimitiveType.Cylinder, "Shaft", detector, Vector3.zero, Vector3.one, R.Lit(new Color(0.7f, 0.72f, 0.75f), 0.6f, 0.9f), null, false).transform;
+            // (Dec 2026) a HANDHELD SCANNER in your right hand: a blue scan beam sweeps the ground in front of you.
+            // Near a sample the beam turns green and the beeps get faster. No panels on the screen.
+            detector = new GameObject("Scanner").transform;
             var sp = C_Models.Prefab("SampleScanner");
-            if (sp) { var box = Object.Instantiate(sp, detShaft, false); box.name = "ScannerBox"; }
-            detCoil = new GameObject("Coil").transform; detCoil.SetParent(detector, false);
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Disc", detCoil, Vector3.zero, new Vector3(0.46f, 0.018f, 0.46f), dark, null, false);
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Rim", detCoil, new Vector3(0, 0.004f, 0), new Vector3(0.5f, 0.012f, 0.5f), R.Orange, null, false);
-            ProcMesh.Prim(PrimitiveType.Cylinder, "Top", detCoil, new Vector3(0, 0.02f, 0), new Vector3(0.36f, 0.01f, 0.36f), white, null, false);
-            var led = ProcMesh.Prim(PrimitiveType.Sphere, "Led", detCoil, new Vector3(0, 0.035f, 0), Vector3.one * 0.05f, R.Emissive(Color.black, new Color(0.3f, 2.5f, 3f)), null, false);
-            detLed = new GameObject("LedLight").AddComponent<Light>(); detLed.transform.SetParent(detCoil, false); detLed.transform.localPosition = Vector3.up * 0.15f;
-            detLed.type = LightType.Point; detLed.range = 1.6f; detLed.color = new Color(0.4f, 0.95f, 1f); detLed.intensity = 0; detLed.shadows = LightShadows.None;
+            if (sp)
+            {
+                var m = Object.Instantiate(sp, detector, false); m.name = "Model";
+                var b = Util.Bounds(m); float big = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                m.transform.localScale *= 0.2f / Mathf.Max(0.01f, big);
+                b = Util.Bounds(m); m.transform.position += detector.position - b.center;
+                m.transform.localRotation = Quaternion.Euler(0, -90, 0) * m.transform.localRotation; // its long side points where you scan
+            }
+            else
+            {   // a simple scanner: a white body, a dark grip and a glowing screen
+                ProcMesh.Prim(PrimitiveType.Cube, "Body", detector, Vector3.zero, new Vector3(0.09f, 0.05f, 0.22f), R.Lit(new Color(0.92f, 0.93f, 0.95f), 0.5f, 0.2f), null, false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Grip", detector, new Vector3(0, -0.06f, -0.06f), new Vector3(0.04f, 0.09f, 0.05f), R.Lit(new Color(0.12f, 0.12f, 0.14f), 0.3f, 0.4f), new Vector3(15, 0, 0), false);
+                ProcMesh.Prim(PrimitiveType.Cube, "Screen", detector, new Vector3(0, 0.027f, -0.02f), new Vector3(0.07f, 0.005f, 0.1f), R.Emissive(Color.black, new Color(0.3f, 2.2f, 3f)), null, false);
+                ProcMesh.Prim(PrimitiveType.Cylinder, "Lens", detector, new Vector3(0, 0, 0.115f), new Vector3(0.05f, 0.01f, 0.05f), R.Orange, new Vector3(90, 0, 0), false);
+            }
+            detTip = new GameObject("Tip").transform; detTip.SetParent(detector, false); detTip.localPosition = new Vector3(0, 0, 0.13f);
             foreach (var r in detector.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            // the meter: the same place as the drill gauge (left middle)
-            detUI = ToolPanel("DETECTOR ON", "Beeps get faster near a sample!", out detTitle, out var panel);
-            detBar = ToolBar(panel, "SIGNAL", 30, new Color(0.45f, 0.9f, 1f), out _);
+            // the scan beam: a fan of light from the tip down to the ground
+            detBeam = new GameObject("ScanBeam").AddComponent<LineRenderer>(); detBeam.useWorldSpace = true; detBeam.positionCount = 2;
+            detBeam.sharedMaterial = FX.Add; detBeam.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            detBeam.widthCurve = new AnimationCurve(new Keyframe(0, 0.02f), new Keyframe(1, 0.75f)); detBeam.numCapVertices = 4;
+            // the scan spot on the ground: a glowing ring that pulses
+            detSpot = new GameObject("ScanSpot").transform;
+            detRing = new GameObject("Ring").AddComponent<LineRenderer>(); detRing.transform.SetParent(detSpot, false); // a thin glowing circle, not a filled disc
+            detRing.useWorldSpace = false; detRing.loop = true; detRing.positionCount = 40; detRing.sharedMaterial = FX.Add; detRing.widthMultiplier = 0.05f;
+            detRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            for (int i = 0; i < 40; i++) { float a = i * Mathf.PI * 2 / 40; detRing.SetPosition(i, new Vector3(Mathf.Cos(a), 0.03f, Mathf.Sin(a)) * 0.55f); }
+            detLed = new GameObject("ScanLight").AddComponent<Light>(); detLed.transform.SetParent(detSpot, false); detLed.transform.localPosition = Vector3.up * 0.5f;
+            detLed.type = LightType.Point; detLed.range = 2.2f; detLed.color = new Color(0.4f, 0.95f, 1f); detLed.intensity = 1.2f; detLed.shadows = LightShadows.None;
             Sfx.Play("powerup", 0.35f, 1.6f);
-            { var rig = AstroRig.OnPlayer(); if (rig) rig.HoldOut = true; } // the back view: the astronaut holds the detector out
-            // look down at the coil once, so you see it sweep
-            var f = Flat(player.Cam.transform.forward); player.LookAt(player.transform.position + f * 3.2f);
+            { var rig = AstroRig.OnPlayer(); if (rig) rig.HoldOut = true; } // the back view: the astronaut holds the scanner out
             detT = 0; detBeep = 0.3f;
+            if (!scanTold) { scanTold = true; hud.Toast("SCANNER ON", "Walk around: the beam turns GREEN near a sample!", "science", HC.Cyan); }
         }
+        bool scanTold;
 
         void DetectorOff()
         {
             if (detector) Object.Destroy(detector.gameObject);
-            if (detUI) Object.Destroy(detUI);
+            if (detBeam) Object.Destroy(detBeam.gameObject);
+            if (detSpot) Object.Destroy(detSpot.gameObject);
             { var rig = AstroRig.OnPlayer(); if (rig) rig.HoldOut = false; }
             detector = null;
         }
@@ -195,51 +213,64 @@ namespace MissionMars
             detT += Time.deltaTime;
             var cam = player.Cam.transform; var fwd = Flat(cam.forward); var right = Vector3.Cross(Vector3.up, fwd);
             var feet = player.transform.position;
-            var hand = cam.position + right * 0.22f - Vector3.up * 0.55f + fwd * 0.25f;
-            if (PlayerController.ThirdPerson) { var rig = AstroRig.OnPlayer(); var hb = rig ? rig.HandBone(1) : null; if (hb) hand = hb.position; } // the back view: the pole starts in the astronaut's glove (not at the camera)
-            var c = feet + fwd * 1.45f + right * (Mathf.Sin(detT * 1.7f) * 0.35f); // a calm sweep, left and right in front of you
-            c = MarsWorld.G(c.x, c.z, 0.07f);
-            detCoil.position = c; detCoil.rotation = Quaternion.LookRotation(fwd);
-            var top = c + Vector3.up * 0.03f; var dir = top - hand; float len = dir.magnitude; dir /= Mathf.Max(0.01f, len);
-            detShaft.position = (hand + top) * 0.5f; detShaft.rotation = Quaternion.FromToRotation(Vector3.up, dir);
-            detShaft.localScale = new Vector3(0.03f, len * 0.5f, 0.03f);
-            var box = detShaft.Find("ScannerBox");
-            if (box)
-            {   // the scanner box sits on the pole near your hand, screen up (scale undone: the pole is stretched)
-                box.position = hand + dir * 0.28f + Vector3.up * 0.06f;
-                box.rotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0, -90, 0);
-                var ls = detShaft.localScale; box.localScale = new Vector3(0.9f / ls.x, 0.9f / ls.y, 0.9f / ls.z);
+            // held in your right hand, low in front of you (the back view: in the astronaut's glove)
+            var hand = cam.position + cam.right * 0.3f - cam.up * 0.3f + cam.forward * 0.62f;
+            if (PlayerController.ThirdPerson) { var rig = AstroRig.OnPlayer(); var hb = rig ? rig.HandBone(1) : null; if (hb) hand = hb.position; }
+            // the beam sweeps calmly left and right on the ground in front of you
+            var c = feet + fwd * 2.6f + right * (Mathf.Sin(detT * 1.5f) * 0.9f);
+            c = MarsWorld.G(c.x, c.z, 0.06f);
+            detector.position = hand; detector.rotation = Quaternion.LookRotation(c - hand, Vector3.up);
+            float sig = 0;
+            if (s != null)
+            {
+                var rp = s.G.transform.position;
+                float d = Vector2.Distance(new Vector2(c.x, c.z), new Vector2(rp.x, rp.z));
+                float dFeet = Vector2.Distance(new Vector2(feet.x, feet.z), new Vector2(rp.x, rp.z));
+                sig = 1f - Mathf.Clamp01((Mathf.Min(d, dFeet) - 0.4f) / 9f);
+                if (d < 1.1f || dFeet < 1.8f) { StartCoroutine(FoundSample(s)); return; }
             }
-            if (s == null) return;
-            var rp = s.G.transform.position;
-            float d = Vector2.Distance(new Vector2(c.x, c.z), new Vector2(rp.x, rp.z));
-            float dFeet = Vector2.Distance(new Vector2(feet.x, feet.z), new Vector2(rp.x, rp.z));
-            float sig = 1f - Mathf.Clamp01((d - 0.4f) / 9f);
-            detBar.fillAmount = Mathf.Lerp(detBar.fillAmount, sig, Time.deltaTime * 8f);
-            detBar.color = Color.Lerp(new Color(0.45f, 0.9f, 1f), Pal.Good, sig * sig);
+            var col = Color.Lerp(new Color(0.35f, 0.85f, 1f), new Color(0.35f, 1f, 0.45f), sig * sig);
+            detBeam.SetPosition(0, detTip.position); detBeam.SetPosition(1, c);
+            detBeam.startColor = new Color(col.r, col.g, col.b, 0.55f); detBeam.endColor = new Color(col.r, col.g, col.b, 0.18f);
+            detSpot.position = c; detSpot.localScale = Vector3.one * (1f + 0.15f * Mathf.Sin(detT * 9f) + 0.4f * sig);
+            detRing.startColor = detRing.endColor = new Color(col.r, col.g, col.b, 0.9f);
             detBeep -= Time.deltaTime;
             if (detBeep <= 0)
             {
                 Sfx.Play("beep", 0.18f + 0.3f * sig, 0.75f + 0.9f * sig);
-                detBeep = Mathf.Lerp(1.2f, 0.07f, sig * sig); if (detLed) detLed.intensity = 3f;
+                detBeep = Mathf.Lerp(1.2f, 0.07f, sig * sig); if (detLed) detLed.intensity = 3.5f;
             }
-            if (detLed) detLed.intensity = Mathf.MoveTowards(detLed.intensity, 0, Time.deltaTime * 12f);
-            detTitle.text = Loc.T(sig > 0.8f ? "VERY CLOSE!" : sig > 0.5f ? "GETTING CLOSER…" : "DETECTOR ON");
-            if (d < 0.9f || dFeet < 1.4f) StartCoroutine(FoundSample(s));
+            if (detLed) { detLed.color = col; detLed.intensity = Mathf.MoveTowards(detLed.intensity, 1.2f, Time.deltaTime * 10f); }
         }
 
-        /// <summary>FOUND: the detector sings, the rock is dug free and lights up: now drill it.</summary>
+        /// <summary>FOUND: a ring of light grows on the ground, the dust puffs and the rock rises slowly out of it,
+        /// glowing, with sparkles. It stays up: now drill it.</summary>
         IEnumerator FoundSample(MarsSample s)
         {
             if (s.Found) yield break;
             s.Found = true; DetectorOff();
-            Sfx.Play("success", 0.6f, 1.2f);
+            Sfx.Play("success", 0.6f, 1.2f); Sfx.Play("powerup", 0.4f, 1.3f);
             if (s.AreaMark) s.AreaMark.SetActive(false);
             var g = s.G; var rk = s.Rock; var from = rk.localPosition; var to = Vector3.up * 0.02f;
-            FX.DustBlast(g.transform.position + Vector3.up * 0.2f, 0.06f);
-            for (float t = 0; t < 0.7f; t += Time.deltaTime) { rk.localPosition = Vector3.Lerp(from, to, Tween.EaseOut(t / 0.7f)); yield return null; }
-            rk.localPosition = to;
-            var l = g.transform.Find("Light"); if (l) l.GetComponent<Light>().enabled = true;
+            var col = s.Canyon ? CanyonCol : CraterCol;
+            var pos = g.transform.position;
+            FX.DustBlast(pos + Vector3.up * 0.2f, 0.05f);
+            var ring = ProcMesh.Prim(PrimitiveType.Cylinder, "FoundRing", g.transform, new Vector3(0, 0.05f, 0), new Vector3(0.3f, 0.005f, 0.3f), R.Holo(col, 1.4f, 0.2f, 0f), null, false);
+            ring.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var l = g.transform.Find("Light")?.GetComponent<Light>(); float li = l ? l.intensity : 0; if (l) { l.enabled = true; l.intensity = 0; }
+            var r0 = rk.localRotation;
+            for (float t = 0; t < 1.8f; t += Time.deltaTime)
+            {
+                float k = Tween.EaseInOut(Mathf.Clamp01((t - 0.2f) / 1.5f));
+                rk.localPosition = Vector3.Lerp(from, to, k);
+                rk.localRotation = r0 * Quaternion.Euler(Mathf.Sin(t * 14f) * 3f * (1 - k), 0, Mathf.Cos(t * 11f) * 3f * (1 - k)); // a little wiggle as it comes free
+                ring.transform.localScale = new Vector3(0.3f + 2.6f * Tween.EaseOut(t / 1.8f), 0.005f, 0.3f + 2.6f * Tween.EaseOut(t / 1.8f));
+                if (l) l.intensity = li * Mathf.Clamp01(t / 1.2f);
+                yield return null;
+            }
+            rk.localPosition = to; rk.localRotation = r0; Object.Destroy(ring);
+            FX.BurstSparks(pos + Vector3.up * 0.5f, col, 24);
+            Sfx.Play("pickup", 0.5f, 1.4f);
             var lb = g.GetComponentInChildren<TMPro.TextMeshPro>(true); if (lb) lb.gameObject.SetActive(true);
             var it = g.GetComponent<Interactable>(); if (it) it.enabled = true;
             hud.Toast("FOUND: " + s.Name, s.Fact, "science", HC.Cyan);
@@ -349,44 +380,26 @@ namespace MissionMars
             f.rectTransform.Fill(); return f;
         }
 
-        /// <summary>The drill game: HOLD the mouse (or E) and the bit spins into the rock and gets hot; let go and it cools.
-        /// In the red it stops until it has cooled down. 5 seconds of drilling make a core.</summary>
+        /// <summary>(Dec 2026) the drill works BY ITSELF: a short spin into the top of the rock, chips fly, done.
+        /// No heat gauge and no panels (kids found the drill game fiddly).</summary>
         IEnumerator DrillGame(MarsSample s, Vector3 contact, Transform drill, Transform bit, Vector3 holdL, Vector3 aimL)
         {
-            var cg = ToolPanel("HOLD THE MOUSE TO DRILL", "Let go before the heat gets RED!", out var title, out var panel);
-            var depth = ToolBar(panel, "DEPTH", 66, new Color(0.45f, 0.9f, 1f), out _);
-            var heat = ToolBar(panel, "HEAT", 26, Pal.Good, out var heatBack);
-            var red = UIX.Img(heatBack.transform, "RedZone", new Color(1f, 0.25f, 0.2f, 0.35f), UISprites.Round); red.rectTransform.Set(new Vector2(0.85f, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            ParticleSystem sparks = FX.Sparks(contact, null, 0.001f); var em = sparks.emission; // (rate 0 would mean bursts every 2.5 s)
-            float prog = 0, h = 0, spin = 0, dustT = 0; bool hot = false; float hum = 0; bool autoHold = true;
+            Cinema.I.Caption("DRILLING A CORE…", 2.4f);
+            ParticleSystem sparks = FX.Sparks(contact, null, 0.001f); var em = sparks.emission; em.rateOverTime = 45;
+            float prog = 0, spin = 0, dustT = 0, hum = 0; const float Dur = 2.2f;
             while (prog < 1f)
             {
-                bool hold;
-                if (AutoDrill) { if (autoHold && h > 0.75f) autoHold = false; if (!autoHold && h < 0.3f) autoHold = true; hold = autoHold; }
-                else hold = (Input.GetMouseButton(0) || Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.Space)) && !Game.Paused;
-                bool drilling = hold && !hot && !Game.Paused;
-                if (drilling) { prog += Time.deltaTime / 5f; h += Time.deltaTime / 2.2f; }
-                else h -= Time.deltaTime / 1.5f;
-                h = Mathf.Clamp01(h);
-                if (h >= 1f && !hot) { hot = true; Sfx.Play("error", 0.6f); }
-                if (hot && h < 0.4f) { hot = false; Sfx.Play("beep", 0.4f, 1.4f); }
-                depth.fillAmount = prog; heat.fillAmount = h;
-                heat.color = h < 0.6f ? Pal.Good : h < 0.85f ? Pal.Warn : Pal.Bad;
-                title.text = Loc.T(hot ? "TOO HOT! LET GO" : drilling ? "DRILLING…" : "HOLD THE MOUSE TO DRILL");
-                title.color = hot ? Pal.Bad : HC.Cyan;
-                // the ice drill in your hands: its bit on the top of the rock, pushing in as the core grows; it shakes and spins while drilling
-                drill.localPosition = holdL + aimL * (0.07f * prog) + (drilling ? Random.insideUnitSphere * 0.003f : Vector3.zero);
-                spin += Time.deltaTime * (drilling ? 1400f : 0f); bit.localRotation = Quaternion.Euler(0, 0, spin);
-                if (drilling) player.Shake(0.012f, 0.06f);
-                                em.rateOverTime = drilling ? 45 : 0;
-                dustT -= Time.deltaTime; if (drilling && dustT <= 0) { FX.BurstSparks(contact + Vector3.up * 0.03f, s.Core, 6); dustT = 0.12f; } // rock chips in the colour of the rock
-                hum -= Time.deltaTime; if (drilling && hum <= 0) { Sfx.At("drill", contact, 0.5f, 0.85f + prog * 0.35f); hum = 0.24f; }
+                prog = Mathf.Min(1f, prog + Time.deltaTime / Dur);
+                drill.localPosition = holdL + aimL * (0.07f * prog) + Random.insideUnitSphere * 0.003f;
+                spin += Time.deltaTime * 1400f; bit.localRotation = Quaternion.Euler(0, 0, spin);
+                player.Shake(0.01f, 0.06f);
+                dustT -= Time.deltaTime; if (dustT <= 0) { FX.BurstSparks(contact + Vector3.up * 0.03f, s.Core, 6); dustT = 0.12f; } // rock chips in the colour of the rock
+                hum -= Time.deltaTime; if (hum <= 0) { Sfx.At("drill", contact, 0.5f, 0.85f + prog * 0.35f); hum = 0.24f; }
                 yield return null;
             }
             em.rateOverTime = 0; Object.Destroy(sparks.gameObject, 1.2f);
-            title.text = Loc.T("CORE DRILLED!"); title.color = Pal.Good; depth.fillAmount = 1;
-            yield return new WaitForSeconds(0.5f);
-            Object.Destroy(cg);
+            Cinema.I.Caption("CORE DRILLED!", 1.4f);
+            yield return new WaitForSeconds(0.3f);
         }
     }
 }

@@ -13,8 +13,8 @@ namespace MissionMars
         public static readonly Color Amber = new Color(1f, 0.68f, 0.25f);
         public static readonly Color Red = new Color(1f, 0.3f, 0.28f);
         public static readonly Color Green = new Color(0.4f, 1f, 0.6f);
-        public static readonly Color Glass = new Color(0.015f, 0.03f, 0.045f, 0.62f);
-        public static readonly Color Line = new Color(0.6f, 0.9f, 1f, 0.16f);
+        public static readonly Color Glass = new Color32(6, 16, 28, 232); // (design sheet) navy glass
+        public static readonly Color Line = new Color(0.31f, 0.85f, 1f, 0.38f);
         public static readonly Color Text = new Color(0.92f, 0.96f, 1f);
         public static readonly Color Dim = new Color(0.62f, 0.72f, 0.8f);
         public static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
@@ -31,7 +31,7 @@ namespace MissionMars
         // vitals
         class Bar { public TextMeshProUGUI Label; public RectTransform Fill; public Image FillImg; public TextMeshProUGUI Val; public Image Icon; public float Shown = 1; public Color Col; public CanvasGroup G; }
         Bar o2, water, health, rad, energy; RectTransform vitRt; TextMeshProUGUI lookHint;
-        RectTransform compRt, botRt; // the compass strip (kept clear of the side panels) and NOVA's message box
+        RectTransform compRt, botRt; Image compBack, promptChip; // the compass strip (kept clear of the side panels) and NOVA's message box
         // objective
         TextMeshProUGUI objTitle, objBody; CanvasGroup objGroup; RectTransform objRt;
         // top-left
@@ -72,9 +72,15 @@ namespace MissionMars
 
         public static Image Glass(Transform p, string n, Vector2 anchor, Vector2 pos, Vector2 size, Color? c = null)
         {
-            var i = UIX.Img(p, n, c ?? HC.Glass, UISprites.Round); i.rectTransform.At(anchor, pos, size);
-            var o = UIX.Img(i.transform, "Line", HC.Line, UISprites.RoundOutline); o.rectTransform.Fill();
+            var i = UIX.Img(p, n, c ?? HC.Glass, UISprites.Round); i.rectTransform.At(anchor, pos, size); i.pixelsPerUnitMultiplier = 1.3f;
+            var o = UIX.Img(i.transform, "Line", HC.Line, UISprites.RoundOutline); o.rectTransform.Fill(); o.pixelsPerUnitMultiplier = 1.3f;
             return i;
+        }
+        /// <summary>(design sheet) a big HUD panel: the thin line becomes the glowing cyan-to-orange edge.</summary>
+        internal static void Framed(Image glass)
+        {
+            var l = glass.transform.Find("Line"); if (l) l.gameObject.SetActive(false);
+            SK.Edge(glass.transform).pixelsPerUnitMultiplier = 1.3f;
         }
 
         void Build()
@@ -92,11 +98,12 @@ namespace MissionMars
             // ---- top-left: mission clock + live sun ----
             var tl = Glass(OnFootLayer, "Clock", new Vector2(0, 1), new Vector2(40, -36), new Vector2(430, 92));
             tl.rectTransform.pivot = new Vector2(0, 1); tl.rectTransform.anchoredPosition = new Vector2(40, -36);
-            var acc = UIX.Img(tl.transform, "Acc", HC.Cyan); acc.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(3, -24));
+            Framed(tl);
             clockTxt = UIX.Text(tl.transform, "", 22, HC.Text, R.Bold); clockTxt.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(20, -12), new Vector2(-30, -20)); clockTxt.characterSpacing = 3;
             sunTxt = UIX.Text(tl.transform, "", 17, HC.Dim, R.Mono); sunTxt.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(20, -50), new Vector2(-30, -20));
 
             // ---- top-centre compass ----
+            compBack = Glass(OnFootLayer, "CompassBack", new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(760, 48)); compBack.pixelsPerUnitMultiplier = 22f / 24f; compBack.transform.GetChild(0).GetComponent<Image>().pixelsPerUnitMultiplier = 22f / 24f;
             var comp = UIX.Img(OnFootLayer, "Compass", new Color(0, 0, 0, 0)); comp.rectTransform.At(new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(760, 44)); compRt = comp.rectTransform;
             var mask = comp.gameObject.AddComponent<RectMask2D>(); mask.softness = new Vector2Int(120, 0);
             var line = UIX.Img(comp.transform, "Base", HC.Line); line.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(0, 1));
@@ -107,7 +114,7 @@ namespace MissionMars
                 if (major || mid)
                 {
                     string l = d == 0 ? "N" : d == 90 ? "E" : d == 180 ? "S" : d == 270 ? "W" : d == 45 ? "NE" : d == 135 ? "SE" : d == 225 ? "SW" : "NW";
-                    var t = UIX.Text(compassStrip, l, major ? 22 : 15, major ? HC.Text : HC.Dim, R.Bold, TextAlignmentOptions.Center);
+                    var t = UIX.Text(compassStrip, l, major ? 22 : 15, d == 0 ? SK.Orange : major ? HC.Text : HC.Dim, R.Bold, TextAlignmentOptions.Center);
                     t.rectTransform.At(new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(60, 26)); compassTicks.Add((t.rectTransform, d));
                 }
                 else
@@ -119,23 +126,24 @@ namespace MissionMars
 
             // ---- top-right objective ----
             objRt = Glass(OnFootLayer, "Objective", new Vector2(1, 1), new Vector2(-40, -36), new Vector2(560, 160)).rectTransform; objRt.pivot = new Vector2(1, 1); objRt.anchoredPosition = new Vector2(-40, -36);
-            objGroup = objRt.gameObject.AddComponent<CanvasGroup>();
-            var oh = UIX.Text(objRt, "YOUR MISSION", 18, HC.Amber, R.Bold); oh.characterSpacing = 8; oh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -14), new Vector2(-40, 26));
-            var ob = UIX.Img(objRt, "Acc", HC.Amber); ob.rectTransform.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(3, -24));
+            objGroup = objRt.gameObject.AddComponent<CanvasGroup>(); Framed(objRt.GetComponent<Image>());
+            var oh = UIX.Text(objRt, "YOUR MISSION", 18, SK.Orange, R.Bold); oh.characterSpacing = 8; oh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -14), new Vector2(-40, 26));
+            
             objTitle = UIX.Text(objRt, "", 32, HC.Text, R.Bold); objTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -42), new Vector2(-40, 40));
             objBody = UIX.Text(objRt, "", 23, HC.Text, R.Body); objBody.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -84), new Vector2(-40, 70));
             objGroup.alpha = 0;
 
             // ---- bottom-left vitals ----
             var vit = Glass(Root, "Vitals", new Vector2(0, 0), new Vector2(40, 40), new Vector2(470, 200)); vit.rectTransform.pivot = Vector2.zero; vit.rectTransform.anchoredPosition = new Vector2(40, 40); vitRt = vit.rectTransform; // NOT in the on-foot layer: air, water and energy stay on screen in the rover too
-            vitG = vit.gameObject.AddComponent<CanvasGroup>(); // fades away while NOVA's big box is open (it would sit on top of it)
-            var vh = UIX.Text(vit.transform, "MY SPACESUIT", 17, HC.Dim, R.Bold); vh.characterSpacing = 8; vh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -12), new Vector2(-30, 20));
+            vitG = vit.gameObject.AddComponent<CanvasGroup>(); Framed(vit); // fades away while NOVA's big box is open (it would sit on top of it)
+            var vh = UIX.Text(vit.transform, "MY SPACESUIT", 17, SK.Cyan, R.Bold); vh.characterSpacing = 8; vh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(20, -12), new Vector2(-30, 20));
             // one main colour: AIR, WATER and ENERGY are always there; RADIATION and HEALTH appear only when they matter
-            o2 = MakeBar(vit.transform, 0, "AIR", "air", HC.Cyan);
-            water = MakeBar(vit.transform, 1, "WATER", "water", HC.Cyan);
-            energy = MakeBar(vit.transform, 2, "ENERGY", "food", HC.Cyan);
-            rad = MakeBar(vit.transform, 3, "RADIATION", "flare", HC.Amber);
-            health = MakeBar(vit.transform, 4, "HEALTH", "health", HC.Amber);
+            // (design sheet) each bar its own colour: air cyan, water blue, energy orange, radiation purple, health green
+            o2 = MakeBar(vit.transform, 0, "AIR", "air", SK.Cyan);
+            water = MakeBar(vit.transform, 1, "WATER", "water", new Color32(90, 160, 255, 255));
+            energy = MakeBar(vit.transform, 2, "ENERGY", "food", SK.Orange);
+            rad = MakeBar(vit.transform, 3, "RADIATION", "flare", new Color32(190, 120, 255, 255));
+            health = MakeBar(vit.transform, 4, "HEALTH", "health", SK.Green);
             rad.G.alpha = 0; health.G.alpha = 0;
 
             DriveHud = RoverDash.Create(Root);
@@ -146,9 +154,9 @@ namespace MissionMars
             for (int i = 0; i < Survival.Slots; i++)
             {
                 var s = Glass(hotbar, "Slot" + i, new Vector2(0, 0.5f), new Vector2(i * 84 + 4, 0), new Vector2(76, 76)); s.rectTransform.pivot = new Vector2(0, 0.5f); s.rectTransform.anchoredPosition = new Vector2(i * 84 + 4, 0);
-                var sel = UIX.Img(s.transform, "Sel", HC.Cyan, UISprites.RoundOutline); sel.rectTransform.Fill(-2); sel.enabled = false;
+                var sel = UIX.Img(s.transform, "Sel", SK.Orange, UISprites.Edge3); sel.pixelsPerUnitMultiplier = 1.3f; sel.rectTransform.Fill(-2); sel.enabled = false;
                 var ic = UIX.Img(s.transform, "Icon", Color.white); ic.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(44, 44)); ic.preserveAspect = true; ic.enabled = false;
-                var k = UIX.Text(s.transform, (i + 1).ToString(), 14, HC.Dim, R.Mono); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -4), new Vector2(20, 18));
+                var k = UIX.Text(s.transform, (i + 1).ToString(), 15, SK.Muted, R.Bold); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -4), new Vector2(20, 18));
                 var cnt = UIX.Text(s.transform, "", 22, Color.white, R.Bold, TextAlignmentOptions.BottomRight); cnt.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 2), new Vector2(-8, 26));
                 cnt.outlineWidth = 0.25f; cnt.outlineColor = new Color32(0, 0, 0, 220);
                 slots.Add((s, ic, k, sel)); slotCount.Add(cnt);
@@ -161,8 +169,9 @@ namespace MissionMars
             holdRing = UIX.Img(OnFootLayer, "Hold", HC.Cyan, UISprites.Ring); holdRing.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 46));
             holdRing.type = Image.Type.Filled; holdRing.fillMethod = Image.FillMethod.Radial360; holdRing.fillOrigin = 2; holdRing.fillAmount = 0;
             promptGroup = UIX.Go("Prompt", OnFootLayer).AddComponent<CanvasGroup>(); var prt = (RectTransform)promptGroup.transform; prt.At(new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(700, 46));
-            var kc = Glass(prt, "Key", new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(42, 42), new Color(0.9f, 0.95f, 1f, 0.95f));
-            keyCap = UIX.Text(kc.transform, "E", 22, new Color(0.05f, 0.08f, 0.1f), R.Bold, TextAlignmentOptions.Center); keyCap.rectTransform.Fill();
+            promptChip = Glass(prt, "Chip", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300, 62)); promptChip.rectTransform.pivot = new Vector2(0, 0.5f); promptChip.rectTransform.anchoredPosition = new Vector2(-37, 0); Framed(promptChip);
+            var kc = Glass(prt, "Key", new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(42, 42), SK.KeyFill); kc.transform.GetChild(0).GetComponent<Image>().color = SK.Cyan;
+            keyCap = UIX.Text(kc.transform, "E", 22, Color.white, R.Bold, TextAlignmentOptions.Center); keyCap.rectTransform.Fill();
             prompt = UIX.Text(prt, "", 28, HC.Text, R.Bold, TextAlignmentOptions.Left); prompt.characterSpacing = 2;
             prompt.rectTransform.Set(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 0), new Vector2(600, 44));
             promptGroup.alpha = 0;
@@ -194,7 +203,7 @@ namespace MissionMars
 
             // ---- toast (item picked up etc.) ----
             toastGroup = UIX.Go("Toast", Root).AddComponent<CanvasGroup>(); var trt = (RectTransform)toastGroup.transform; trt.At(new Vector2(1, 0.5f), new Vector2(-40, 60), new Vector2(500, 100)); trt.pivot = new Vector2(1, 0.5f); trt.anchoredPosition = new Vector2(-40, 60);
-            var tbg = Glass(trt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); tbg.rectTransform.Fill();
+            var tbg = Glass(trt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); tbg.rectTransform.Fill(); Framed(tbg);
             toastIcon = UIX.Img(trt, "Icon", HC.Cyan); toastIcon.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(46, 46)); toastIcon.preserveAspect = true;
             toastTitle = UIX.Text(trt, "", 25, HC.Text, R.Bold); toastTitle.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(80, -12), new Vector2(-96, -20));
             toastSub = UIX.Text(trt, "", 20, HC.Dim, R.Body); toastSub.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(80, -44), new Vector2(-96, -20));
@@ -209,9 +218,9 @@ namespace MissionMars
             b.Icon = UIX.Img(r, "Icon", c, Icons.Get(icon)); b.Icon.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30));
             var l = UIX.Text(r, label, 20, HC.Text, R.Bold); b.Label=l; l.characterSpacing = 4; l.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, 0), new Vector2(190, 22));
             b.Val = UIX.Text(r, "", 21, HC.Text, R.Mono, TextAlignmentOptions.Right); b.Val.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), Vector2.zero, new Vector2(230, 22));
-            var track = UIX.Img(r, "Track", new Color(1, 1, 1, 0.08f)); track.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(40, 2), new Vector2(-40, 8));
-            b.FillImg = UIX.Img(track.transform, "Fill", c); b.Fill = b.FillImg.rectTransform; b.Fill.Set(Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
-            for (int i = 1; i < 10; i++) { var gap = UIX.Img(track.transform, "Gap", new Color(0.01f, 0.02f, 0.03f, 0.9f)); gap.rectTransform.Set(new Vector2(i / 10f, 0), new Vector2(i / 10f, 1), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(3, 0)); }
+            // (design sheet) a smooth round bar on a dark round track
+            var track = UIX.Img(r, "Track", new Color(1, 1, 1, 0.1f), UISprites.Round); track.pixelsPerUnitMultiplier = 22f / 5f; track.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(40, 1), new Vector2(-40, 10));
+            b.FillImg = UIX.Img(track.transform, "Fill", c, UISprites.Round); b.FillImg.pixelsPerUnitMultiplier = 22f / 5f; b.Fill = b.FillImg.rectTransform; b.Fill.Set(Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
             return b;
         }
 
@@ -442,6 +451,7 @@ namespace MissionMars
                 string v = cur ? cur.Verb : "", l = cur ? cur.Label : "";
                 if (cur && Loc.Prompt(cur.Verb, cur.Label, out var pv, out var pl)) { v = pv; l = pl; } else if (cur) { v = Loc.T(v); l = Loc.T(l); }
                 prompt.text = forced ? Loc.T(ForcedPrompt) : $"{v.ToUpper()}  <color={HC.Hex(HC.Cyan)}>{l}</color>";
+                if (promptChip) promptChip.rectTransform.sizeDelta = new Vector2(Mathf.Min(prompt.preferredWidth, 600) + 37 + 34 + 22, 62);
             }
             holdRing.fillAmount = Interactor ? Interactor.HoldProgress : 0;
             crosshair.color = showPrompt ? HC.Cyan : new Color(1, 1, 1, onFoot ? 0.7f : 0);
@@ -474,7 +484,7 @@ namespace MissionMars
         void Layout(float dt)
         {
             float rw = Root.rect.width;
-            if (compRt) compRt.sizeDelta = new Vector2(Mathf.Clamp(rw - 2 * (40 + 560 + 24), 240, 760), compRt.sizeDelta.y);
+            if (compRt) { compRt.sizeDelta = new Vector2(Mathf.Clamp(rw - 2 * (40 + 560 + 24), 240, 760), compRt.sizeDelta.y); if (compBack) compBack.rectTransform.sizeDelta = new Vector2(compRt.sizeDelta.x + 20, 48); }
             // (NOVA's small note sits on the right, away from the suit panel and the bag: it needs no moving)
         }
 

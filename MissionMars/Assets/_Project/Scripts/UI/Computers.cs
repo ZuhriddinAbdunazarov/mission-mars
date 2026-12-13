@@ -52,9 +52,9 @@ namespace MissionMars
         {
             group = root.gameObject.AddComponent<CanvasGroup>();
             var dim = UIX.Img(root, "Dim", new Color(0, 0.01f, 0.02f, 0.8f), null, true); dim.rectTransform.Fill();
-            var c = UIX.Img(root, "Card", new Color(0.02f, 0.035f, 0.05f, 1f), UISprites.Round, true); card = c.rectTransform; card.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 900));
-            var o = UIX.Img(card, "Line", new Color(0.45f, 0.9f, 1f, 0.4f), UISprites.RoundOutline); o.rectTransform.Fill();
-            title = UIX.Text(card, "", 44, HC.Text, R.Title); title.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(50, -30), new Vector2(-100, 60));
+            // (design sheet) the navy panel with the glowing cyan-to-orange edge
+            var c = SK.Panel(root, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 900), true); card = c.rectTransform;
+            title = UIX.Text(card, "", 44, Color.white, R.Title); title.fontStyle = FontStyles.Bold; title.characterSpacing = 6; title.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(50, -30), new Vector2(-100, 60));
             view = UIX.Go("View", card).RT(); view.Set(new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(40, 10), new Vector2(820, -200));
             info = UIX.Text(card, "", 27, HC.Text, R.KidBody); info.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-50, -110), new Vector2(700, 620));
             var close = UIX.Button(card, "CLOSE  (E)", Close, 300, 60, 24, HC.Cyan); ((RectTransform)close.transform).At(new Vector2(1, 0), new Vector2(-210, 55), new Vector2(300, 60));
@@ -304,8 +304,8 @@ namespace MissionMars
             for (int i = 0; i < 8; i++)
             {
                 int k = i; float x = 95 + (i % 4) * 203, y = -175 - (i / 4) * 228;
-                var bg = UIX.Img(view, "Tile", new Color(1, 1, 1, 0.06f), UISprites.Round, true); Put(bg.rectTransform, new Vector2(0, 1), new Vector2(x, y), new Vector2(190, 214)); Pw(bg.gameObject);
-                var edge = UIX.Img(bg.transform, "Edge", new Color(1, 1, 1, 0.15f), UISprites.RoundOutline); edge.rectTransform.Fill();
+                var bg = UIX.Img(view, "Tile", SK.Row, UISprites.Round, true); bg.pixelsPerUnitMultiplier = 1.6f; Put(bg.rectTransform, new Vector2(0, 1), new Vector2(x, y), new Vector2(190, 214)); Pw(bg.gameObject);
+                var edge = UIX.Img(bg.transform, "Edge", SK.BtnLine, UISprites.RoundOutline); edge.pixelsPerUnitMultiplier = 1.6f; edge.rectTransform.Fill();
                 var b = bg.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None;
                 if (i == 7)
                 {   // HELP: shows the long explanation
@@ -325,11 +325,11 @@ namespace MissionMars
                 tl.state = UIX.Text(tl.pill.transform, "OFF", 22, Color.white, R.Bold, TextAlignmentOptions.Center); tl.state.rectTransform.Fill();
                 tiles.Add(tl);
             }
-            var go = UIX.Button(view, "START THE NIGHT", RunNight, 460, 86, 32, HC.Amber); Put((RectTransform)go.transform, new Vector2(0, 0), new Vector2(400, 62), new Vector2(460, 86)); Pw(go.gameObject);
+            var go = SK.Style(UIX.Button(view, "START THE NIGHT", RunNight, 460, 86, 32, HC.Amber), SK.Kind.Orange); Put((RectTransform)go.transform, new Vector2(0, 0), new Vector2(400, 62), new Vector2(460, 86)); Pw(go.gameObject);
             // the BIG battery on the right: it fills up while you switch machines on
-            var body = UIX.Img(card, "BigBattery", new Color(1, 1, 1, 0.07f), UISprites.Round); Put(body.rectTransform, new Vector2(1, 1), new Vector2(-360, -300), new Vector2(230, 330)); Pw(body.gameObject);
-            var bodyEdge = UIX.Img(body.transform, "Edge", new Color(1, 1, 1, 0.55f), UISprites.RoundOutline); bodyEdge.rectTransform.Fill();
-            var cap = UIX.Img(card, "Cap", new Color(1, 1, 1, 0.55f), UISprites.Round); Put(cap.rectTransform, new Vector2(1, 1), new Vector2(-360, -124), new Vector2(90, 24)); Pw(cap.gameObject);
+            var body = UIX.Img(card, "BigBattery", SK.Row, UISprites.Round); Put(body.rectTransform, new Vector2(1, 1), new Vector2(-360, -300), new Vector2(230, 330)); Pw(body.gameObject);
+            var bodyEdge = UIX.Img(body.transform, "Edge", SK.Cyan, UISprites.Edge3); bodyEdge.rectTransform.Fill();
+            var cap = UIX.Img(card, "Cap", SK.Cyan, UISprites.Round); Put(cap.rectTransform, new Vector2(1, 1), new Vector2(-360, -124), new Vector2(90, 24)); Pw(cap.gameObject);
             var inner = UIX.Go("Inner", body.transform).RT(); inner.Fill(14);
             energyFill = UIX.Img(inner, "Fill", HC.Green, UISprites.Round); energyFill.rectTransform.anchorMin = Vector2.zero; energyFill.rectTransform.anchorMax = new Vector2(1, 0); energyFill.rectTransform.pivot = new Vector2(0.5f, 0); energyFill.rectTransform.offsetMin = energyFill.rectTransform.offsetMax = Vector2.zero;
             energyBig = UIX.Text(body.transform, "0", 84, Color.white, R.Bold, TextAlignmentOptions.Center); energyBig.rectTransform.Set(new Vector2(0, 0.42f), new Vector2(1, 0.82f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -360,12 +360,12 @@ namespace MissionMars
             for (int i = 0; i < Devices.Length && i < tiles.Count; i++)
             {
                 bool on = onOff[i]; var tl = tiles[i];
-                tl.bg.color = on ? new Color(0.2f, 0.75f, 0.4f, 0.38f) : new Color(1, 1, 1, 0.05f);
-                tl.edge.color = on ? new Color(0.45f, 1f, 0.6f, 0.95f) : new Color(1, 1, 1, 0.15f);
+                tl.bg.color = on ? new Color32(14, 52, 40, 235) : SK.Row;
+                tl.edge.color = on ? SK.Green : SK.BtnLine;
                 tl.icon.color = on ? Color.white : new Color(1, 1, 1, 0.4f);
                 tl.name.color = on ? Color.white : new Color(1, 1, 1, 0.6f);
-                tl.pill.color = on ? new Color(0.3f, 0.9f, 0.45f, 1f) : new Color(1, 1, 1, 0.12f);
-                tl.state.text = on ? "ON" : "OFF"; tl.state.color = on ? new Color(0.03f, 0.12f, 0.05f) : Color.white;
+                tl.pill.color = on ? SK.Green : SK.SwitchOff;
+                tl.state.text = on ? "ON" : "OFF"; tl.state.color = on ? new Color32(4, 28, 14, 255) : SK.Muted;
             }
             float u = Used();
             energyFill.rectTransform.anchorMax = new Vector2(1, Mathf.Clamp01(u / Battery));

@@ -112,6 +112,12 @@ namespace MissionMars
                 // holding an arrow turns faster and faster: a full 360 in about 1.5 seconds
                 turnHold = turn != 0 ? turnHold + dt : 0;
                 yaw += turn * Mathf.Lerp(150f, 300f, Mathf.Clamp01(turnHold / 0.6f)) * dt;
+                if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused && !Game.PointerOverUI)
+                {   // the mouse is loose (browser, after a pop-up): it would stop at the screen edge. Push it to the LEFT or RIGHT
+                    // edge and you keep turning, all the way round (until one click locks the mouse again)
+                    float ex = Input.mousePosition.x / Mathf.Max(1, Screen.width);
+                    if (ex >= 0 && ex <= 1) { float edge = ex < 0.06f ? -(1 - ex / 0.06f) : ex > 0.94f ? (ex - 0.94f) / 0.06f : 0; yaw += edge * 160f * dt; }
+                }
                 // the first frames after the mouse comes back can carry one huge jump: ignore them, and never more than 25 degrees a frame
                 float mx = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25);
                 float my = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
@@ -130,13 +136,17 @@ namespace MissionMars
                 else { yaw += mx; pitch -= my; }
                 pitch = Mathf.Clamp(pitch, -85, 85);
             }
-            else if (Frozen && !UIState.Modal && !UIState.Cinematic && !NoOrbit && !Resting && HeadHeight > 1.2f && Application.isFocused)
-            {   // the story holds you still (a cage ride, a machine at work...): you can still HOLD the right mouse button and look all round you
+            else if (Frozen && !UIState.Modal && !UIState.Cinematic && !NoOrbit && !Resting && Application.isFocused)
+            {   // the story holds you still (a cage ride, sitting, a machine at work...): you can STILL turn your head all the way round
+                // with the mouse (or the arrow keys), and HOLD the right mouse button to fly the camera round you
                 float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25), my = Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
-                bool orbitNow = Input.GetMouseButton(1) || FakeOrbit;
+                if (skipMouse > 0) { mx = my = 0; skipMouse--; }
+                float turn = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+                bool orbitNow = (Input.GetMouseButton(1) || FakeOrbit) && HeadHeight > 1.2f;
                 if (orbitNow && !Orbiting) { orbitYaw = 0; orbitPitch = Mathf.Clamp(pitch + 12f, -20f, 60f); }
                 Orbiting = orbitNow;
                 if (Orbiting) { orbitYaw += mx; orbitPitch = Mathf.Clamp(orbitPitch - my, -35f, 80f); orbitBack = 1; }
+                else { yaw += mx + turn * 200f * dt; pitch = Mathf.Clamp(pitch - my, -85, 85); }
             }
             else Orbiting = false;
 

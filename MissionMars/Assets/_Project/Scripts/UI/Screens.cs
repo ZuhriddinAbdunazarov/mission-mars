@@ -91,11 +91,8 @@ namespace MissionMars
 
         static Image Card(Transform p, Vector2 size, Color accent)
         {
-            var c = UIX.Img(p, "Card", new Color(0.02f, 0.035f, 0.05f, 0.94f), UISprites.Round, true); c.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, size);
-            var o = UIX.Img(c.transform, "Line", new Color(accent.r, accent.g, accent.b, 0.35f), UISprites.RoundOutline); o.rectTransform.Fill();
-            var top = UIX.Img(c.transform, "Top", new Color(accent.r, accent.g, accent.b, 0.1f), UISprites.HGradient); top.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(2, -2), new Vector2(-4, 100));
-            UIX.Corners(c.transform, accent, 20);
-            return c;
+            // the design sheet's panel: navy glass with a cyan-to-orange glowing edge and a soft shadow
+            return SK.Panel(p, "Card", new Vector2(0.5f, 0.5f), Vector2.zero, size);
         }
 
         static Button Btn(Transform p, string label, Action a, Vector2 pos, float w = 380, float h = 64, Color? accent = null, Vector2? anchor = null)
@@ -207,82 +204,104 @@ namespace MissionMars
 
 
             // ---------------- CONTROLS ----------------
+            // (design sheet) two columns of keyboard key caps, each with what it does
             controls = Layer("Controls", true);
             string[,] rows = { { "W A S D", "Walk" }, { "MOUSE", "Look around (arrow keys turn too)" }, { "SHIFT", "Tap: run (tap again: walk)" }, { "SPACE", "Jump: 2 seconds in the air (Mars gravity is 38%)" }, { "E", "Use / pick up / close a card" }, { "V", "See your astronaut (back view)" }, { "HOLD RIGHT MOUSE", "Look all around you (360°)" }, { "WHEEL", "Zoom in the back view" }, { "1 – 6", "Choose an item in your bag" }, { "F / RIGHT CLICK", "Eat the food in your bag" }, { "C", "Open your NASA card album" }, { "H", "Stuck? NOVA helps" }, { "ENTER", "Skip NOVA's message" }, { "HOLD SPACE", "Skip a film" }, { "ESC", "Pause" } };
-            int nRows = rows.GetLength(0); const float RowH = 50;
-            var cc = Card(controls.transform, new Vector2(1060, 130 + nRows * RowH + 110), HC.Cyan);
-            cc.color = new Color(0.02f, 0.035f, 0.05f, 1f); // solid: the pause menu never shows through
-            var ch = UIX.Text(cc.transform, "CONTROLS", 34, HC.Text, R.Title, TextAlignmentOptions.Center); ch.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(0, 50));
-            for (int i = 0; i < nRows; i++)
-            {   // one line per row: long words (Russian) shrink a little instead of running into the next row
-                if (i % 2 == 0) { var band = UIX.Img(cc.transform, "Band" + i, new Color(1, 1, 1, 0.035f), UISprites.Round); band.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -106 - i * RowH), new Vector2(-60, RowH - 4)); }
-                var k = UIX.Text(cc.transform, rows[i, 0], 24, HC.Cyan, R.Bold, TextAlignmentOptions.MidlineRight); k.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -106 - i * RowH), new Vector2(330, RowH - 4));
-                k.enableWordWrapping = false; k.enableAutoSizing = true; k.fontSizeMin = 13; k.fontSizeMax = 24;
-                var v = UIX.Text(cc.transform, rows[i, 1], 24, HC.Text, R.Body, TextAlignmentOptions.MidlineLeft); v.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(400, -106 - i * RowH), new Vector2(620, RowH - 4));
-                v.enableWordWrapping = false; v.enableAutoSizing = true; v.fontSizeMin = 14; v.fontSizeMax = 24;
-            }
-            Btn(cc.transform, "BACK", () => Show(controls, false), new Vector2(0, 44), 260, 56, HC.Cyan, new Vector2(0.5f, 0));
-
-            // ---------------- PAUSE ----------------
-            // the same look as the start menu: a big title, then one column of wide buttons with icons
-            pause = Layer("Pause", true);
-            var pglow = UIX.Img(pause.transform, "Glow", new Color(1f, 0.45f, 0.15f, 0.08f), UISprites.Glow);
-            pglow.rectTransform.Set(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1400, 1100));
-            for (int sh = 0; sh < 2; sh++)
             {
-                var pt = UIX.Text(pause.transform, "PAUSED", 104, sh == 0 ? new Color(0.25f, 0.06f, 0.02f, 0.85f) : Color.white, R.Title, TextAlignmentOptions.Center); pt.characterSpacing = 16;
-                pt.enableWordWrapping = false; pt.enableAutoSizing = true; pt.fontSizeMin = 50; pt.fontSizeMax = 104;
-                pt.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(sh == 0 ? 6 : 0, sh == 0 ? -118 : -110), new Vector2(1200, 130));
-            }
-            var psub = UIX.Text(pause.transform, "Take a break, astronaut! Mars will wait for you.", 24, HC.Amber, R.Bold, TextAlignmentOptions.Center);
-            psub.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -246), new Vector2(1000, 34));
-            {
-                const float PW = 640, PG = 12; float phalf = (PW - PG) / 2, py = 0;
-                var col = UIX.Go("Column", pause.transform).RT(); col.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -306), new Vector2(PW, 600));
-                Color fill = new Color(0.1f, 0.12f, 0.16f, 0.9f);
-                RectTransform Box(Vector2 pos, Vector2 size) { var h = UIX.Go("Box", col).RT(); h.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), pos, size); return h; }
-                void Row(string l1, Action a1, string i1, Color c1, string l2 = null, Action a2 = null, string i2 = null, Color c2 = default)
+                int nRows = rows.GetLength(0), perCol = (nRows + 1) / 2; const float RowH = 60, CW = 640, KH = 44;
+                var cc = Card(controls.transform, new Vector2(CW * 2 + 120, 150 + perCol * RowH + 110), HC.Cyan);
+                cc.color = SK.NavySolid; // solid: the pause menu never shows through
+                SK.Title(cc.transform, "CONTROLS", 42, -38);
+                for (int i = 0; i < nRows; i++)
                 {
-                    if (l2 == null) TitleBtn(Box(new Vector2(0, py), new Vector2(PW, 66)), l1, a1, PW, 66, fill, c1, 24, i1);
+                    int col = i / perCol, r = i % perCol;
+                    var row = UIX.Go("Row" + i, cc.transform).RT();
+                    row.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + col * (CW + 0), -130 - r * RowH), new Vector2(CW - 20, RowH - 8));
+                    var rowHl = row.gameObject.AddComponent<HorizontalLayoutGroup>(); rowHl.spacing = 8; rowHl.childAlignment = TextAnchor.MiddleLeft;
+                    rowHl.childControlWidth = true; rowHl.childControlHeight = true; rowHl.childForceExpandWidth = false; rowHl.childForceExpandHeight = false;
+                    string key = rows[i, 0];
+                    void Word(string w, Color c) { var t = UIX.Text(row, w, 20, c, R.Bold, TextAlignmentOptions.Center); t.enableWordWrapping = false; }
+                    if (key.StartsWith("HOLD ")) { Word("HOLD", SK.Muted); key = key.Substring(5); }
+                    if (key == "W A S D") foreach (var l in new[] { "W", "A", "S", "D" }) SK.Keycap(row, l, KH, 22);
                     else
                     {
-                        TitleBtn(Box(new Vector2(-(phalf + PG) / 2, py), new Vector2(phalf, 66)), l1, a1, phalf, 66, fill, c1, 24, i1);
-                        TitleBtn(Box(new Vector2((phalf + PG) / 2, py), new Vector2(phalf, 66)), l2, a2, phalf, 66, fill, c2, 24, i2);
+                        var parts = key.Split(new[] { " / " }, StringSplitOptions.None);
+                        for (int p = 0; p < parts.Length; p++) { if (p > 0) Word("/", SK.Muted); SK.Keycap(row, parts[p], KH, 22); }
                     }
-                    py -= 66 + PG;
+                    var v = UIX.Text(row, rows[i, 1], 23, HC.Text, R.Body, TextAlignmentOptions.MidlineLeft);
+                    v.enableWordWrapping = false; v.enableAutoSizing = true; v.fontSizeMin = 14; v.fontSizeMax = 23; v.margin = new Vector4(10, 0, 0, 0);
+                    var le = v.gameObject.AddComponent<LayoutElement>(); le.minWidth = 10; le.preferredWidth = 10; le.flexibleWidth = 1; le.preferredHeight = KH;
                 }
-                TitleBtn(Box(new Vector2(0, py), new Vector2(PW, 80)), "RESUME", () => TogglePause(false), PW, 80, new Color(0.9f, 0.38f, 0.1f, 0.97f), HC.Amber, 32, "play");
-                py -= 80 + PG + 2;
-                Row("NASA DATA", () => OpenData(true), "data", HC.Cyan, "CONTROLS", () => Show(controls, true), "mouse", HC.Cyan);
-                Row("SETTINGS", () => OpenSettings(), "gear", HC.Cyan, "RESTART MISSION", () => { TogglePause(false); OnRestart?.Invoke(); }, "restart", HC.Amber);
-                Row("HANDBOOK", () => Application.OpenURL(BookUrl), "book", HC.Green, "GITHUB", () => Application.OpenURL(GithubUrl), "github", HC.Green);
-                if (Application.platform != RuntimePlatform.WebGLPlayer) Row("QUIT GAME", () => Application.Quit(), "exit", HC.Cyan);
-                var hint = UIX.Text(col, "Press ESC to go back to the game", 18, new Color(1, 1, 1, 0.55f), R.Body, TextAlignmentOptions.Center);
-                hint.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, py - 10), new Vector2(PW, 26));
+                Btn(cc.transform, "BACK", () => Show(controls, false), new Vector2(0, 44), 260, 58, HC.Cyan, new Vector2(0.5f, 0));
+            }
+
+            // ---------------- PAUSE ----------------
+            // (design sheet) one panel: PAUSED, an orange line, a big orange RESUME, then pairs of light buttons
+            pause = Layer("Pause", true);
+            {
+                bool quit = Application.platform != RuntimePlatform.WebGLPlayer;
+                const float PW = 760, Pad = 48, BH = 66, G = 14; float inner = PW - 2 * Pad, half = (inner - G) / 2;
+                float pauseH = 186 + 80 + G + 3 * (BH + G) + (quit ? BH + G : 0) + 34;
+                var pp = SK.Panel(pause.transform, "PausePanel", new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(PW, pauseH));
+                SK.Title(pp.transform, "PAUSED", 64, -36, 14);
+                var psub = UIX.Text(pp.transform, "Take a break, astronaut! Mars will wait for you.", 25, SK.Orange, R.Bold, TextAlignmentOptions.Center);
+                psub.enableWordWrapping = false; psub.enableAutoSizing = true; psub.fontSizeMin = 16; psub.fontSizeMax = 25;
+                psub.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -122), new Vector2(-2 * Pad, 34));
+                float py = -186;
+                Button PBtn(string l, Action a, float x, float w, float h, SK.Kind k)
+                {
+                    var b = UIX.Button(pp.transform, l, a, w, h, h > 70 ? 30 : 23, HC.Cyan);
+                    ((RectTransform)b.transform).Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, py), new Vector2(w, h));
+                    return SK.Style(b, k);
+                }
+                PBtn("RESUME", () => TogglePause(false), 0, inner, 80, SK.Kind.Orange); py -= 80 + G;
+                void Pair(string l1, Action a1, string l2, Action a2)
+                {
+                    PBtn(l1, a1, -(half + G) / 2, half, BH, SK.Kind.Outline);
+                    PBtn(l2, a2, (half + G) / 2, half, BH, SK.Kind.Outline);
+                    py -= BH + G;
+                }
+                Pair("NASA DATA", () => OpenData(true), "CONTROLS", () => Show(controls, true));
+                Pair("SETTINGS", () => OpenSettings(), "RESTART MISSION", () => { TogglePause(false); OnRestart?.Invoke(); });
+                Pair("HANDBOOK", () => Application.OpenURL(BookUrl), "GITHUB", () => Application.OpenURL(GithubUrl));
+                if (quit) { var qb = PBtn("QUIT GAME", () => Application.Quit(), 0, inner, BH, SK.Kind.Warn); qb.GetComponent<UIButtonFx>().Danger = true; py -= BH + G; }
+                var hint = UIX.Text(pause.transform, "Press ESC to go back to the game", 19, new Color(1, 1, 1, 0.6f), R.Body, TextAlignmentOptions.Center);
+                hint.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 20 - pauseH / 2 - 40), new Vector2(PW, 28));
             }
 
             // ---------------- SETTINGS ----------------
+            // (design sheet) three light rows: a switch for the sound, a button for the language, - / + for the mouse
             settings = Layer("Settings", true);
-            var sc = Card(settings.transform, new Vector2(760, 560), HC.Cyan);
-            var sth = UIX.Text(sc.transform, "SETTINGS", 40, HC.Text, R.Title, TextAlignmentOptions.Center); sth.characterSpacing = 10;
-            sth.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -34), new Vector2(0, 56));
+            var sc = Card(settings.transform, new Vector2(820, 580), HC.Cyan);
+            SK.Title(sc.transform, "SETTINGS", 44, -36, 12);
             string[] setNames = { "MUSIC & SOUND", "LANGUAGE", "MOUSE SPEED" };
             string[] setIcons = { "sound", "globe", "mouse" };
             for (int i = 0; i < 3; i++)
             {
-                float ry = -130 - i * 104;
-                var rowBg = UIX.Img(sc.transform, "Row" + i, new Color(1, 1, 1, 0.05f), UISprites.Round); rowBg.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, ry), new Vector2(-80, 88));
-                var ic = UIX.Img(rowBg.transform, "Icon", HC.Cyan, Icons.Get(setIcons[i])); ic.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(36, 36));
-                var lb = UIX.Text(rowBg.transform, setNames[i], 26, HC.Text, R.Bold, TextAlignmentOptions.Left); lb.characterSpacing = 4;
-                lb.rectTransform.Set(new Vector2(0, 0), new Vector2(0.5f, 1), new Vector2(0, 0.5f), new Vector2(78, 0), new Vector2(-78, 0));
+                float ry = -128 - i * 106;
+                var rowBg = SK.RowBox(sc.transform, "Row" + i); rowBg.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, ry), new Vector2(-80, 90));
+                var ic = UIX.Img(rowBg.transform, "Icon", SK.Cyan, Icons.Get(setIcons[i])); ic.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 0), new Vector2(34, 34));
+                var lb = UIX.Text(rowBg.transform, setNames[i], 26, Color.white, R.Bold, TextAlignmentOptions.Left); lb.characterSpacing = 4;
+                lb.enableWordWrapping = false; lb.enableAutoSizing = true; lb.fontSizeMin = 16; lb.fontSizeMax = 26;
+                lb.rectTransform.Set(new Vector2(0, 0), new Vector2(0.55f, 1), new Vector2(0, 0.5f), new Vector2(78, 0), new Vector2(-78, 0));
             }
-            RectTransform SBox(int i, float x, float w) { var h = UIX.Go("Box", sc.transform).RT(); h.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(x, -130 - i * 104 - 44), new Vector2(w, 60)); return h; }
-            musicBtn = TitleBtn(SBox(0, -56, 240), "ON", () => { AudioManager.MusicOn = !AudioManager.MusicOn; RefreshSettings(); }, 240, 60, new Color(0.12f, 0.55f, 0.28f, 0.97f), HC.Green, 24, null);
-            langBtn = TitleBtn(SBox(1, -56, 240), "ENGLISH", () => { Loc.Set(!Loc.RU); RefreshSettings(); }, 240, 60, new Color(0.1f, 0.12f, 0.16f, 0.95f), HC.Cyan, 24, null);
-            TitleBtn(SBox(2, -236, 60), "-", () => { SetMouse(-0.25f); }, 60, 60, new Color(0.1f, 0.12f, 0.16f, 0.95f), HC.Cyan, 30, null);
-            TitleBtn(SBox(2, -56, 60), "+", () => { SetMouse(+0.25f); }, 60, 60, new Color(0.1f, 0.12f, 0.16f, 0.95f), HC.Cyan, 30, null);
-            mouseVal = UIX.Text(SBox(2, -122, 108), "", 28, Color.white, R.Bold, TextAlignmentOptions.Center); mouseVal.rectTransform.Fill();
-            Btn(sc.transform, "BACK", () => Show(settings, false), new Vector2(0, 40), 260, 58, HC.Cyan, new Vector2(0.5f, 0));
+            RectTransform SBox(int i, float x, float w) { var h = UIX.Go("Box", sc.transform).RT(); h.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(x, -128 - i * 106 - 45), new Vector2(w, 58)); return h; }
+            {   // the sound switch: the words ON / OFF and a round switch, all one big button
+                var hold = SBox(0, -64, 230);
+                musicBtn = UIX.Button(hold, "", () => { AudioManager.MusicOn = !AudioManager.MusicOn; RefreshSettings(); }, 230, 58, 24, HC.Green);
+                ((RectTransform)musicBtn.transform).Fill();
+                var mi = musicBtn.GetComponent<Image>(); mi.color = new Color(0, 0, 0, 0.001f); musicBtn.GetComponent<UIButtonFx>().SetBase(mi.color);
+                musicBtn.transform.Find("Outline").gameObject.SetActive(false);
+                musicTxt = musicBtn.transform.Find("Label").GetComponent<TextMeshProUGUI>(); musicTxt.alignment = TextAlignmentOptions.MidlineRight;
+                musicTxt.rectTransform.offsetMax = new Vector2(-108, 0); musicTxt.fontStyle = FontStyles.Bold;
+                musicSwitch = SK.Switch(musicBtn.transform, new Vector2(1, 0.5f), new Vector2(-14, 0), 40, out musicKnob); musicSwitch.raycastTarget = false;
+            }
+            Button SBtn(RectTransform hold, string l, Action a, float font) { var b = UIX.Button(hold, l, a, hold.sizeDelta.x, hold.sizeDelta.y, font, HC.Cyan); ((RectTransform)b.transform).Fill(); return b; }
+            langBtn = SBtn(SBox(1, -64, 240), "ENGLISH", () => { Loc.Set(!Loc.RU); RefreshSettings(); }, 24);
+            SBtn(SBox(2, -64, 58), "+", () => { SetMouse(+0.25f); }, 32);
+            mouseVal = UIX.Text(SBox(2, -128, 100), "", 28, SK.Cyan, R.Bold, TextAlignmentOptions.Center); mouseVal.rectTransform.Fill();
+            SBtn(SBox(2, -234, 58), "-", () => { SetMouse(-0.25f); }, 32);
+            Btn(sc.transform, "BACK", () => Show(settings, false), new Vector2(0, 42), 260, 58, HC.Cyan, new Vector2(0.5f, 0));
             PlayerController.Sensitivity = PlayerPrefs.GetFloat("mm_mouse", PlayerController.Sensitivity);
             AudioManager.ApplyAll(); // the sound switch counts from the very first frame
             RefreshSettings();
@@ -290,12 +309,12 @@ namespace MissionMars
             // ---------------- PUZZLE ----------------
             puzzle = Layer("Puzzle", true);
             var pc = Card(puzzle.transform, new Vector2(1180, 700), HC.Amber);
-            var pzHow = UIX.Text(pc.transform, "Click an answer, or press 1, 2, 3 or 4 on the keyboard.   Tip: every answer is in your Junior Astronaut Handbook!", 18, HC.Dim, R.Body); pzHow.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -232), new Vector2(-112, 26));
-            pzHeader = UIX.Text(pc.transform, "LOCKED PART  ·  SOLVE TO UNLOCK", 16, HC.Amber, R.Bold); pzHeader.characterSpacing = 8;
+            var pzHow = UIX.Text(pc.transform, "Click an answer, or press 1, 2, 3 or 4 on the keyboard.   Tip: every answer is in your Junior Astronaut Handbook!", 18, SK.Muted, R.Body, TextAlignmentOptions.Center); pzHow.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -232), new Vector2(-112, 26));
+            pzHeader = UIX.Text(pc.transform, "LOCKED PART  ·  SOLVE TO UNLOCK", 17, SK.Orange, R.Bold); pzHeader.characterSpacing = 8;
             pzHeader.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -34), new Vector2(-112, 24));
-            pzCounter = UIX.Text(pc.transform, "", 18, HC.Dim, R.Mono, TextAlignmentOptions.TopRight); pzCounter.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -36), new Vector2(-112, 24));
-            pzTitle = UIX.Text(pc.transform, "", 34, HC.Text, R.Title); pzTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -64), new Vector2(-112, 48));
-            pzQ = UIX.Text(pc.transform, "", 36, HC.Text, R.Bold); pzQ.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -140), new Vector2(-112, 100));
+            pzCounter = UIX.Text(pc.transform, "", 18, SK.Muted, R.Bold, TextAlignmentOptions.TopRight); pzCounter.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -36), new Vector2(-112, 24));
+            pzTitle = UIX.Text(pc.transform, "", 34, HC.Text, R.Title); pzTitle.fontStyle = FontStyles.Bold; pzTitle.characterSpacing = 6; pzTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -64), new Vector2(-112, 48));
+            pzQ = UIX.Text(pc.transform, "", 38, Color.white, R.Bold, TextAlignmentOptions.Center); pzQ.enableAutoSizing = true; pzQ.fontSizeMin = 24; pzQ.fontSizeMax = 38; pzQ.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -140), new Vector2(-112, 100));
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
@@ -305,43 +324,43 @@ namespace MissionMars
                 pzBtns.Add((b, b.GetComponent<Image>(), label));
             }
             pzFeedback = UIX.Text(pc.transform, "", 24, HC.Text, R.Body, TextAlignmentOptions.Center); pzFeedback.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(-140, 80));
-            pzNext = Btn(pc.transform, "CONTINUE", () => pzContinue = true, new Vector2(0, 50), 320, 58, HC.Green, new Vector2(0.5f, 0));
+            pzNext = SK.Style(Btn(pc.transform, "CONTINUE", () => pzContinue = true, new Vector2(0, 46), 340, 62, HC.Green, new Vector2(0.5f, 0)), SK.Kind.Green);
 
             // ---------------- DATA ----------------
             // Made for kids 7-12: six big tiles (one big number + a few simple words each) and three big NASA photos.
             data = Layer("Data", true);
             var dc = Card(data.transform, new Vector2(1500, 990), HC.Cyan);
-            dc.color = new Color(0.02f, 0.035f, 0.05f, 1f); // solid: nothing from the game shows through
-            var topBand = dc.transform.Find("Top"); if (topBand) ((RectTransform)topBand).sizeDelta = new Vector2(-4, 150); // the light top band holds the title AND the line under it
-            var dh = UIX.Text(dc.transform, "REAL NASA DATA", 46, HC.Text, R.Title); dh.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -34), new Vector2(-260, 60));
-            var dsub = UIX.Text(dc.transform, "These numbers come from NASA. Many are from TODAY!", 26, HC.Dim, R.KidBody); dsub.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(62, -98), new Vector2(-260, 36));
+            dc.color = SK.NavySolid; // solid: nothing from the game shows through
+            var dh = SK.Title(dc.transform, "REAL NASA DATA", 48, -34, 12); dh.rectTransform.offsetMax = new Vector2(-200, dh.rectTransform.offsetMax.y); dh.rectTransform.offsetMin = new Vector2(200, dh.rectTransform.offsetMin.y);
+            var dsub = UIX.Text(dc.transform, "These numbers come from NASA. Many are from TODAY!", 25, SK.Muted, R.KidBody, TextAlignmentOptions.Center); dsub.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -102), new Vector2(-400, 36));
             dataStatus = UIX.Text(dc.transform, "", 1, Color.clear); dataStatus.gameObject.SetActive(false);
             string[] tileIcons = { "data", "clock", "sun", "dot", "flare", "rocket" };
             Color[] tileCols = { HC.Cyan, HC.Cyan, HC.Amber, HC.Green, HC.Amber, HC.Green };
             for (int i = 0; i < tileVal.Length; i++)
             {
                 int col = i % 3, row = i / 3;
-                var tile = UIX.Img(dc.transform, "Tile" + i, new Color(1, 1, 1, 0.055f), UISprites.Round);
+                var tile = SK.RowBox(dc.transform, "Tile" + i, SK.BtnLine);
                 tile.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + col * 470, -176 - row * 204), new Vector2(440, 186));
-                var ic = UIX.Img(tile.transform, "Icon", tileCols[i], Icons.Get(tileIcons[i])); ic.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(22, -22), new Vector2(46, 46));
-                tileTag[i] = UIX.Text(tile.transform, "", 16, HC.Green, R.Bold, TextAlignmentOptions.Right); tileTag[i].characterSpacing = 4;
-                tileTag[i].rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18, -16), new Vector2(200, 22));
-                tileVal[i] = UIX.Text(tile.transform, "", 46, Color.white, R.Kid); tileVal[i].enableAutoSizing = true; tileVal[i].fontSizeMin = 28; tileVal[i].fontSizeMax = 48;
-                tileVal[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(82, -14), new Vector2(-100, 62));
-                tileLbl[i] = UIX.Text(tile.transform, "", 24, HC.Text, R.KidBody); tileLbl[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -86), new Vector2(-44, 90));
+                var ic = UIX.Img(tile.transform, "Icon", tileCols[i], Icons.Get(tileIcons[i])); ic.rectTransform.Set(new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -18), new Vector2(40, 40));
+                tileTag[i] = UIX.Text(tile.transform, "", 16, SK.Green, R.Bold, TextAlignmentOptions.Left); tileTag[i].characterSpacing = 4;
+                tileTag[i].rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -18), new Vector2(240, 22));
+                tileVal[i] = UIX.Text(tile.transform, "", 50, i == 4 ? SK.Orange : Color.white, R.Bold); tileVal[i].enableAutoSizing = true; tileVal[i].fontSizeMin = 28; tileVal[i].fontSizeMax = 50; tileVal[i].enableWordWrapping = false;
+                tileVal[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -40), new Vector2(-84, 60));
+                tileLbl[i] = UIX.Text(tile.transform, "", 22, SK.Muted, R.KidBody); tileLbl[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(24, -104), new Vector2(-48, 76));
             }
-            var ph = UIX.Text(dc.transform, "REAL PHOTOS FROM NASA", 20, HC.Cyan, R.Bold); ph.characterSpacing = 8; ph.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -592), new Vector2(-120, 26));
+            var ph = UIX.Text(dc.transform, "REAL PHOTOS FROM NASA", 20, SK.Cyan, R.Bold); ph.characterSpacing = 8; ph.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(60, -592), new Vector2(-120, 26));
             for (int k = 0; k < livePhotos.Length; k++)
             {
                 livePhotos[k] = new GameObject("Photo" + k).AddComponent<RawImage>(); livePhotos[k].transform.SetParent(dc.transform, false);
                 livePhotos[k].rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(60 + k * 470, -624), new Vector2(440, 206));
                 livePhotos[k].color = new Color(1, 1, 1, 0.06f);
+                var pe = UIX.Img(livePhotos[k].transform, "Edge", SK.BtnLine, UISprites.RoundOutline); pe.pixelsPerUnitMultiplier = 1.6f; pe.rectTransform.Fill(-2);
             }
             liveText = UIX.Text(dc.transform, "", 17, HC.Dim, R.Body, TextAlignmentOptions.Center); liveText.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(-120, 26));
             // (no HANDBOOK button here: the book is on the website's home page)
             Btn(dc.transform, "MARS & MOON EXPLORER", () => Application.OpenURL(NasaLive.ExplorerUrl), new Vector2(-470, 36), 440, 58, HC.Amber, new Vector2(0.5f, 0));
             // NAVIGATION: the Earth & Mars orbit computer, open any time (also from the title menu)
-            Btn(dc.transform, "NAVIGATION", () => OpenNavigation(), new Vector2(-64, 36), 320, 58, HC.Cyan, new Vector2(0.5f, 0));
+            SK.Style(Btn(dc.transform, "NAVIGATION", () => OpenNavigation(), new Vector2(-64, 36), 320, 58, HC.Cyan, new Vector2(0.5f, 0)), SK.Kind.Orange);
             Btn(dc.transform, "GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(256, 36), 270, 58, HC.Green, new Vector2(0.5f, 0));
             Btn(dc.transform, "CLOSE", () => CloseData(), new Vector2(550, 36), 270, 58, HC.Cyan, new Vector2(0.5f, 0));
             GithubQr(dc.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-60, -14), 100);
@@ -349,14 +368,30 @@ namespace MissionMars
             // ---------------- ENDING ----------------
             ending = Layer("Ending", false);
             var eg = UIX.Img(ending.transform, "Shade", new Color(0, 0, 0, 0.55f), null, true); eg.rectTransform.Fill();
-            var e1 = UIX.Text(ending.transform, "MISSION COMPLETE", 22, HC.Amber, R.Bold, TextAlignmentOptions.Center); e1.characterSpacing = 16; e1.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 250), new Vector2(1200, 34));
-            var e2 = UIX.Text(ending.transform, "WELCOME HOME", 104, HC.Text, R.Title, TextAlignmentOptions.Center); e2.characterSpacing = 10; e2.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1600, 120));
-            endStats = UIX.Text(ending.transform, "", 26, HC.Dim, R.Body, TextAlignmentOptions.Center); endStats.rectTransform.At(new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1200, 200));
-            Btn(ending.transform, "PLAY AGAIN", () => { OnRestart?.Invoke(); }, new Vector2(-200, -170), 360, 66, HC.Amber);
-            Btn(ending.transform, "NASA DATA", () => OpenData(false), new Vector2(200, -170), 360, 66);
-            Btn(ending.transform, "READ THE HANDBOOK", () => Application.OpenURL(BookUrl), new Vector2(-200, -256), 360, 60, HC.Green);
-            Btn(ending.transform, "SEE US ON GITHUB", () => Application.OpenURL(GithubUrl), new Vector2(200, -256), 360, 60, HC.Green);
-            GithubQr(ending.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(560, -200), 150);
+            {   // (design sheet) one panel: MISSION COMPLETE, WELCOME HOME, three result tiles, the story in a few lines, the buttons + QR
+                const float EW = 1120, EH = 700;
+                var ep = SK.Panel(ending.transform, "EndPanel", new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(EW, EH));
+                SK.Kicker(ep.transform, "MISSION COMPLETE", 24, SK.Orange, -34).characterSpacing = 14;
+                SK.Title(ep.transform, "WELCOME HOME", 80, -66, 12);
+                Color[] te = { SK.BtnLine, new Color(1f, 0.83f, 0.4f, 0.8f), new Color(0.24f, 0.86f, 0.52f, 0.8f) };
+                Color[] tv = { Color.white, SK.Gold, SK.Green };
+                string[] tl = { "MISSIONS", "STARS", "RANK" };
+                for (int i = 0; i < 3; i++)
+                {
+                    var t = SK.RowBox(ep.transform, "Stat" + i, te[i]); t.rectTransform.Set(new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2((i - 1) * 336, -186), new Vector2(316, 104));
+                    endVal[i] = UIX.Text(t.transform, "", 40, tv[i], R.Bold, TextAlignmentOptions.Center); endVal[i].enableWordWrapping = false; endVal[i].enableAutoSizing = true; endVal[i].fontSizeMin = 22; endVal[i].fontSizeMax = 40;
+                    endVal[i].rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-24, 54));
+                    var l = UIX.Text(t.transform, tl[i], 17, SK.Muted, R.Bold, TextAlignmentOptions.Center); l.characterSpacing = 6; l.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(-24, 24));
+                }
+                endStats = UIX.Text(ep.transform, "", 22, SK.Muted, R.Body, TextAlignmentOptions.Center); endStats.enableAutoSizing = true; endStats.fontSizeMin = 15; endStats.fontSizeMax = 22;
+                endStats.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -306), new Vector2(-112, 150));
+                Button EB(string l, Action a, float x, float y, SK.Kind k) { var b = UIX.Button(ep.transform, l, a, 380, 62, 23, HC.Cyan); ((RectTransform)b.transform).Set(new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x, y), new Vector2(380, 62)); return SK.Style(b, k); }
+                EB("PLAY AGAIN", () => { OnRestart?.Invoke(); }, -304, 120, SK.Kind.Orange);
+                EB("NASA DATA", () => OpenData(false), 92, 120, SK.Kind.Outline);
+                EB("READ THE HANDBOOK", () => Application.OpenURL(BookUrl), -304, 44, SK.Kind.Outline);
+                EB("SEE US ON GITHUB", () => Application.OpenURL(GithubUrl), 92, 44, SK.Kind.Outline);
+                GithubQr(ep.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(419, 62), 128);
+            }
             BuildHold();
         }
         TextMeshProUGUI dataStatus, liveText; readonly RawImage[] livePhotos = new RawImage[3]; bool liveHooked;
@@ -408,14 +443,20 @@ namespace MissionMars
         void BuildInfo()
         {
             info = Layer("Info", true);
+            // (design sheet) a cyan kicker and a big title in the middle, the words in a light box, an orange BOOK chip and a green GOT IT!
             var c = Card(info.transform, new Vector2(1100, 640), HC.Cyan);
-            infoIcon = UIX.Img(c.transform, "Icon", HC.Cyan); infoIcon.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(56, -40), new Vector2(64, 64)); infoIcon.preserveAspect = true;
-            var k = UIX.Text(c.transform, "NEW EQUIPMENT  ·  HOW IT WORKS", 16, HC.Cyan, R.Bold); k.characterSpacing = 8; k.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(140, -40), new Vector2(-200, 24));
-            infoTitle = UIX.Text(c.transform, "", 38, HC.Text, R.Title); infoTitle.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(140, -66), new Vector2(-200, 50));
-            infoBody = UIX.Text(c.transform, "", 25, HC.Text, R.Body); infoBody.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(56, -150), new Vector2(-112, 340)); infoBody.lineSpacing = 8;
-            var bb = UIX.Img(c.transform, "BookBox", new Color(1f, 0.68f, 0.25f, 0.14f), UISprites.Round); bb.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(-112, 56));
-            infoBook = UIX.Text(bb.transform, "", 22, HC.Amber, R.Bold, TextAlignmentOptions.Center); infoBook.rectTransform.Fill();
-            Btn(c.transform, "GOT IT!  (E)", () => infoOk = true, new Vector2(0, 40), 320, 60, HC.Green, new Vector2(0.5f, 0));
+            var ib = UIX.Img(c.transform, "IconBack", new Color(0.31f, 0.85f, 1f, 0.12f), UISprites.Circle); ib.rectTransform.Set(new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(40, -30), new Vector2(96, 96));
+            infoIcon = UIX.Img(ib.transform, "Icon", HC.Cyan); infoIcon.rectTransform.At(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56, 56)); infoIcon.preserveAspect = true;
+            SK.Kicker(c.transform, "NEW EQUIPMENT  ·  HOW IT WORKS", 18, SK.Cyan, -38);
+            infoTitle = SK.Title(c.transform, "", 46, -66, 10);
+            var bx = SK.RowBox(c.transform, "BodyBox"); bx.rectTransform.Set(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(-96, 330));
+            infoBody = UIX.Text(bx.transform, "", 26, Color.white, R.KidBody); infoBody.rectTransform.Fill(); infoBody.margin = new Vector4(30, 24, 30, 20); infoBody.lineSpacing = 8;
+            infoBody.enableAutoSizing = true; infoBody.fontSizeMin = 16; infoBody.fontSizeMax = 26;
+            var bb = SK.RowBox(c.transform, "BookBox", new Color(1f, 0.48f, 0.16f, 0.75f)); bb.color = new Color(1f, 0.48f, 0.16f, 0.1f);
+            bb.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(48, 42), new Vector2(-96 - 340, 60));
+            infoBook = UIX.Text(bb.transform, "", 21, SK.Orange, R.Bold, TextAlignmentOptions.MidlineLeft); infoBook.rectTransform.Fill(); infoBook.margin = new Vector4(20, 0, 16, 0);
+            infoBook.enableWordWrapping = false; infoBook.enableAutoSizing = true; infoBook.fontSizeMin = 13; infoBook.fontSizeMax = 21; infoBook.characterSpacing = 2;
+            SK.Style(Btn(c.transform, "GOT IT!  (E)", () => infoOk = true, new Vector2(-48, 42), 316, 60, HC.Green, new Vector2(1, 0)), SK.Kind.Green).transform.GetComponent<RectTransform>().pivot = new Vector2(1, 0);
         }
 
         void CloseInfoForTour() { infoOk = true; }
@@ -437,7 +478,8 @@ namespace MissionMars
             Tween.Fade(g, on ? 1 : 0, 0.3f, () => { if (!on && g) g.gameObject.SetActive(false); });
         }
 
-        CanvasGroup settings; Button musicBtn, langBtn; TextMeshProUGUI mouseVal;
+        CanvasGroup settings; Button musicBtn, langBtn; TextMeshProUGUI mouseVal, musicTxt; Image musicSwitch, musicKnob;
+        void TestHideSettings() { Show(settings, false); } // -sheetshot only
         void TestPause() { Show(settings, false); Show(title, false); Show(pause, true); } // -menushot only
         public void ShowControls(bool on) => Show(controls, on);
         public void OpenSettings() { RefreshSettings(); Show(settings, true); }
@@ -451,12 +493,11 @@ namespace MissionMars
             bool on = PlayerPrefs.GetInt("mm_music", 1) == 1;
             if (musicBtn)
             {
-                musicBtn.GetComponentInChildren<TextMeshProUGUI>().text = on ? "ON" : "OFF";
-                var c = on ? new Color(0.12f, 0.55f, 0.28f, 0.97f) : new Color(0.35f, 0.12f, 0.1f, 0.95f);
-                musicBtn.GetComponent<Image>().color = c; var fx = musicBtn.GetComponent<UIButtonFx>(); if (fx) fx.SetBase(c);
+                musicTxt.text = on ? "ON" : "OFF"; musicTxt.color = on ? SK.Green : SK.Muted; var fx = musicBtn.GetComponent<UIButtonFx>(); if (fx) fx.LabelBase = musicTxt.color;
+                SK.SetSwitch(musicSwitch, musicKnob, on);
             }
             if (langBtn) langBtn.GetComponentInChildren<TextMeshProUGUI>().text = Loc.RU ? "РУССКИЙ" : "ENGLISH";
-            if (mouseVal) mouseVal.text = PlayerController.Sensitivity.ToString("0.00");
+            if (mouseVal) mouseVal.text = PlayerController.Sensitivity.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture);
             if (titleMute) titleMute.gameObject.SetActive(!on); // the title's round sound button: a red line through it = OFF
             if (titleLang) titleLang.text = Loc.RU ? "RU" : "EN";
         }
@@ -772,7 +813,7 @@ namespace MissionMars
                 pzCounter.text = $"LOCK {qi + 1} / {set.Count}";
                 pzQ.text = Loc.T(pz.Q);
                 pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
-                for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
+                for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; SK.Style(pzBtns[i].b, SK.Kind.Outline); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
                 bool first = true;
                 while (true)
                 {
@@ -782,7 +823,7 @@ namespace MissionMars
                     if (pzChosen == pz.Correct)
                     {
                         Total++; if (first) FirstTry++;
-                        var good = new Color(0.1f, 0.4f, 0.2f, 0.95f); btn.bg.color = good; btn.bg.GetComponent<UIButtonFx>().SetBase(good);
+                        SK.Style(btn.b, SK.Kind.Green); btn.t.text = $"{pzChosen + 1}   " + Loc.T(pz.A[pzChosen]);
                         foreach (var b in pzBtns) { b.b.interactable = false; b.bg.GetComponent<UIButtonFx>().Locked = true; }
                         pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {Loc.T(pz.Explain)}";
                         Sfx.Play("success", 0.8f);
@@ -793,7 +834,7 @@ namespace MissionMars
                     else
                     {
                         first = false;
-                        var bad = new Color(0.45f, 0.08f, 0.06f, 0.95f); btn.bg.color = bad; btn.bg.GetComponent<UIButtonFx>().SetBase(bad);
+                        SK.Style(btn.b, SK.Kind.Red); btn.t.text = $"{pzChosen + 1}   " + Loc.T(pz.A[pzChosen]);
                         btn.b.interactable = false; btn.bg.GetComponent<UIButtonFx>().Locked = true;
                         pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {Loc.T(pz.Hint)}";
                         Sfx.Play("error", 0.6f);
@@ -811,7 +852,7 @@ namespace MissionMars
             pzTitle.text = Loc.T(topic).ToUpper(); pzTitle.color = HC.Amber;
             pzCounter.text = "QUIZ"; curPz = pz;
             pzQ.text = Loc.T(pz.Q); pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
-            for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; pzBtns[i].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.75f); pzBtns[i].bg.GetComponent<UIButtonFx>().SetBase(pzBtns[i].bg.color); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
+            for (int i = 0; i < 4; i++) { pzBtns[i].t.text = $"<color=#7FE3FF>{i + 1}</color>   " + Loc.T(pz.A[i]); pzBtns[i].b.interactable = true; SK.Style(pzBtns[i].b, SK.Kind.Outline); pzBtns[i].bg.GetComponent<UIButtonFx>().Locked = false; }
             bool first = true;
             while (true)
             {
@@ -820,7 +861,7 @@ namespace MissionMars
                 var btn = pzBtns[pzChosen];
                 if (pzChosen == pz.Correct)
                 {
-                    var good = new Color(0.1f, 0.4f, 0.2f, 0.95f); btn.bg.color = good; btn.bg.GetComponent<UIButtonFx>().SetBase(good);
+                    SK.Style(btn.b, SK.Kind.Green); btn.t.text = $"{pzChosen + 1}   " + Loc.T(pz.A[pzChosen]);
                     foreach (var b in pzBtns) { b.b.interactable = false; b.bg.GetComponent<UIButtonFx>().Locked = true; }
                     pzFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {Loc.T(pz.Explain)}";
                     Sfx.Play("success", 0.8f);
@@ -829,7 +870,7 @@ namespace MissionMars
                     break;
                 }
                 first = false;
-                var bad = new Color(0.45f, 0.08f, 0.06f, 0.95f); btn.bg.color = bad; btn.bg.GetComponent<UIButtonFx>().SetBase(bad);
+                SK.Style(btn.b, SK.Kind.Red); btn.t.text = $"{pzChosen + 1}   " + Loc.T(pz.A[pzChosen]);
                 btn.b.interactable = false; btn.bg.GetComponent<UIButtonFx>().Locked = true;
                 pzFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not quite — try again!</b></color>  Hint: {Loc.T(pz.Hint)}";
                 Sfx.Play("error", 0.6f);
@@ -851,9 +892,11 @@ namespace MissionMars
             if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) && pzNext.gameObject.activeSelf) pzContinue = true;
         }
 
-        public void ShowEnding(string stats)
+        readonly TextMeshProUGUI[] endVal = new TextMeshProUGUI[3];
+        /// <summary>The ending. missions / stars / rank go into the three big tiles.</summary>
+        public void ShowEnding(string stats, string missions = "", string stars = "", string rank = "")
         {
-            endStats.text = stats;
+            endStats.text = stats; endVal[0].text = missions; endVal[1].text = stars; endVal[2].text = rank;
             Game.InMenu = true; UIState.Refresh();
             Show(ending, true);
         }
