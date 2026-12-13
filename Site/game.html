@@ -262,6 +262,10 @@
         if (!r.ok) throw new Error("no parts.json");
         return r.json();
       }).then(function (m) {
+        // a new build has a new code hash: ask for THIS build's framework file, never an old copy from the browser cache
+        // (an old framework with a new wasm = "function signature mismatch")
+        var ver = (/\.([0-9a-f]{6,})\.p\d+$/.exec(m.code.parts[0]) || [])[1] || String(Date.now());
+        config.frameworkUrl = buildUrl + "/Web.framework.js.unityweb?v=" + ver;
         var total = m.data.size + m.code.size, done = 0;
         function onBytes(n) { done += n; show(0.85 * Math.min(1, done / total), "Loading " + Math.round(85 * done / total) + "%"); }
         return Promise.all([getPieces(m.data.parts, onBytes), getPieces(m.code.parts, onBytes)]).then(function (b) {
@@ -276,7 +280,7 @@
     }
 
     var script = document.createElement("script");
-    script.src = buildUrl + "/Web.loader.js";
+    script.src = buildUrl + "/Web.loader.js?v=" + Date.now(); // the small loader: always fresh (it must match the build)
     script.onload = function () {
       downloadPieces().then(function (base) {
         return createUnityInstance(canvas, config, function (p) { show(base + (1 - base) * p); });
