@@ -175,13 +175,7 @@ namespace MissionMars
             titleLang = langCorner.GetComponentInChildren<TextMeshProUGUI>();
             CornerBtn(new Vector2(-224, -56), "github", null, () => Application.OpenURL(GithubUrl));
 
-            // bottom left: what this is, and where everything comes from
-            var made = UIX.Text(title.transform, "NASA SPACE APPS 2026  ·  MADE WITH REAL NASA DATA", 20, new Color(1, 1, 1, 0.86f), R.Bold, TextAlignmentOptions.BottomLeft); made.characterSpacing = 3;
-            made.enableWordWrapping = false; made.enableAutoSizing = true; made.fontSizeMin = 12; made.fontSizeMax = 20;
-            made.rectTransform.Set(Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(104, 70), new Vector2(900, 28));
-            var crd = UIX.Text(title.transform, "Astronaut and ice cave models: Jungle Jim (CC-BY)  ·  Mars model: JanesBT (CC-BY)  ·  Sounds: Kenney (CC0)  ·  Music: OpenGameArt (CC0)  ·  Not an official NASA product", 14, new Color(1, 1, 1, 0.55f), R.Body, TextAlignmentOptions.BottomLeft);
-            crd.enableWordWrapping = false; crd.enableAutoSizing = true; crd.fontSizeMin = 9; crd.fontSizeMax = 14;
-            crd.rectTransform.Set(Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(104, 40), new Vector2(1000, 22));
+            // (the small credit lines moved off the title: they are in the SETTINGS window now)
 
             // bottom right: the keys
             var keys = UIX.Img(title.transform, "Keys", new Color(0.02f, 0.03f, 0.05f, 0.62f), UISprites.Round);
@@ -302,6 +296,11 @@ namespace MissionMars
             mouseVal = UIX.Text(SBox(2, -128, 100), "", 28, SK.Cyan, R.Bold, TextAlignmentOptions.Center); mouseVal.rectTransform.Fill();
             SBtn(SBox(2, -234, 58), "-", () => { SetMouse(-0.25f); }, 32);
             Btn(sc.transform, "BACK", () => Show(settings, false), new Vector2(0, 42), 260, 58, HC.Cyan, new Vector2(0.5f, 0));
+            {   // the credits (CC-BY models must name their makers), small, above BACK
+                var crd = UIX.Text(sc.transform, "Astronaut and ice cave models: Jungle Jim (CC-BY)  ·  Mars model: JanesBT (CC-BY)  ·  Sounds: Kenney (CC0)  ·  Music: OpenGameArt (CC0)  ·  Not an official NASA product", 14, SK.Muted, R.Body, TextAlignmentOptions.Center);
+                crd.enableWordWrapping = true; crd.enableAutoSizing = true; crd.fontSizeMin = 10; crd.fontSizeMax = 14;
+                crd.rectTransform.Set(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 110), new Vector2(-80, 40));
+            }
             PlayerController.Sensitivity = PlayerPrefs.GetFloat("mm_mouse", PlayerController.Sensitivity);
             AudioManager.ApplyAll(); // the sound switch counts from the very first frame
             RefreshSettings();
