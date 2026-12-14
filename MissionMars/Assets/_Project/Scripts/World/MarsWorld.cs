@@ -238,7 +238,8 @@ namespace MissionMars
                 ProcMesh.Prim(PrimitiveType.Cylinder,"Weather hood",lockT,new Vector3(side*2,5.22f,-3.4f),new Vector3(.55f,.08f,.55f),R.Hull);
                 for(int k=0;k<3;k++) ProcMesh.Prim(PrimitiveType.Cylinder,"Louvre",lockT,new Vector3(side*2,4.86f+k*.1f,-3.4f),new Vector3(.43f,.023f,.43f),R.Panel);
             }
-            if (!UseShelterModel)
+            bool vault = R.Model("P_PlantationExterior"); // (Dec 13) the shelter looks like the plantation: no separate soil hill
+            if (!UseShelterModel && !vault)
             {   // the airlock is buried: a low hill of Mars soil covers its roof and walls, only the steel gate looks out (no bare box on top)
                 { var eb = Util.Bounds(entrance); var lmin = lockT.InverseTransformPoint(eb.min); var lmax = lockT.InverseTransformPoint(eb.max); Debug.Log("[World] shelter gate in airlock space: " + lmin.ToString("F2") + " .. " + lmax.ToString("F2")); }
                 SoilHill(lockT, entrance);
@@ -258,7 +259,9 @@ namespace MissionMars
                 return ground || edge; };
             var outside = lockT.TransformPoint(Vector3.forward*5.5f);
             BunkerOutside = G(outside.x,outside.z,.06f); BunkerOutsideYaw=Bunker.eulerAngles.y;
-            if (UseShelterModel && C_Models.Has("shelter_entrance")) ShelterModel(lockT, entrance);
+            if (vault && ShelterVault(lockT, entrance)) { } // like the plantation (Dec 13)
+            else if (C_Models.Has("MissionMars_Storm_Shelter")) StormShelterModel(lockT, entrance); // the team's storm-shelter model (Dec 13)
+            else if (UseShelterModel && C_Models.Has("shelter_entrance")) ShelterModel(lockT, entrance);
 
             // the 2-year countdown hologram above the bunker
             // a small countdown sign over the shelter door (the BIG one is on the rocket tower)
@@ -306,6 +309,162 @@ namespace MissionMars
 
         /// <summary>false (the user's choice, 2026-12-11): the shelter keeps the steel GATE of the base set (black frame, red stripe,
         /// light-blue door). true: the team's STORM SHELTER model with double doors is laid over it.</summary>
+        /// <summary>(Dec 13 2026) the team's STORM SHELTER model (MissionMars_Storm_Shelter.glb): a steel airlock door with a round window
+        /// and a hand wheel in a hill of red Mars soil, hazard stripes, a glowing STORM SHELTER sign, lamps and sandbags.
+        /// It goes over the doorway; the game's own door (now invisible) still does the work, and the model's door swings open with it.</summary>
+        /// <summary>(Dec 13 2026) the SHELTER looks like the PLANTATION: the same buried barrel vault under staggered regolith bags,
+        /// with a steel airlock door at the front, now with a STORM SHELTER sign. The game's own door (invisible) does the work;
+        /// the model's door swings open with it.</summary>
+        static bool ShelterVault(Transform lockT, GameObject oldEntrance)
+        {
+            var prefab = R.Model("P_PlantationExterior"); if (!prefab) return false;
+            var g = Object.Instantiate(prefab); g.name = "ShelterVaultModel";
+            foreach (var l in g.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            Transform N(string n) { foreach (var c in g.GetComponentsInChildren<Transform>(true)) if (c.name.StartsWith(n)) return c; return null; }
+            var door = N("Airlock door"); if (!door) { Object.Destroy(g); return false; }
+            // the plantation's own extras do not belong here
+            foreach (var c in g.GetComponentsInChildren<Transform>(true))
+                if (c.name.StartsWith("Plantation power socket") || c.name.StartsWith("Socket footing") || c.name.StartsWith("Post") || c.name.StartsWith("Power junction")
+                    || c.name.StartsWith("Rain lip") || c.name.StartsWith("Cable receptacle") || c.name.StartsWith("Socket contacts") || c.name == "SocketLamp"
+                    || c.name.StartsWith("Rover tread") || c.name == "PLANTATION")
+                    c.gameObject.SetActive(false);
+            // turn it so the door looks OUT of the airlock, then put the door in the doorway
+            var face = Util.Bounds(door.gameObject).center - Util.Bounds(g).center; face.y = 0; if (face.sqrMagnitude < 0.01f) face = Vector3.forward;
+            var want = lockT.forward; want.y = 0;
+            g.transform.rotation = Quaternion.Euler(0, Vector3.SignedAngle(face, want, Vector3.up), 0) * g.transform.rotation;
+            var db = Util.Bounds(door.gameObject); if (db.size.y < 2.4f) g.transform.localScale *= 2.45f / Mathf.Max(0.3f, db.size.y); // an astronaut fits through
+            db = Util.Bounds(door.gameObject);
+            var at = lockT.TransformPoint(new Vector3(0, 0.02f, 3.45f));
+            g.transform.position += at - new Vector3(db.center.x, db.min.y, db.center.z);
+            {   // only the TOP of the vault shows: squash it down to 78 %, the doorway stays on the ground
+                // (not lower: its door opening must stay taller than an astronaut, or the bags over it hang into the doorway)
+                var refL = g.transform.InverseTransformPoint(at);
+                var sc = g.transform.localScale; sc.y *= 0.78f; g.transform.localScale = sc;
+                var moved = g.transform.TransformPoint(refL); g.transform.position += new Vector3(0, at.y - moved.y, 0);
+            }
+            g.transform.SetParent(lockT, true);
+            if (C_Models.Has("MissionMars_Storm_Shelter"))
+            {   // the team's STORM SHELTER door goes in: hide the plantation's door, its dark front wall, frame, sign and lamps
+                float front = float.MinValue; // where the front of the vault is (the plantation's door collar), in airlock space
+                var col = N("Pressed metal entrance collar"); float lip = col ? Util.Bounds(col.gameObject).max.y - at.y : 2.5f; // the top of the door opening
+                foreach (var n in new[] { "Pressed metal entrance collar", "Airlock bulkhead" })
+                {
+                    var t = N(n); if (!t) continue; var b = Util.Bounds(t.gameObject);
+                    foreach (var x in new[] { b.min.x, b.max.x }) foreach (var z in new[] { b.min.z, b.max.z }) front = Mathf.Max(front, lockT.InverseTransformPoint(new Vector3(x, b.center.y, z)).z);
+                }
+                foreach (var c in g.GetComponentsInChildren<Transform>(true))
+                    foreach (var n in new[] { "Airlock door", "Door gasket", "Inspection port", "Lift handle", "Plantation sign", "Pressed metal entrance collar", "Airlock bulkhead", "Lamp guard", "Work lamp", "Airlock light" })
+                        if (c.name.StartsWith(n)) { c.gameObject.SetActive(false); break; }
+                if (oldEntrance) oldEntrance.SetActive(false);
+                foreach (Transform c in lockT)
+                    if (c.name is "Atmosphere sampling mast" or "Equipment exhaust" or "Weather hood" or "Louvre" or "Pit fill") c.gameObject.SetActive(false);
+                foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true)) if (mf.gameObject.activeInHierarchy) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                foreach (var rr in g.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                if (StormShelterModel(lockT, null, true, front > float.MinValue ? front + 0.03f : float.NaN, Mathf.Clamp(lip - 0.12f, 2.0f, 2.5f))) { Debug.Log("SHELTER vault + storm-shelter door, front at " + front.ToString("F2")); return true; }
+            }
+            // the STORM SHELTER sign on the plantation's sign plate
+            var plate = N("Plantation sign");
+            if (plate)
+            {
+                var pb = Util.Bounds(plate.gameObject);
+                var sign = World3DText(lockT, Vector3.zero, "STORM SHELTER", 2.2f, new Color(1f, 0.82f, 0.35f));
+                sign.transform.position = pb.center + lockT.forward * (pb.extents.z + 0.04f); sign.transform.rotation = Quaternion.LookRotation(-lockT.forward);
+                sign.rectTransform.sizeDelta = new Vector2(Mathf.Max(pb.size.x, pb.size.z) * 0.95f, pb.size.y * 0.9f); sign.enableAutoSizing = true; sign.fontSizeMin = 0.5f; sign.fontSizeMax = 2.2f;
+            }
+            // the door swings on its side edge; its window and handle go with it
+            var leaf = new System.Collections.Generic.List<Transform> { door };
+            foreach (var n in new[] { "Door gasket", "Inspection port rim", "Inspection port", "Lift handle" }) { var t = N(n); if (t && !t.IsChildOf(door)) leaf.Add(t); }
+            var hinge = new GameObject("DoorHinge").transform; hinge.SetParent(lockT, true);
+            var hp = db.center - lockT.right * db.extents.x; hp.y = db.min.y; hinge.position = hp; hinge.rotation = lockT.rotation;
+            foreach (var t in leaf) t.SetParent(hinge, true);
+            // what it replaces
+            if (oldEntrance) oldEntrance.SetActive(false);
+            foreach (Transform c in lockT)
+                if (c.name is "Atmosphere sampling mast" or "Equipment exhaust" or "Weather hood" or "Louvre" or "Pit fill") c.gameObject.SetActive(false);
+            foreach (var rr in BunkerDoorPanel.GetComponentsInChildren<Renderer>()) rr.enabled = false; // its box still blocks the doorway until it opens
+            // solid soil and bags (not the door)
+            foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true)) if (!mf.transform.IsChildOf(hinge)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            foreach (var rr in g.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            foreach (var rr in hinge.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            var lamp = N("Airlock light");
+            if (lamp)
+            {
+                var l = new GameObject("LampLight").AddComponent<Light>(); l.transform.SetParent(lamp, false);
+                l.type = LightType.Point; l.range = 7f; l.intensity = 2.2f; l.color = new Color(1f, .85f, .65f); l.shadows = LightShadows.None;
+            }
+            var sw = hinge.gameObject.AddComponent<SwingDoor>(); sw.Driver = BunkerDoorPanel.GetComponent<SlideDoor>(); sw.Init();
+            Debug.Log($"SHELTER vault (like the plantation) door {db.size:F2} at {db.center:F1}");
+            return true;
+        }
+
+        static bool StormShelterModel(Transform lockT, GameObject oldEntrance, bool doorOnly = false, float frontZ = float.NaN, float doorH = float.NaN)
+        {
+            var prefab = C_Models.Prefab("MissionMars_Storm_Shelter"); if (!prefab) return false;
+            var g = Object.Instantiate(prefab); g.name = "StormShelterModel";
+            if (doorOnly)   // only the door, its hazard-stripe frame, the sign and the lamps: the hill, rocks, sandbags, vents and antenna go
+                foreach (var c in g.GetComponentsInChildren<Transform>(true))
+                    if (c.name.StartsWith("Rust-red soil mound") || c.name.StartsWith("Underside of soil mound") || c.name.StartsWith("Embedded volcanic rock")
+                        || c.name.StartsWith("Sandbag") || c.name.StartsWith("Stitched sandbag") || c.name.StartsWith("Vent") || c.name.StartsWith("Capped mushroom vent")
+                        || c.name.StartsWith("Antenna") || c.name.StartsWith("Short radio antenna"))
+                        c.gameObject.SetActive(false);
+            // the door: all its parts move together (the hinges and the frame stay)
+            string[] doorParts = { "Airlock door", "Door armour face", "Inset service panel", "Door vent slot", "Door perimeter hex bolt", "Black porthole gasket",
+                "Porthole interior", "Porthole glass", "Brushed porthole surround", "Wheel spindle", "Orange handwheel", "Handwheel spoke", "Status lights bar", "Status lamp" };
+            var leaf = new System.Collections.Generic.List<Transform>();
+            foreach (var c in g.GetComponentsInChildren<Transform>(true)) foreach (var p in doorParts) if (c.name.StartsWith(p)) { leaf.Add(c); break; }
+            var door = leaf.Find(t => t.name.StartsWith("Airlock door"));
+            if (!door) { Object.Destroy(g); return false; }
+            Bounds DoorB() { var b = Util.Bounds(door.gameObject); return b; }
+            // turn it so the door looks OUT of the airlock (where you stand outside): the striped frame stands in front of the door
+            Transform jamb = null; foreach (var c in g.GetComponentsInChildren<Transform>(true)) if (c.name.StartsWith("Hazard jamb backing")) { jamb = c; break; }
+            var face = jamb ? Util.Bounds(jamb.gameObject).center - DoorB().center : DoorB().center - Util.Bounds(g).center; face.y = 0;
+            if (jamb) { var jl = g.transform.InverseTransformDirection(face); jl.x = 0; face = g.transform.TransformDirection(jl); } // (only front/back, not the side of that one jamb)
+            if (face.sqrMagnitude < 0.0001f) face = Vector3.forward;
+            var want = lockT.forward; want.y = 0;
+            g.transform.rotation = Quaternion.Euler(0, Vector3.SignedAngle(face, want, Vector3.up), 0) * g.transform.rotation;
+            var db = DoorB();
+            if (!float.IsNaN(doorH)) g.transform.localScale *= doorH / Mathf.Max(0.3f, db.size.y); // fits the opening it goes into
+            else if (db.size.y < 2.5f) g.transform.localScale *= 2.55f / Mathf.Max(0.3f, db.size.y); // an astronaut fits through
+            db = DoorB();
+            var at = lockT.TransformPoint(new Vector3(0, 0.02f, 3.45f)); // the doorway: where the game's door is, on the ground
+            g.transform.position += at - new Vector3(db.center.x, db.min.y, db.center.z);
+            if (!float.IsNaN(frontZ))
+            {   // in the sandbag vault: the front of the striped frame comes forward to the front of the bags (else it hides inside them)
+                float fz = float.MinValue;
+                foreach (var c in g.GetComponentsInChildren<Renderer>(true))
+                    if (c.name.StartsWith("Hazard jamb") || c.name.StartsWith("Jamb chevrons") || c.name.StartsWith("Hazard lintel") || c.name.StartsWith("Lintel chevrons"))
+                    { var b = c.bounds; foreach (var x in new[] { b.min.x, b.max.x }) foreach (var z in new[] { b.min.z, b.max.z }) fz = Mathf.Max(fz, lockT.InverseTransformPoint(new Vector3(x, b.center.y, z)).z); }
+                if (fz > float.MinValue) g.transform.position += lockT.forward * (frontZ - fz);
+            }
+            g.transform.SetParent(lockT, true);
+            // the door's hinge line: its left edge (seen from outside), where the model has its hinges
+            db = DoorB();
+            var hingeSide = -lockT.right; // left, seen from outside (the player looks along -forward)
+            var hinge = new GameObject("DoorHinge").transform; hinge.SetParent(lockT, true);
+            var hp = db.center + hingeSide * db.extents.x; hp.y = db.min.y; hinge.position = hp; hinge.rotation = lockT.rotation;
+            foreach (var t in leaf) t.SetParent(hinge, true);
+            // what the model replaces
+            if (oldEntrance) oldEntrance.SetActive(false);
+            foreach (Transform c in lockT)
+                if (c.name is "Atmosphere sampling mast" or "Equipment exhaust" or "Weather hood" or "Louvre") c.gameObject.SetActive(false);
+            foreach (var rr in BunkerDoorPanel.GetComponentsInChildren<Renderer>()) rr.enabled = false; // its box still blocks the doorway until it opens
+            // solid soil, frame and sandbags (not the door: the game's door box does that)
+            foreach (var mf in g.GetComponentsInChildren<MeshFilter>()) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            foreach (var mf in hinge.GetComponentsInChildren<MeshCollider>()) Object.Destroy(mf);
+            foreach (var rr in g.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            foreach (var rr in hinge.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            // the warm lamps beside the door really glow
+            foreach (var c in g.GetComponentsInChildren<Transform>(true))
+                if (c.name.StartsWith("Warm airlock lamp"))
+                {
+                    var l = new GameObject("LampLight").AddComponent<Light>(); l.transform.SetParent(c, false); l.transform.position = c.position + lockT.forward * 0.4f;
+                    l.type = LightType.Point; l.range = 4.5f; l.intensity = 1.6f; l.color = new Color(1f, 0.7f, 0.35f); l.shadows = LightShadows.None;
+                }
+            var sw = hinge.gameObject.AddComponent<SwingDoor>(); sw.Driver = BunkerDoorPanel.GetComponent<SlideDoor>(); sw.Init();
+            Debug.Log($"SHELTER storm-shelter model door {db.size:F2} at {db.center:F1}");
+            return true;
+        }
+
         public static bool UseShelterModel = false;
 
         /// <summary>The team's SHELTER ENTRANCE model: a big double door in a hill of Mars soil, with a keypad. It replaces the old
@@ -1928,6 +2087,19 @@ namespace MissionMars
             float k = Mathf.Clamp01((Driver.transform.localPosition - Driver.Closed).magnitude / Mathf.Max(0.01f, Driver.Slide));
             L.localPosition = l0 + L.parent.InverseTransformVector(-axis * w * k);
             R.localPosition = r0 + R.parent.InverseTransformVector(axis * w * k);
+        }
+    }
+
+    /// <summary>A hinged door that swings open (outwards, 100 degrees) as far as the game's sliding door (the Driver) is open.</summary>
+    public class SwingDoor : MonoBehaviour
+    {
+        public SlideDoor Driver; Quaternion r0;
+        public void Init() { r0 = transform.localRotation; }
+        void LateUpdate()
+        {
+            if (!Driver) return;
+            float k = Mathf.Clamp01((Driver.transform.localPosition - Driver.Closed).magnitude / Mathf.Max(0.01f, Driver.Slide));
+            transform.localRotation = r0 * Quaternion.Euler(0, -100f * k, 0);
         }
     }
 

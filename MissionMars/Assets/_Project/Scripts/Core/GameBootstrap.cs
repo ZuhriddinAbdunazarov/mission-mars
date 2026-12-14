@@ -758,6 +758,28 @@ namespace MissionMars
                 var post = GameObject.Find("NavPost");
                 if (post) { var q = post.transform.position - fw * 2.2f; Game.Player.Teleport(MarsWorld.G(q.x, q.z, 0.1f), 0); yield return null; Game.Player.LookAt(post.transform.position + Vector3.up * 1.1f); yield return Shot(dir, "towerpost", 1.5f); }
             }
+            if (MarsWorld.BunkerDoorPanel)
+            {   // the team's storm shelter (Dec 13): door shut, then open
+                var lk = MarsWorld.BunkerDoorPanel.parent; var fw = Vector3.ProjectOnPlane(lk.forward, Vector3.up).normalized;
+                var p = MarsWorld.BunkerDoorPanel.position + fw * 9f + Vector3.Cross(Vector3.up, fw) * 3f;
+                Game.Player.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); yield return null; Game.Player.LookAt(MarsWorld.BunkerDoorPanel.position + Vector3.up * 0.6f);
+                yield return Shot(dir, "shelter", 1.5f);
+                var sd = MarsWorld.BunkerDoorPanel.GetComponent<SlideDoor>(); if (sd) { sd.AutoClose = false; StartCoroutine(sd.Move(true)); }
+                yield return Shot(dir, "shelter_open", 1.2f); if (sd) { StartCoroutine(sd.Move(false)); sd.AutoClose = true; }
+                {   // inside the small airlock between the two doors: looking out, and looking at the inner door
+                    var lp = lk.TransformPoint(new Vector3(0, 0, 1.4f)); yield return new WaitForSecondsRealtime(1f);
+                    Game.Player.Teleport(lp + Vector3.up * 0.05f, 0); yield return null; Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 1.5f, 5f)));
+                    yield return Shot(dir, "airlock_out", 1.2f);
+                    Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 1.5f, -3f)));
+                    yield return Shot(dir, "airlock_in", 1.2f);
+                }
+            }
+            if (MarsWorld.TheRover)
+            {   // the rover with its cargo trailer
+                var rt = MarsWorld.TheRover.transform; var p = rt.position + rt.right * 9f + rt.forward * 2f;
+                Game.Player.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); yield return null; Game.Player.LookAt(rt.position + Vector3.up * 1.2f - rt.forward * 1.5f);
+                yield return Shot(dir, "rover", 1.5f);
+            }
             Computers.I.OpenPower(); yield return Shot(dir, "power", 2f); Computers.I.SendMessage("Close"); yield return new WaitForSecondsRealtime(1f);
             CardView.AutoAnswer = true; CardView.Open(0); yield return Shot(dir, "card", 2.6f); yield return new WaitForSecondsRealtime(6f);
             sc.ShowEnding("You survived 41 sols on Mars and flew home.\nRadiation dose: 212 mSv of the 600 mSv NASA limit  ·  Launch windows missed: 0\nPuzzles solved first try: 7 / 8", "8 / 8", "27", "COMMANDER");

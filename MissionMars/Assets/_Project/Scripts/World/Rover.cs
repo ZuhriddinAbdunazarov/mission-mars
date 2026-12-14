@@ -37,20 +37,38 @@ namespace MissionMars
         /// <summary>The team's bought rover model (Assets/Paid, not in git). It is long along its X axis with the cabin at -X: turn it so the cabin faces +Z.</summary>
         bool BuildModel()
         {
-            var prefab = R.Model("P_MarsBaseCrewRover"); if (!prefab) return false;
+            // (Dec 13 2026) the team's rover WITH its own cargo trailer (MissionMars_Crew_Rover.glb: the same rover, a trailer hitched behind);
+            // without it, the old rover model and a cargo bed made in code
+            var prefab = C_Models.Prefab("MissionMars_Crew_Rover"); bool withTrailer = prefab;
+            if (!prefab) prefab = R.Model("P_MarsBaseCrewRover"); if (!prefab) return false;
             var m = Instantiate(prefab, transform, false); m.name = "Model";
-            m.transform.localRotation = Quaternion.Euler(0, -90, 0); // cabin to the front (+Z)
-            var b = Util.Bounds(m);
-            m.transform.localScale = Vector3.one * (4.8f / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z)));
-            b = Util.Bounds(m);
+            Transform Part(string n) { foreach (var c in m.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
+            var body = withTrailer ? (Part("Original MarsBaseCrewRover") ?? m.transform) : m.transform;
+            var trailer = withTrailer ? Part("Cargo trailer") : null;
+            if (trailer)
+            {   // turn it so the trailer is BEHIND (-Z): the cabin then faces forward
+                var d = Util.Bounds(trailer.gameObject).center - Util.Bounds(body.gameObject).center; d.y = 0;
+                m.transform.localRotation = Quaternion.Euler(0, Vector3.SignedAngle(d, Vector3.back, Vector3.up), 0) * m.transform.localRotation;
+            }
+            else m.transform.localRotation = Quaternion.Euler(0, -90, 0); // cabin to the front (+Z)
+            var b = Util.Bounds(body.gameObject); // the size comes from the ROVER only (the trailer is extra)
+            m.transform.localScale *= 4.8f / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
+            b = Util.Bounds(body.gameObject);
             m.transform.localPosition += new Vector3(-b.center.x, -b.min.y, -b.center.z);
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            b = Util.Bounds(m);
-            foreach (var part in m.GetComponentsInChildren<Transform>())
+            b = Util.Bounds(body.gameObject);
+            foreach (var part in body.GetComponentsInChildren<Transform>())
                 if (part.name.StartsWith("Tire_")) wheels.Add(part);
             if (wheels.Count > 0) tireRadius = Util.Bounds(wheels[0].gameObject).extents.y;
             var bc = gameObject.AddComponent<BoxCollider>(); bc.center = b.center; bc.size = b.size;
-            BuildCargoBed(transform.InverseTransformPoint(b.min).z);
+            if (trailer)
+            {   // the model's trailer is the cargo bed: cargo rides on its deck
+                var deck = Part("White flatbed deck"); var db = Util.Bounds(deck ? deck.gameObject : trailer.gameObject);
+                var bed = new GameObject("CargoBed").transform; bed.SetParent(transform, false);
+                var lc = transform.InverseTransformPoint(db.center); float top = transform.InverseTransformPoint(db.max).y;
+                bed.localPosition = new Vector3(lc.x, top - 0.92f, lc.z); Cargo = bed;
+            }
+            else BuildCargoBed(transform.InverseTransformPoint(b.min).z);
             Use = Interactable.Add(gameObject, "Drive", "MARS ROVER", Enter, 0, false); Use.Range = 5.5f;
             headlight = new GameObject("Headlight").AddComponent<Light>(); headlight.transform.SetParent(transform, false);
             headlight.transform.localPosition = new Vector3(0, b.size.y * 0.6f, b.max.z + 0.2f); headlight.transform.localRotation = Quaternion.Euler(12, 0, 0);

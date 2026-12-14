@@ -14,6 +14,8 @@ namespace MissionMars
     {
         /// <summary>For the picture test: the shot that is playing now.</summary>
         public static int BeatNo = -1; public static string BeatName = ""; public static float BeatLen;
+        /// <summary>The opening film is playing now (its camera may not be turned with the mouse).</summary>
+        public static bool Playing => BeatNo >= 0 && !Done;
         /// <summary>Watch = play the whole film even in a quick test (-introshot). Done = the film is over.</summary>
         public static bool Watch, Done;
 
@@ -582,12 +584,17 @@ namespace MissionMars
             for (int i = 0; i <= segments; i++)
                 path.SetPosition(i, Route((float)i / segments) + Vector3.up * 0.2f);
 
-            // Use the same white rocket token as the tower. It stays above both planet pieces.
-            var token = new GameObject("Flight token").AddComponent<SpriteRenderer>();
-            token.transform.SetParent(map, false);
-            token.sprite = Icons.Get("rocket");
-            token.transform.localScale = Vector3.one * (18f / token.sprite.bounds.size.y);
-            var halo = Glow(map, map.position, 11f, new Color(0.4f, 0.85f, 1f, 0.65f));
+            // The solar wings and hull are the same model we just saw separate.
+            var craft = ship.transform;
+            craft.SetParent(map, true);
+            craft.localScale = Vector3.one * 3.4f;
+            var fill = new GameObject("Map lander fill").AddComponent<Light>();
+            fill.transform.SetParent(map, false);
+            fill.type = LightType.Point;
+            fill.range = 48f;
+            fill.intensity = 135f;
+            fill.shadows = LightShadows.None;
+            float labelSide = Orbit(Vector3.zero, 1f, MarsAngle(launchDay + days)).x < 0f ? -1f : 1f;
             var tail = Line(map, ink, 1.35f, Color.white, false);
             tail.colorGradient = Gradient2(new Color(0.2f, 0.65f, 1f, 0f), new Color(0.65f, 0.95f, 1f));
             tail.positionCount = 16;
@@ -624,13 +631,18 @@ namespace MissionMars
                 earth.localPosition = Orbit(Vector3.zero, earthRadius, EarthAngle(date));
                 mars.localPosition = Orbit(Vector3.zero, marsRadius, MarsAngle(date));
                 earthName.transform.localPosition = earth.localPosition + Vector3.Scale(earth.localPosition.normalized, new Vector3(16f, 0f, 8f)) + Vector3.up * 5f; // OUTSIDE its orbit, away from the inner planets
-                marsName.transform.localPosition = mars.localPosition + Vector3.Scale(mars.localPosition.normalized, new Vector3(19f, 0f, 9f)) + Vector3.up * 5f;
+                // Leave room for the lander's wings when it meets Mars.
+                var labelPos = mars.localPosition + Vector3.Scale(mars.localPosition.normalized, new Vector3(19f, 0f, 9f)) + Vector3.up * 5f;
+                float labelLimit = halfHeight * cam.aspect - 15f;
+                labelPos.x = Mathf.Clamp(labelPos.x + labelSide * 18f * Smooth(0.8f, 1f, u), -labelLimit, labelLimit);
+                marsName.transform.localPosition = labelPos;
 
                 var tip = Route(u);
                 var tangent = Route(Mathf.Min(1f, u + 0.001f)) - Route(Mathf.Max(0f, u - 0.001f));
-                token.transform.localPosition = tip - tangent.normalized * 4f + Vector3.up * 5f;
-                token.transform.localRotation = Quaternion.LookRotation(Vector3.down, tangent);
-                halo.transform.localPosition = token.transform.localPosition;
+                var heading = tangent.normalized;
+                craft.localRotation = Quaternion.LookRotation(Vector3.down, heading) * Quaternion.Euler(10f, -18f, 0f);
+                craft.localPosition = tip - heading * 9f + Vector3.up * 13f;
+                fill.transform.localPosition = craft.localPosition + new Vector3(-7f, 20f, 7f);
                 for (int i = 0; i < tail.positionCount; i++)
                 {
                     float past = Mathf.Lerp(Mathf.Max(0, u - 0.085f), u, i / (tail.positionCount - 1f));

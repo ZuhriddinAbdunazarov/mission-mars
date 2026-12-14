@@ -20,7 +20,7 @@ namespace MissionMars
             var t = transform;
             // the film moved the camera itself this frame: that is the new "straight ahead"
             if (!has || Quaternion.Angle(t.rotation, applied) > 0.01f) { baseRot = t.rotation; has = true; }
-            bool active = UIState.Cinematic && !Game.InMenu && !Game.Paused && Application.isFocused;
+            bool active = UIState.Cinematic && !Game.InMenu && !Game.Paused && Application.isFocused && !D_Intro.Playing; // (not in the opening film: it stays as filmed)
             if (active)
             {
                 float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * PlayerController.Sensitivity, -25, 25);
