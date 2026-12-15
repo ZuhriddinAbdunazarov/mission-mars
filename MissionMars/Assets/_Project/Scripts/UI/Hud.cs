@@ -205,7 +205,8 @@ namespace MissionMars
             toastGroup = UIX.Go("Toast", Root).AddComponent<CanvasGroup>(); var trt = (RectTransform)toastGroup.transform; trt.At(new Vector2(1, 0.5f), new Vector2(-40, 60), new Vector2(500, 100)); trt.pivot = new Vector2(1, 0.5f); trt.anchoredPosition = new Vector2(-40, 60);
             var tbg = Glass(trt, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero); tbg.rectTransform.Fill(); Framed(tbg);
             toastIcon = UIX.Img(trt, "Icon", HC.Cyan); toastIcon.rectTransform.Set(new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(46, 46)); toastIcon.preserveAspect = true;
-            toastTitle = UIX.Text(trt, "", 25, HC.Text, R.Bold); toastTitle.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(80, -12), new Vector2(-96, -20));
+            toastTitle = UIX.Text(trt, "", 25, HC.Text, R.Bold); toastTitle.rectTransform.Set(new Vector2(0, 1), Vector2.one, new Vector2(0, 1), new Vector2(80, -12), new Vector2(-96, 30));
+            toastTitle.enableWordWrapping = false; toastTitle.enableAutoSizing = true; toastTitle.fontSizeMin = 15; toastTitle.fontSizeMax = 25; // (Dec 15) a long title shrinks to ONE line (it ran over the line under it)
             toastSub = UIX.Text(trt, "", 20, HC.Dim, R.Body); toastSub.rectTransform.Set(Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(80, -44), new Vector2(-96, -20));
             toastGroup.alpha = 0;
         }

@@ -211,15 +211,16 @@ namespace MissionMars
         IEnumerator Run(int i)
         {
             var def = FactCards.All[i];
+            var q = def.Q.Shuffled(); // the right answer in a random place
             open = true; UIState.Push(); Sfx.Play("whoosh", 0.5f, 1.4f); wasFrozen = Game.Player && Game.Player.Frozen;
             HideBanner(); // an "UPGRADE UNLOCKED" still on screen would cover the card
             if (Game.Player) Game.Player.Frozen = true;
             cHead.text = $"NASA FACT CARD  {i + 1} / {FactCards.Count}";
-            cTitle.text = def.Title; cFact.text = def.Fact; cQ.text = def.Q.Q;
+            cTitle.text = def.Title; cFact.text = def.Fact; cQ.text = q.Q;
             var tex = R.Tex(def.Photo.Replace("Tex/", "")); if (!tex) tex = Resources.Load<Texture2D>(def.Photo);
             photo.texture = tex; photo.color = tex ? Color.white : new Color(1, 1, 1, 0);
             if (tex) FitPhoto(photo, tex, 668, 318);
-            for (int k = 0; k < 4; k++) { answers[k].t.text = $"<color=#7FE3FF>{k + 1}</color>  " + Loc.T(def.Q.A[k]); answers[k].b.interactable = true; answers[k].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.85f); }
+            for (int k = 0; k < 4; k++) { answers[k].t.text = $"<color=#7FE3FF>{k + 1}</color>  " + Loc.T(q.A[k]); answers[k].b.interactable = true; answers[k].bg.color = new Color(0.06f, 0.08f, 0.11f, 0.85f); }
             cFeedback.text = ""; cNext.gameObject.SetActive(false); stamp.gameObject.SetActive(false);
             cardBorder.color = Gold; cardGlow.color = new Color(Gold.r, Gold.g, Gold.b, 0.35f);
             dim.blocksRaycasts = true; dim.interactable = true;
@@ -234,7 +235,7 @@ namespace MissionMars
             card.localEulerAngles = Vector3.zero; card.localScale = Vector3.one; dim.alpha = 1;
             StartCoroutine(Shine());
             StartCoroutine(GlowPulse());
-            if (AutoAnswer) StartCoroutine(Auto(def));
+            if (AutoAnswer) StartCoroutine(Auto(q));
             // answer: 1-4 keys or a click
             chosen = -1;
             while (chosen < 0)
@@ -242,22 +243,22 @@ namespace MissionMars
                 for (int k = 0; k < 4; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k) || Input.GetKeyDown(KeyCode.Keypad1 + k)) chosen = k;
                 yield return null;
             }
-            bool right = chosen == def.Q.Correct;
+            bool right = chosen == q.Correct;
             foreach (var a in answers) a.b.interactable = false;
             if (right)
             {
                 answers[chosen].bg.color = new Color(0.1f, 0.42f, 0.2f, 0.95f);
                 FactCards.Gold[i] = true; FactCards.Silver[i] = false;
-                cFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {def.Q.Explain}";
+                cFeedback.text = $"<color={HC.Hex(HC.Green)}><b>CORRECT!</b></color>  {q.Explain}";
                 Sfx.Play("success", 0.9f); Sfx.Play("powerup", 0.5f, 1.5f);
                 StartCoroutine(Stamp("GOLD CARD!", Gold)); StartCoroutine(Confetti()); StartCoroutine(Shine());
                 cNextTxt.text = "ADD TO MY ALBUM  (E)";
             }
             else
             {
-                answers[chosen].bg.color = new Color(0.45f, 0.08f, 0.06f, 0.95f); answers[def.Q.Correct].bg.color = new Color(0.1f, 0.3f, 0.18f, 0.9f);
+                answers[chosen].bg.color = new Color(0.45f, 0.08f, 0.06f, 0.95f); answers[q.Correct].bg.color = new Color(0.1f, 0.3f, 0.18f, 0.9f);
                 if (!FactCards.Gold[i]) FactCards.Silver[i] = true;
-                cFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not this time!</b></color>  {def.Q.Explain}  <color=#9FB6D6>(Try again later from your album: press C.)</color>";
+                cFeedback.text = $"<color={HC.Hex(HC.Amber)}><b>Not this time!</b></color>  {q.Explain}  <color=#9FB6D6>(Try again later from your album: press C.)</color>";
                 Sfx.Play("error", 0.6f);
                 cardBorder.color = Silver; cardGlow.color = new Color(Silver.r, Silver.g, Silver.b, 0.25f);
                 StartCoroutine(Shake(card)); StartCoroutine(Stamp("SILVER CARD", Silver));
@@ -286,7 +287,7 @@ namespace MissionMars
             FactCards.Changed?.Invoke();
         }
 
-        IEnumerator Auto(CardDef def) { yield return new WaitForSecondsRealtime(1.2f); chosen = def.Q.Correct; }
+        IEnumerator Auto(Puzzle q) { yield return new WaitForSecondsRealtime(1.2f); chosen = q.Correct; }
         IEnumerator AutoNext() { yield return new WaitForSecondsRealtime(1.5f); next = true; }
 
         static void FitPhoto(RawImage img, Texture tex, float w, float h)

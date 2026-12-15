@@ -774,6 +774,8 @@ namespace MissionMars
                     yield return Shot(dir, "airlock_in", 1.2f);
                     Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 0f, -0.2f)));
                     yield return Shot(dir, "airlock_floor", 1.0f);
+                    Game.Player.LookAt(lk.TransformPoint(new Vector3(3f, 0.9f, 1.4f))); yield return Shot(dir, "airlock_side_a", 1.0f); // (Dec 15) no blue chair on either side
+                    Game.Player.LookAt(lk.TransformPoint(new Vector3(-3f, 0.9f, 1.4f))); yield return Shot(dir, "airlock_side_b", 1.0f);
                     var ih = MarsWorld.InnerHatch;
                     if (ih) { ih.AutoClose = false; StartCoroutine(ih.Move(true)); yield return Shot(dir, "airlock_inner_open", 1.4f); ih.Snap(false); ih.AutoClose = true; }
                 }
@@ -805,15 +807,36 @@ namespace MissionMars
         IEnumerator RocketTest(string dir)
         {
             { float t = 0; while ((!Game.Player || Game.Player.Frozen || UIState.Cinematic || MarsWorld.Parts == null || !MarsWorld.Rocket) && t < 200) { t += Time.unscaledDeltaTime; yield return null; } }
-            { float t = 0; while (!System.Array.Exists(MarsWorld.Parts, p => p.Loaded) && t < 150) { t += Time.unscaledDeltaTime; yield return null; } } // the mission has begun
+            { float t = 0; while (!System.Array.Exists(MarsWorld.Parts, p => p.Go && p.Go.activeSelf && !p.Installed) && t < 150) { t += Time.unscaledDeltaTime; yield return null; } } // the mission has begun
             yield return new WaitForSeconds(3f);
+            { var hf = Game.Story.GetType().GetField("hazardTimer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); if (hf != null) hf.SetValue(Game.Story, 99999f); } // (test: no dust storm hides the pictures)
+            {   // (test) step outside like the shelter door does: the surface on, the shelter room off
+                var inF = Game.Story.GetType().GetField("inside", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); if (inF != null) inF.SetValue(Game.Story, false);
+                if (MarsWorld.Interior) MarsWorld.Interior.SetActive(false); MarsWorld.SetSurface(true); Game.Sky.Mode = SkyMode.Surface; Game.Sky.Apply();
+            }
+            Debug.Log("ROCKETTEST at start, loaded: " + System.Array.FindAll(MarsWorld.Parts, p => p.Loaded).Length + " lying out on Mars: " + System.Array.FindAll(MarsWorld.Parts, p => p.Go && p.Go.activeSelf && !p.Loaded).Length);
+            // (Dec 15) drive to each part, answer its question, it goes onto the trailer
+            for (int i = 0; i < MarsWorld.Parts.Length; i++)
+            {
+                var p = MarsWorld.Parts[i]; if (p.Installed || p.Loaded) continue;
+                var pp = p.Go.transform.position;
+                if (MarsWorld.TheRover) MarsWorld.TheRover.Park(MarsWorld.G(pp.x + 6f, pp.z + 1f, 0.4f), 0f);
+                var eye = MarsWorld.G(pp.x - 5f, pp.z - 7f, 0.1f);
+                for (int f = 0; f < 10; f++) { Game.Player.Teleport(eye, 0); Game.Player.LookAt(pp + Vector3.up); yield return null; }
+                yield return Shot(dir, "part_" + i + "_ground", 0.6f);
+                Game.Story.StartCoroutine("CatchPart", p);
+                yield return Shot(dir, "part_" + i + "_question", 1.0f);
+                { float t = 0; while (!p.Loaded && t < 25) { t += Time.deltaTime; yield return null; } }
+                yield return Shot(dir, "part_" + i + "_loaded", 0.5f);
+                Debug.Log("ROCKETTEST part " + p.Id + " found " + p.Found + " loaded " + p.Loaded);
+            }
             var rp = MarsWorld.Rocket.position; var at = MarsWorld.G(rp.x + 12f, rp.z + 12f, 0.1f);
             if (MarsWorld.TheRover) MarsWorld.TheRover.Park(MarsWorld.G(rp.x + 16f, rp.z - 6f, 0.4f), 90f);
             Game.Player.Teleport(at, 0); yield return null; Game.Player.LookAt(rp + Vector3.up * 3f);
             yield return Shot(dir, "rocket_before", 2f);
             Debug.Log("ROCKETTEST parts loaded: " + System.Array.FindAll(MarsWorld.Parts, p => p.Loaded).Length + " installed: " + System.Array.FindAll(MarsWorld.Parts, p => p.Installed).Length);
             Game.Story.StartCoroutine("InstallParts");
-            yield return Shot(dir, "rocket_quiz", 1.5f);
+            yield return Shot(dir, "rocket_crane", 1.5f);
             for (float t = 0; t < 120 && System.Array.Exists(MarsWorld.Parts, p => !p.Installed); t += 3f) { yield return new WaitForSeconds(3f); }
             yield return Shot(dir, "rocket_after", 4f);
             Debug.Log("ROCKETTEST done, installed: " + System.Array.FindAll(MarsWorld.Parts, p => p.Installed).Length + " / " + MarsWorld.Parts.Length);

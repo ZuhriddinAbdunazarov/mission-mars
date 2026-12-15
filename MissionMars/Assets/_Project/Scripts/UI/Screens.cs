@@ -13,6 +13,16 @@ namespace MissionMars
     {
         public string Q, Explain, Hint; public string[] A; public int Correct; public string Fact;
         public Puzzle(string q, string[] a, int c, string hint, string explain) { Q = q; A = a; Correct = c; Hint = hint; Explain = explain; }
+        /// <summary>(Dec 15) the same question with its answers in a random order: the right answer can be 1, 2, 3 or 4
+        /// (written down, it was very often number 2). A new order every time the question opens.</summary>
+        public Puzzle Shuffled()
+        {
+            int n = A.Length; var order = new int[n]; for (int i = 0; i < n; i++) order[i] = i;
+            for (int i = n - 1; i > 0; i--) { int j = UnityEngine.Random.Range(0, i + 1); (order[i], order[j]) = (order[j], order[i]); }
+            var a = new string[n]; int c = 0;
+            for (int i = 0; i < n; i++) { a[i] = A[order[i]]; if (order[i] == Correct) c = i; }
+            return new Puzzle(Q, a, c, Hint, Explain) { Fact = Fact };
+        }
     }
 
     public static class Puzzles
@@ -808,7 +818,7 @@ namespace MissionMars
             pzTitle.color = part.Color;
             for (int qi = 0; qi < set.Count; qi++)
             {
-                var pz = set[qi]; curPz = pz;
+                var pz = set[qi].Shuffled(); curPz = pz; // the right answer in a random place
                 pzCounter.text = $"LOCK {qi + 1} / {set.Count}";
                 pzQ.text = Loc.T(pz.Q);
                 pzFeedback.text = ""; pzNext.gameObject.SetActive(false);
@@ -846,6 +856,7 @@ namespace MissionMars
         /// <summary>A one-question HANDBOOK QUIZ that pops up when you touch something in the world. done(true) = right on the first try.</summary>
         public IEnumerator RunQuiz(string topic, Puzzle pz, Action<bool> done, string header = null)
         {
+            pz = pz.Shuffled(); // the right answer in a random place
             UIState.Push(); Show(puzzle, true);
             pzHeader.text = header ?? "HANDBOOK QUIZ  ·  RIGHT FIRST TIME = BONUS STAR";
             pzTitle.text = Loc.T(topic).ToUpper(); pzTitle.color = HC.Amber;

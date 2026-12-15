@@ -414,6 +414,7 @@ namespace MissionMars
             Transform N(string n) { foreach (var c in g.GetComponentsInChildren<Transform>(true)) if (c.name == n || c.name.StartsWith(n + " ")) return c; return null; }
             var outerHinge = N("DoorHinge"); var innerHinge = N("InnerDoorHinge"); var mound = N("Rust-red soil mound");
             if (!outerHinge || !mound) { Object.Destroy(g); return false; }
+            { var bench = N("Side equipment bench"); if (bench) Object.DestroyImmediate(bench.gameObject); } // (Dec 15) no blue chair in the airlock room
             // the door's sill sits where the game's door is (its front 9 cm in front of the game door's middle)
             const float sillZ = 3.54f;
             g.transform.SetParent(lockT, false); g.transform.localPosition = new Vector3(0, 0, sillZ); g.transform.localRotation = Quaternion.identity;
@@ -837,7 +838,7 @@ namespace MissionMars
                 var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new Vector3(0, 1.5f, 0);
                 l.type = LightType.Point; l.range = 9; l.intensity = 4; l.color = p.Color; p.Light = l;
                 FX.Smoke(g.transform.position + Vector3.up * 0.5f, 0.5f, g.transform, 0.12f);
-                p.Use = Interactable.Add(g, "Solve puzzle to unlock", p.Name, null); p.Use.Range = 6f;
+                p.Use = Interactable.Add(g, "Answer to load:", p.Name, null); p.Use.Range = 6f;
                 { var gb = g.AddComponent<BoxCollider>(); var bb = Util.Bounds(model.gameObject); gb.isTrigger = true; gb.center = g.transform.InverseTransformPoint(bb.center); gb.size = bb.size + Vector3.one * 0.4f; }
                 p.Go = g;
                 g.SetActive(false);
