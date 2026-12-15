@@ -139,6 +139,10 @@ namespace MissionMars
             float trench=(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.55f,3.1f,lateral)))*
                 Mathf.SmoothStep(0,1,Mathf.InverseLerp(-9,-4,forward))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,5,forward)));
             h-=.24f*trench;
+            // (Dec 14) under the shelter's airlock room (behind the door, under the hill): the ground goes down so it never pokes through the floor
+            float room=(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,2.4f,lateral)))*
+                Mathf.SmoothStep(0,1,Mathf.InverseLerp(-5.6f,-5.0f,forward))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1.0f,-0.5f,forward)));
+            h-=.7f*room;
             var skid = new Vector2(x, z) - MarsWorld.CrashXZ;
             float along = Mathf.InverseLerp(-16,-6,skid.y) * (1-Mathf.InverseLerp(4,8,skid.y));
             float furrow = Mathf.Exp(-skid.x*skid.x/3f);

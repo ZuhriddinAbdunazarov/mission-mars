@@ -99,6 +99,9 @@ namespace MissionMars
             RightTap = false;
             bool canControl = !Frozen && !UIState.Modal;
             float dt = Time.deltaTime;
+            // (Dec 14) while a film plays (launch, landing...) or NOVA explains something (her pop-up is open) the view stays
+            // still: no turning round. All other times you can turn 360 degrees (on Windows and in the browser).
+            bool lookLock = NovaTalk.Open || UIState.Cinematic;
 
             // in the browser the mouse can come loose (after a pop-up, or ESC): then it stops at the screen edge and you
             // cannot turn all the way round. One click on the game locks it again. The LEFT/RIGHT arrow keys always turn too.
@@ -110,17 +113,18 @@ namespace MissionMars
             {
                 float turn = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
                 // holding an arrow turns faster and faster: a full 360 in about 1.5 seconds
+                if (lookLock) turn = 0;
                 turnHold = turn != 0 ? turnHold + dt : 0;
                 yaw += turn * Mathf.Lerp(150f, 300f, Mathf.Clamp01(turnHold / 0.6f)) * dt;
-                if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused && !Game.PointerOverUI)
+                if (!lookLock && Cursor.lockState != CursorLockMode.Locked && Application.isFocused && !Game.PointerOverUI)
                 {   // the mouse is loose (browser, after a pop-up): it would stop at the screen edge. Push it to the LEFT or RIGHT
                     // edge and you keep turning, all the way round (until one click locks the mouse again)
                     float ex = Input.mousePosition.x / Mathf.Max(1, Screen.width);
                     if (ex >= 0 && ex <= 1) { float edge = ex < 0.06f ? -(1 - ex / 0.06f) : ex > 0.94f ? (ex - 0.94f) / 0.06f : 0; yaw += edge * 160f * dt; }
                 }
                 // the first frames after the mouse comes back can carry one huge jump: ignore them, and never more than 25 degrees a frame
-                float mx = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25);
-                float my = skipMouse > 0 ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
+                float mx = skipMouse > 0 || lookLock ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25);
+                float my = skipMouse > 0 || lookLock ? 0 : Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);
                 if (skipMouse > 0) skipMouse--;
                 // HOLD the RIGHT mouse button and move the mouse: the camera flies all the way round you (360°), you see yourself
                 // and the land from any side. A quick right click still eats (RightTap).
@@ -128,7 +132,7 @@ namespace MissionMars
                 if (Input.GetMouseButton(1)) { rmbT += Time.unscaledDeltaTime; if (Mathf.Abs(mx) + Mathf.Abs(my) > 1.5f) rmbMoved = true; }
                 if (Input.GetMouseButtonUp(1) && rmbT < 0.25f && !rmbMoved) RightTap = true;
                 bool roverOn = MarsWorld.TheRover && MarsWorld.TheRover.Driving;
-                bool orbitNow = ((Input.GetMouseButton(1) && (rmbT > 0.2f || rmbMoved)) || FakeOrbit) && !UIState.Cinematic && !Resting && !roverOn && HeadHeight > 1.2f;
+                bool orbitNow = ((Input.GetMouseButton(1) && (rmbT > 0.2f || rmbMoved)) || FakeOrbit) && !lookLock && !Resting && !roverOn && HeadHeight > 1.2f;
                 if (orbitNow && !Orbiting) { orbitYaw = 0; orbitPitch = Mathf.Clamp(pitch + 12f, -20f, 60f); }
                 Orbiting = orbitNow;
                 if (Orbiting && FakeOrbit) { orbitYaw = FakeOrbitYaw; orbitPitch = FakeOrbitPitch; orbitBack = 1; }
@@ -136,7 +140,7 @@ namespace MissionMars
                 else { yaw += mx; pitch -= my; }
                 pitch = Mathf.Clamp(pitch, -85, 85);
             }
-            else if (Frozen && !UIState.Modal && !UIState.Cinematic && !NoOrbit && !Resting && Application.isFocused)
+            else if (Frozen && !UIState.Modal && !UIState.Cinematic && !NoOrbit && !Resting && !lookLock && Application.isFocused)
             {   // the story holds you still (a cage ride, sitting, a machine at work...): you can STILL turn your head all the way round
                 // with the mouse (or the arrow keys), and HOLD the right mouse button to fly the camera round you
                 float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * Sensitivity, -25, 25), my = Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * Sensitivity, -25, 25);

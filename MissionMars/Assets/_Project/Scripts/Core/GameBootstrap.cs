@@ -772,13 +772,28 @@ namespace MissionMars
                     yield return Shot(dir, "airlock_out", 1.2f);
                     Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 1.5f, -3f)));
                     yield return Shot(dir, "airlock_in", 1.2f);
+                    Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 0f, -0.2f)));
+                    yield return Shot(dir, "airlock_floor", 1.0f);
+                    var ih = MarsWorld.InnerHatch;
+                    if (ih) { ih.AutoClose = false; StartCoroutine(ih.Move(true)); yield return Shot(dir, "airlock_inner_open", 1.4f); ih.Snap(false); ih.AutoClose = true; }
+                }
+                {   // from farther away, front-left and from the side
+                    foreach (var (o, n) in new[] { (new Vector3(-7f, 0, 15f), "shelter_far"), (new Vector3(13f, 0, 2f), "shelter_side") })
+                    {
+                        var q = lk.TransformPoint(o); Game.Player.Teleport(MarsWorld.G(q.x, q.z, 0.1f), 0); yield return null;
+                        Game.Player.LookAt(lk.TransformPoint(new Vector3(0, 1.4f, 1.5f))); yield return Shot(dir, n, 1.2f);
+                    }
                 }
             }
             if (MarsWorld.TheRover)
             {   // the rover with its cargo trailer
-                var rt = MarsWorld.TheRover.transform; var p = rt.position + rt.right * 9f + rt.forward * 2f;
-                Game.Player.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); yield return null; Game.Player.LookAt(rt.position + Vector3.up * 1.2f - rt.forward * 1.5f);
-                yield return Shot(dir, "rover", 1.5f);
+                var rt = MarsWorld.TheRover.transform;
+                foreach (var (o, n) in new[] { (new Vector3(9f, 0, 2f), "rover"), (new Vector3(-6f, 0, 8f), "rover_front"), (new Vector3(5f, 0, -12f), "rover_rear") })
+                {   // (held in place every frame: the story must not move you away before the picture)
+                    var p = rt.TransformPoint(o);
+                    for (int f = 0; f < 45; f++) { Game.Player.Teleport(MarsWorld.G(p.x, p.z, 0.1f), 0); Game.Player.LookAt(rt.position + Vector3.up * 1.2f - rt.forward * 1.5f); yield return null; }
+                    yield return Shot(dir, n, 0.1f);
+                }
             }
             Computers.I.OpenPower(); yield return Shot(dir, "power", 2f); Computers.I.SendMessage("Close"); yield return new WaitForSecondsRealtime(1f);
             CardView.AutoAnswer = true; CardView.Open(0); yield return Shot(dir, "card", 2.6f); yield return new WaitForSecondsRealtime(6f);
@@ -793,6 +808,7 @@ namespace MissionMars
             { float t = 0; while (!System.Array.Exists(MarsWorld.Parts, p => p.Loaded) && t < 150) { t += Time.unscaledDeltaTime; yield return null; } } // the mission has begun
             yield return new WaitForSeconds(3f);
             var rp = MarsWorld.Rocket.position; var at = MarsWorld.G(rp.x + 12f, rp.z + 12f, 0.1f);
+            if (MarsWorld.TheRover) MarsWorld.TheRover.Park(MarsWorld.G(rp.x + 16f, rp.z - 6f, 0.4f), 90f);
             Game.Player.Teleport(at, 0); yield return null; Game.Player.LookAt(rp + Vector3.up * 3f);
             yield return Shot(dir, "rocket_before", 2f);
             Debug.Log("ROCKETTEST parts loaded: " + System.Array.FindAll(MarsWorld.Parts, p => p.Loaded).Length + " installed: " + System.Array.FindAll(MarsWorld.Parts, p => p.Installed).Length);

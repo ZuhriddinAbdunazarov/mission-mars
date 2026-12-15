@@ -285,6 +285,30 @@ namespace MissionMars
             });
         }
 
+        /// <summary>A gentle, smooth camera sway for films (it used to be a new random jump every frame: the picture shook).</summary>
+        public static Vector3 Sway(float amp, float speed = 1.1f)
+        {
+            float t = Time.time * speed;
+            return new Vector3(Mathf.PerlinNoise(t, 0.37f) - 0.5f, Mathf.PerlinNoise(4.1f, t) - 0.5f, Mathf.PerlinNoise(t + 9.3f, 2.2f) - 0.5f) * (2f * amp);
+        }
+
+        /// <summary>A big white SPLASH of sea water (the capsule lands in the ocean).</summary>
+        public static ParticleSystem Splash(Vector3 pos, float scale)
+        {
+            return Make("Splash", pos, null, Alpha, ps =>
+            {
+                var m = ps.main; m.loop = false; m.duration = 1.5f; m.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.6f);
+                m.startSpeed = new ParticleSystem.MinMaxCurve(5 * scale, 15 * scale); m.startSize = new ParticleSystem.MinMaxCurve(1.2f * scale, 3.5f * scale);
+                m.startColor = new Color(0.95f, 0.97f, 1f, 0.9f); m.maxParticles = 500; m.gravityModifier = 1.1f;
+                m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f); m.stopAction = ParticleSystemStopAction.Destroy;
+                var e = ps.emission; e.rateOverTime = 0; e.SetBursts(new[] { new ParticleSystem.Burst(0, 240) });
+                var s = ps.shape; s.shapeType = ParticleSystemShapeType.Cone; s.angle = 38; s.radius = 2.2f * scale; s.rotation = new Vector3(-90, 0, 0);
+                var col = ps.colorOverLifetime; col.enabled = true;
+                col.color = Grad((new Color(1, 1, 1, 0.95f), 0), (new Color(1, 1, 1, 0.6f), 0.6f), (new Color(1, 1, 1, 0), 1));
+                var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.8f, 1, 2.4f));
+            });
+        }
+
         /// <summary>A small puff of fine dust from a brush: a few grains that drift and fall slowly (Mars gravity is 38% of Earth's).</summary>
         public static ParticleSystem BrushDust(Vector3 pos, Vector3 dir, int count = 12)
         {

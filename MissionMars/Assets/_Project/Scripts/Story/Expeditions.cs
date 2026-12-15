@@ -66,7 +66,9 @@ namespace MissionMars
         }
 
         /// <summary>The camera flies up high and looks straight down (north at the top of the screen), with captions.</summary>
-        IEnumerator RevealFromSky(Vector3 center, float height, float hold, params string[] captions)
+        IEnumerator RevealFromSky(Vector3 center, float height, float hold, params string[] captions) => RevealFromSky(center, height, 90f, hold, captions);
+        /// <summary>pitch 90 = straight down; lower = a slanted bird's-eye view from the south (cliffs and walls show better).</summary>
+        IEnumerator RevealFromSky(Vector3 center, float height, float pitch, float hold, params string[] captions)
         {
             busy = true;
             UIState.Cinematic = true; UIState.Refresh(); player.Frozen = true;
@@ -79,8 +81,9 @@ namespace MissionMars
             float fog = SkyController.FogScale;
             // far terrain normally uses a cheap base map that loses our red tint (rock looks green from high up): full detail while we look
             var terr = MarsTerrain.T; float baseDist = terr ? terr.basemapDistance : 0; if (terr) terr.basemapDistance = 1500;
-            float tod = Game.Sky.TimeOfDay; Game.Sky.TimeOfDay = 0.3f; // a low morning sun: long shadows make the hills and cliffs stand out, like in NASA's pictures
-            var to = center + Vector3.up * height; var toRot = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            float tod = Game.Sky.TimeOfDay; Game.Sky.TimeOfDay = 0.4f; // a mid-morning sun: shadows still show the hills, but the ground is bright and clear
+            var toRot = Quaternion.Euler(pitch, 0, 0);
+            var to = center - toRot * Vector3.forward * height;
             Sfx.Play("whoosh", 0.6f, 0.7f);
             float d = 5.5f;
             for (float t = 0; t < d; t += Time.deltaTime)
@@ -182,7 +185,7 @@ namespace MissionMars
             guide.Point(null, null); // out: no more arrow (nothing to press here)
             Object.Destroy(sign.gameObject);
             // MISSION DONE: fly up and see the whole canyon, NOVA explains the samples, then the ATLAS page right away
-            yield return RevealFromSky(XZ(C), 150f, 3.2f, "From up high: a long, wild canyon cut deep into the rock.", "Here you took 3 Mars samples!");
+            yield return RevealFromSky(XZ(C), 170f, 52f, 3.2f, "From up high: a long, wild canyon cut deep into the rock.", "Here you took 3 Mars samples!");
             yield return NovaTalk.Feel("WHY THESE SAMPLES?",
                 (NovaMood.Kind.Happy, "LAYERED ROCK: each layer is a page of Mars history."),
                 (NovaMood.Kind.Wow, "SALT VEINS: water once flowed through those cracks!"),
@@ -203,29 +206,21 @@ namespace MissionMars
         Vector3 CraterGate() => XZ(MarsTerrain.HappyC + new Vector2(-1, 0) * (MarsTerrain.HappyR + 16));
         bool NearCrater() => Vector2.Distance(new Vector2(PlayerXZPos.x, PlayerXZPos.z), MarsTerrain.HappyC) < MarsTerrain.HappyR + 40f;
 
-        /// <summary>The crater is 230 km away: get in the ROVER anywhere and the long drive starts (sped up, about 2 sols). No road sign.</summary>
+        /// <summary>You DRIVE to the crater yourself: an arrow and a HAPPY FACE marker lead the way (no jump, no fade).</summary>
         IEnumerator ToCrater()
         {
             var rv = MarsWorld.TheRover;
+            var wp = hud.AddWaypoint("HAPPY FACE", CraterGate, HC.Amber);
             while (!NearCrater())
             {
-                if (TestExpeditions && !inside && !busy && rv && !InRover) rv.Enter();
-                if (InRover && !busy) break;
-                guide.Focus(0, "Get in the ROVER (E): the crater is too far to walk!", () => rv ? rv.transform.position : MarsWorld.BunkerOutside, "ROVER", () => MarsWorld.BunkerOutside);
+                if (TestExpeditions && !inside && !busy && rv) { rv.Park(CraterGate(), 90); if (!InRover) rv.Enter(); }
+                if (!InRover && rv && Dist(rv.transform.position) > 6f)
+                    guide.Focus(0, "Get in the ROVER (E): the crater is too far to walk!", () => rv.transform.position, "ROVER", () => MarsWorld.BunkerOutside);
+                else guide.Focus(0, "Drive to the HAPPY FACE crater. Follow the arrow!", CraterGate, "HAPPY FACE");
                 yield return null;
             }
-            if (NearCrater() || !rv) yield break;
-            busy = true; UIState.Cinematic = true; UIState.Refresh();
-            yield return Cinema.I.ToBlack(0.8f);
-            Cinema.I.Caption("Driving 230 km north… about 2 sols on the road.", 3.5f);
-            Sfx.Play("whoosh", 0.5f, 0.5f);
-            Sol += 2; Game.Sky.TimeOfDay = 0.42f;
-            rv.Battery = Mathf.Max(50f, rv.Battery - 45f); // (the long drive is sped up: you always arrive with enough to explore)
-            rv.Park(CraterGate(), 90); yield return new WaitForSeconds(TestExpeditions ? 0.5f : 3.2f);
-            UIState.Cinematic = false; UIState.Refresh();
-            yield return Cinema.I.FromBlack(0.8f);
-            busy = false;
-            Cinema.I.Caption("Sol " + Sol + ": we made it!", 3f);
+            hud.RemoveWaypoint(wp);
+            hud.Say("We made it to the crater! Drive in over the low rim.", 5);
         }
 
         IEnumerator HappyFaceMission()
@@ -234,8 +229,8 @@ namespace MissionMars
             var rv = MarsWorld.TheRover; var pad = ChargePad.I;
             var H = MarsTerrain.HappyC; float HR = MarsTerrain.HappyR;
             var gate = CraterGate();
-            guide.Mission(8, "happy", "CRATER SAMPLES", "Get in the ROVER: off to the crater", "Collect 3 SAMPLES in the crater", "Drive out of the crater");
-            yield return Brief("3 more samples wait in a MYSTERY CRATER, 230 km north!");
+            guide.Mission(8, "happy", "CRATER SAMPLES", "Drive the ROVER to the HAPPY FACE crater", "Collect 3 SAMPLES in the crater", "Drive out of the crater", "Drive home to the BASE");
+            yield return Brief("Next stop: the HAPPY FACE crater! 3 more samples wait there. Follow the arrow.");
             yield return ToCrater();
             yield return hud.SayWait("Strange hills in here! Find the 3 search rings.", 5);
             if (TestExpeditions) { yield return new WaitForSeconds(0.4f); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(TestDir, "happy_ground.png")); yield return new WaitForSeconds(0.4f); }
@@ -248,7 +243,7 @@ namespace MissionMars
             }
             guide.Point(null, null);
             // MISSION DONE: up, up, up... it's a smile!
-            yield return RevealFromSky(XZ(H), 165f, 3.2f, "Now look from up high…", "Two eyes… and a big SMILE!", "It's the HAPPY FACE of Mars!");
+            yield return RevealFromSky(XZ(H), 165f, 3.2f, "Now look from up high…", "Two eyes… and a big SMILE!", "That's why we call it the HAPPY FACE!");
             yield return NovaTalk.Feel("WHY THESE SAMPLES?",
                 (NovaMood.Kind.Happy, "Ha ha! Mars is SMILING at us: the HAPPY FACE crater!"),
                 (NovaMood.Kind.Wow, "BASALT is old lava: Mars once had giant volcanoes!"),
@@ -261,17 +256,19 @@ namespace MissionMars
                 "The place: Galle crater, 230 km wide, made by a space rock long ago.",
                 "NASA history: Viking 1 first saw the smiley face in 1976. Mars Global Surveyor took this photo.",
                 "The joke: the 'eyes' and 'smile' are only hills. Scientists call this pareidolia.");
-            // and the long drive home
-            busy = true; UIState.Cinematic = true; UIState.Refresh();
-            yield return Cinema.I.ToBlack(0.8f);
-            Cinema.I.Caption("Driving 230 km home with the samples… another 2 sols.", 3f);
-            Sol += 2; rv.Battery = Mathf.Max(30f, rv.Battery - 40f);
+            // and the drive home: you drive it yourself, the arrow shows the way
             var home = pad ? pad.Spot + pad.transform.right * 9f : XZ(new Vector2(20, -20));
-            rv.Park(MarsWorld.G(home.x, home.z), 180); if (!InRover) rv.Enter();
-            yield return new WaitForSeconds(TestExpeditions ? 0.5f : 2.5f);
-            UIState.Cinematic = false; UIState.Refresh();
-            yield return Cinema.I.FromBlack(0.8f);
-            busy = false;
+            home = MarsWorld.G(home.x, home.z);
+            yield return hud.SayWait("Now let's take the samples home. Follow the arrow to the BASE!", 4);
+            var wpH = hud.AddWaypoint("BASE", () => home, HC.Amber);
+            while (Dist(home) > 18f)
+            {
+                if (TestExpeditions && !inside && !busy) { rv.Park(home, 180); if (!InRover) rv.Enter(); }
+                if (!InRover && Dist(rv.transform.position) > 6f) guide.Focus(3, "Back in the ROVER (E), then drive home.", () => rv.transform.position, "ROVER");
+                else guide.Focus(3, "Drive home to the BASE. Follow the arrow!", () => home, "BASE");
+                yield return null;
+            }
+            hud.RemoveWaypoint(wpH); guide.Point(null, null);
             happyActive = false;
             yield return hud.SayWait("Home with 6 Mars samples. The rocket is ready!", 5);
             guide.Complete();

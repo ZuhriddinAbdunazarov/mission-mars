@@ -239,7 +239,8 @@ namespace MissionMars
                 for(int k=0;k<3;k++) ProcMesh.Prim(PrimitiveType.Cylinder,"Louvre",lockT,new Vector3(side*2,4.86f+k*.1f,-3.4f),new Vector3(.43f,.023f,.43f),R.Panel);
             }
             bool vault = R.Model("P_PlantationExterior"); // (Dec 13) the shelter looks like the plantation: no separate soil hill
-            if (!UseShelterModel && !vault)
+            bool v2 = C_Models.Has("MissionMars_Storm_Shelter_v2"); // (Dec 14) the team's full shelter: hill, door, airlock room, inner door
+            if (!UseShelterModel && !vault && !v2)
             {   // the airlock is buried: a low hill of Mars soil covers its roof and walls, only the steel gate looks out (no bare box on top)
                 { var eb = Util.Bounds(entrance); var lmin = lockT.InverseTransformPoint(eb.min); var lmax = lockT.InverseTransformPoint(eb.max); Debug.Log("[World] shelter gate in airlock space: " + lmin.ToString("F2") + " .. " + lmax.ToString("F2")); }
                 SoilHill(lockT, entrance);
@@ -259,7 +260,8 @@ namespace MissionMars
                 return ground || edge; };
             var outside = lockT.TransformPoint(Vector3.forward*5.5f);
             BunkerOutside = G(outside.x,outside.z,.06f); BunkerOutsideYaw=Bunker.eulerAngles.y;
-            if (vault && ShelterVault(lockT, entrance)) { } // like the plantation (Dec 13)
+            if (v2 && ShelterV2(lockT, entrance)) { } // the full shelter model (Dec 14)
+            else if (vault && ShelterVault(lockT, entrance)) { } // like the plantation (Dec 13)
             else if (C_Models.Has("MissionMars_Storm_Shelter")) StormShelterModel(lockT, entrance); // the team's storm-shelter model (Dec 13)
             else if (UseShelterModel && C_Models.Has("shelter_entrance")) ShelterModel(lockT, entrance);
 
@@ -394,6 +396,75 @@ namespace MissionMars
             }
             var sw = hinge.gameObject.AddComponent<SwingDoor>(); sw.Driver = BunkerDoorPanel.GetComponent<SlideDoor>(); sw.Init();
             Debug.Log($"SHELTER vault (like the plantation) door {db.size:F2} at {db.center:F1}");
+            return true;
+        }
+
+        /// <summary>true when the full shelter model is used: you walk through its airlock room (outer door, room, inner door).</summary>
+        public static bool ShelterWalkIn;
+
+        /// <summary>(Dec 14 2026) the team's FULL storm shelter (MissionMars_Storm_Shelter_v2.glb): a low red-soil hill, the steel door in a
+        /// striped concrete frame, the STORM SHELTER sign, lamps, sandbags, and behind the door a real airlock room with a round inner door.
+        /// Its origin is the middle of the outer door's sill, +Z out of the door. The game's two (invisible) doors do the work; the model's
+        /// two doors swing open with them.</summary>
+        static bool ShelterV2(Transform lockT, GameObject oldEntrance)
+        {
+            var prefab = C_Models.Prefab("MissionMars_Storm_Shelter_v2"); if (!prefab) return false;
+            var g = Object.Instantiate(prefab); g.name = "ShelterV2Model";
+            foreach (var l in g.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l);
+            Transform N(string n) { foreach (var c in g.GetComponentsInChildren<Transform>(true)) if (c.name == n || c.name.StartsWith(n + " ")) return c; return null; }
+            var outerHinge = N("DoorHinge"); var innerHinge = N("InnerDoorHinge"); var mound = N("Rust-red soil mound");
+            if (!outerHinge || !mound) { Object.Destroy(g); return false; }
+            // the door's sill sits where the game's door is (its front 9 cm in front of the game door's middle)
+            const float sillZ = 3.54f;
+            g.transform.SetParent(lockT, false); g.transform.localPosition = new Vector3(0, 0, sillZ); g.transform.localRotation = Quaternion.identity;
+            // the hill must be BEHIND the door (into the airlock): if the importer turned it round, turn it back
+            if (lockT.InverseTransformPoint(Util.Bounds(mound.gameObject).center).z > sillZ) g.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            // what it replaces: the old gate, the airlock room made in code, the masts
+            if (oldEntrance) oldEntrance.SetActive(false);
+            foreach (Transform c in lockT)
+                if (c.name is "Atmosphere sampling mast" or "Equipment exhaust" or "Weather hood" or "Louvre" or "Pit fill" or "Airlock deck" or "Roof" or "Pressure wall" or "Guidance light" or "Vestibule lamp")
+                    c.gameObject.SetActive(false);
+            // the game's doors: invisible boxes that block the doorways until they open
+            foreach (var rr in BunkerDoorPanel.GetComponentsInChildren<Renderer>()) rr.enabled = false;
+            if (InnerHatch)
+            {
+                foreach (var rr in InnerHatch.GetComponentsInChildren<Renderer>()) rr.enabled = false;
+                if (innerHinge)
+                {   // move it into the model's inner doorway
+                    var p = InnerHatch.Closed; p.z = lockT.InverseTransformPoint(innerHinge.position).z - 0.08f;
+                    InnerHatch.Closed = p; InnerHatch.transform.localPosition = p;
+                }
+            }
+            // solid hill, frame, bags and room walls (not the two doors)
+            foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.transform.IsChildOf(outerHinge) || (innerHinge && mf.transform.IsChildOf(innerHinge))) continue;
+                mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            }
+            foreach (var rr in g.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            // real lights: the warm lamps beside the door and the two ceiling lights in the airlock room
+            foreach (var c in g.GetComponentsInChildren<Transform>(true))
+            {
+                bool warm = c.name.StartsWith("LampPoint"), room = c.name.StartsWith("RoomLightPoint");
+                if (!warm && !room) continue;
+                var l = new GameObject(warm ? "LampLight" : "RoomLight").AddComponent<Light>(); l.transform.SetParent(c, false);
+                if (warm) l.transform.position = c.position + lockT.forward * 0.35f;
+                l.type = LightType.Point; l.shadows = LightShadows.None;
+                if (warm) { l.range = 5f; l.intensity = 1.8f; l.color = new Color(1f, 0.7f, 0.35f); }
+                else { l.range = 4.5f; l.intensity = 2.2f; l.color = new Color(0.85f, 0.95f, 1f); }
+            }
+            if (innerHinge)
+            {   // the room's back wall is open above and beside the round door (you saw the sky through it): close it
+                float iz = lockT.InverseTransformPoint(innerHinge.position).z - 0.04f;
+                foreach (var (p, s) in new[] { (new Vector3(-1.05f, 1.4f, iz), new Vector3(0.9f, 2.8f, 0.05f)), (new Vector3(1.05f, 1.4f, iz), new Vector3(0.9f, 2.8f, 0.05f)), (new Vector3(0, 2.48f, iz), new Vector3(1.3f, 0.64f, 0.05f)) })
+                    ProcMesh.Prim(PrimitiveType.Cube, "Back wall cover", lockT, p, s, R.Panel);
+            }
+            // the doors swing INTO the airlock (away from you)
+            var hd = outerHinge.gameObject.AddComponent<HingeDoor>(); hd.Driver = BunkerDoorPanel.GetComponent<SlideDoor>(); hd.Init(-lockT.forward);
+            if (innerHinge && InnerHatch) { var hi = innerHinge.gameObject.AddComponent<HingeDoor>(); hi.Driver = InnerHatch; hi.Init(-lockT.forward); }
+            ShelterWalkIn = true;
+            var mb = Util.Bounds(mound.gameObject);
+            Debug.Log($"SHELTER v2: hill {mb.size:F2}, door hinge at {lockT.InverseTransformPoint(outerHinge.position):F2}, inner at {(innerHinge ? lockT.InverseTransformPoint(innerHinge.position).ToString("F2") : "-")}, turned {g.transform.localEulerAngles.y:F0}");
             return true;
         }
 
@@ -2100,6 +2171,27 @@ namespace MissionMars
             if (!Driver) return;
             float k = Mathf.Clamp01((Driver.transform.localPosition - Driver.Closed).magnitude / Mathf.Max(0.01f, Driver.Slide));
             transform.localRotation = r0 * Quaternion.Euler(0, -100f * k, 0);
+        }
+    }
+
+    /// <summary>A model's hinged door (its node's origin is on the hinge line). It swings 100 degrees round the up axis, the way that
+    /// takes it INWARD, as far as the game's sliding door (the Driver) is open.</summary>
+    public class HingeDoor : MonoBehaviour
+    {
+        public SlideDoor Driver; Quaternion r0; Vector3 axis = Vector3.up; float ang = 100f;
+        public void Init(Vector3 inwardWorld, float deg = 100f)
+        {
+            r0 = transform.localRotation;
+            axis = transform.parent ? transform.parent.InverseTransformDirection(Vector3.up) : Vector3.up;
+            var c = Util.Bounds(gameObject).center - transform.position; c.y = 0;
+            var turned = Quaternion.AngleAxis(deg, Vector3.up) * c;
+            ang = Vector3.Dot(turned - c, inwardWorld) > 0 ? deg : -deg;
+        }
+        void LateUpdate()
+        {
+            if (!Driver) return;
+            float k = Mathf.Clamp01((Driver.transform.localPosition - Driver.Closed).magnitude / Mathf.Max(0.01f, Driver.Slide));
+            transform.localRotation = Quaternion.AngleAxis(ang * k, axis) * r0;
         }
     }
 

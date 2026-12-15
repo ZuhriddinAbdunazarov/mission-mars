@@ -19,7 +19,7 @@ namespace MissionMars
         /// <summary>Watch = play the whole film even in a quick test (-introshot). Done = the film is over.</summary>
         public static bool Watch, Done;
 
-        static readonly Vector3 Sun = new Vector3(1, 0.25f, 0.35f).normalized; // the Sun as seen in the space scenes
+        internal static readonly Vector3 Sun = new Vector3(1, 0.25f, 0.35f).normalized; // the Sun as seen in the space scenes
         static Transform tmp, tmpSurf; static AudioSource loop;
         static D_Rocket rocket; static D_LanderRig ship;
         static readonly List<GameObject> onLander = new List<GameObject>();
@@ -105,7 +105,7 @@ namespace MissionMars
             t.Apply(); return t;
         }
         /// <summary>A soft glowing spot that always faces the camera.</summary>
-        static ParticleSystem Glow(Transform parent, Vector3 pos, float size, Color col)
+        internal static ParticleSystem Glow(Transform parent, Vector3 pos, float size, Color col)
         {
             return FX.Make("Glow", pos, parent, FX.AddPuff, p =>
             {
@@ -115,7 +115,7 @@ namespace MissionMars
                 var sh = p.shape; sh.enabled = false;
             });
         }
-        static void SetGlow(ParticleSystem p, float size, Color col)
+        internal static void SetGlow(ParticleSystem p, float size, Color col)
         {
             var parts = new ParticleSystem.Particle[1]; int n = p.GetParticles(parts);
             if (n > 0) { parts[0].startSize = size; parts[0].startColor = col; p.SetParticles(parts, n); }
@@ -406,7 +406,7 @@ namespace MissionMars
                 var focus = pos + dir * Mathf.Lerp(20, 33, Smooth(6.5f, 10f, t));
                 float spinA = (25f + uu * 330f) * Mathf.Deg2Rad;
                 var ring = camSide * Mathf.Cos(spinA) + Vector3.Cross(dir, camSide).normalized * Mathf.Sin(spinA);
-                var cp = focus + ring * pull - dir * Mathf.Lerp(10, 26, u) + up * (pull * 0.42f) + Random.insideUnitSphere * Mathf.Max(0, 1.2f - t * 0.25f);
+                var cp = focus + ring * pull - dir * Mathf.Lerp(10, 26, u) + up * (pull * 0.42f) + FX.Sway(Mathf.Max(0, 0.6f - t * 0.12f));
                 ct.position = cp; ct.rotation = Quaternion.LookRotation(focus - up * 22f - cp, up);
                 yield return null;
             }
@@ -499,7 +499,7 @@ namespace MissionMars
             if (!Cinema.SkipFilm) yield return Cinema.I.ToBlack(0.4f);
         }
 
-        static Gradient Gradient2(Color a, Color b)
+        internal static Gradient Gradient2(Color a, Color b)
         {
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(a, 0), new GradientColorKey(b, 1) }, new[] { new GradientAlphaKey(a.a, 0), new GradientAlphaKey(b.a, 1) });
@@ -740,6 +740,8 @@ namespace MissionMars
             entrySite = mDir;
         }
         static Vector3 entrySite;
+        /// <summary>false: in the entry, no parts break off the lander (the user did not want a lost-parts hunt).</summary>
+        public static bool PartsTearOff = false;
 
         // ================================================================== 7. entry: the heat shield glows, three parts tear off
         static IEnumerator Entry(SpaceSet s, Vector3 c)
@@ -776,7 +778,7 @@ namespace MissionMars
                 float g = Smooth(0, 2.2f, t);
                 ship.SetGlow(g * (0.85f + 0.15f * Mathf.Sin(t * 23f)));
                 heat.intensity = 6f * g;
-                if (!torn && t > 2.7f && !Talking)
+                if (PartsTearOff && !torn && t > 2.7f && !Talking) // (Dec 14: off. No lost parts to hunt: they ride on the rover's trailer)
                 {
                     torn = true; tornT = t;
                     Sfx.Play("explosion", 0.55f, 1.4f); Sfx.Play("alarm", 0.6f, 1f); Sfx.Play("thud", 0.9f, 0.8f);
@@ -805,7 +807,7 @@ namespace MissionMars
                     }
                 }
                 float shake = 0.15f + k * 0.5f + (torn && t - tornT < 0.9f ? 0.9f : 0);
-                var cp = p + Vector3.Cross(vdir, radial).normalized * 13f - vdir * 4f + radial * 2.5f + Random.insideUnitSphere * shake;
+                var cp = p + Vector3.Cross(vdir, radial).normalized * 13f - vdir * 4f + radial * 2.5f + FX.Sway(shake * 0.5f, 1.6f);
                 ct.position = cp; ct.rotation = Quaternion.LookRotation(p + vdir * 5f - radial * 1.5f - cp, radial);
                 yield return null;
             }
@@ -927,12 +929,12 @@ namespace MissionMars
                 if (inside && L.HasCockpit && !outAgain)
                 {
                     float rumble = down ? shake * 0.35f : 0.015f;
-                    ct.position = L.EyeW + Random.insideUnitSphere * rumble;
-                    ct.rotation = Quaternion.Euler(Mathf.Lerp(16f, 9f, Smooth(tInside, tLand, t)), L.YawOut, Random.Range(-1f, 1f) * rumble * 6f);
+                    ct.position = L.EyeW + FX.Sway(rumble * 0.5f, 2f);
+                    ct.rotation = Quaternion.Euler(Mathf.Lerp(16f, 9f, Smooth(tInside, tLand, t)), L.YawOut, FX.Sway(rumble * 3f, 2f).x);
                     yield return null; continue;
                 }
                 var lp = L.transform.position;
-                var cp = camBase + Random.insideUnitSphere * shake;
+                var cp = camBase + FX.Sway(shake * 0.5f, 1.6f);
                 ct.position = cp;
                 ct.rotation = Quaternion.LookRotation(Vector3.Lerp(lp + Vector3.up * 2.4f, home + Vector3.up * 2.2f, Smooth(4, 6, t)) - cp);
                 cam.fieldOfView = outAgain ? 46f : Mathf.Lerp(50, 40, Smooth(0, tLand, t));
@@ -993,9 +995,10 @@ namespace MissionMars
                 else
                 {
                     float turn = (Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+                    if (NovaTalk.Open) turn = 0; // NOVA is explaining: the view stays still
                     yaw += turn * 150f * Time.deltaTime;
                     if (skip > 0) skip--; // the first frames can carry one big jump of the mouse
-                    else
+                    else if (!NovaTalk.Open)
                     {
                         yaw += Mathf.Clamp(Input.GetAxisRaw("Mouse X") * PlayerController.Sensitivity, -25, 25);
                         pitch -= Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * PlayerController.Sensitivity, -25, 25);

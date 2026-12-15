@@ -43,8 +43,10 @@ namespace MissionMars
             if (!prefab) prefab = R.Model("P_MarsBaseCrewRover"); if (!prefab) return false;
             var m = Instantiate(prefab, transform, false); m.name = "Model";
             Transform Part(string n) { foreach (var c in m.GetComponentsInChildren<Transform>(true)) if (c.name == n) return c; return null; }
-            var body = withTrailer ? (Part("Original MarsBaseCrewRover") ?? m.transform) : m.transform;
-            var trailer = withTrailer ? Part("Cargo trailer") : null;
+            // (Dec 14) the newer model: "Rover" (its 6 wheels under Suspension_/Steering_/Wheel_) + "CargoTrailer" with 3 cargo cradles, built in metres
+            bool v2 = withTrailer && Part("Rover") && Part("CargoTrailer");
+            var body = v2 ? Part("Rover") : withTrailer ? (Part("Original MarsBaseCrewRover") ?? m.transform) : m.transform;
+            var trailer = v2 ? Part("CargoTrailer") : withTrailer ? Part("Cargo trailer") : null;
             if (trailer)
             {   // turn it so the trailer is BEHIND (-Z): the cabin then faces forward
                 var d = Util.Bounds(trailer.gameObject).center - Util.Bounds(body.gameObject).center; d.y = 0;
@@ -52,13 +54,19 @@ namespace MissionMars
             }
             else m.transform.localRotation = Quaternion.Euler(0, -90, 0); // cabin to the front (+Z)
             var b = Util.Bounds(body.gameObject); // the size comes from the ROVER only (the trailer is extra)
-            m.transform.localScale *= 4.8f / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z));
+            if (!v2) m.transform.localScale *= 4.8f / Mathf.Max(0.01f, Mathf.Max(b.size.x, b.size.z)); // (the newer model is already in metres)
             b = Util.Bounds(body.gameObject);
             m.transform.localPosition += new Vector3(-b.center.x, -b.min.y, -b.center.z);
             foreach (var r in m.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             b = Util.Bounds(body.gameObject);
-            foreach (var part in body.GetComponentsInChildren<Transform>())
-                if (part.name.StartsWith("Tire_")) wheels.Add(part);
+            foreach (var part in (v2 ? m.transform : body).GetComponentsInChildren<Transform>())
+                if (part.name.StartsWith(v2 ? "Wheel_" : "Tire_")) wheels.Add(part);
+            if (v2)
+            {   // the trailer's 3 cargo cradles, front to back: the rocket parts ride on them
+                foreach (var n in new[] { "Cradle_EngineNozzle", "Cradle_FuelPump", "Cradle_FlightComputer" }) { var c = Part(n); if (c) cradles.Add(c); }
+                cradles.Sort((x, y) => transform.InverseTransformPoint(y.position).z.CompareTo(transform.InverseTransformPoint(x.position).z));
+                Debug.Log($"[Rover] new model: body {b.size:F2}, {wheels.Count} wheels, {cradles.Count} cradles");
+            }
             if (wheels.Count > 0) tireRadius = Util.Bounds(wheels[0].gameObject).extents.y;
             var bc = gameObject.AddComponent<BoxCollider>(); bc.center = b.center; bc.size = b.size;
             if (trailer)
@@ -79,7 +87,11 @@ namespace MissionMars
         /// <summary>The CARGO BED behind the rover: a flat bed with orange rails on two wheels, hitched to the back. Rocket parts ride here.</summary>
         public Transform Cargo;
         /// <summary>Where cargo place i (0..2) is, in the rover's own space.</summary>
-        public Vector3 CargoSlot(int i) => Cargo ? transform.InverseTransformPoint(Cargo.TransformPoint(new Vector3(0, 0.95f, 0.75f - Mathf.Clamp(i, 0, 2) * 0.8f))) : new Vector3(0, 2.2f, 0.9f - i * 1.1f);
+        readonly List<Transform> cradles = new List<Transform>();
+        public Vector3 CargoSlot(int i) => cradles.Count > 0
+            ? transform.InverseTransformPoint(CradleTop(cradles[Mathf.Clamp(i, 0, cradles.Count - 1)]))
+            : Cargo ? transform.InverseTransformPoint(Cargo.TransformPoint(new Vector3(0, 0.95f, 0.75f - Mathf.Clamp(i, 0, 2) * 0.8f))) : new Vector3(0, 2.2f, 0.9f - i * 1.1f);
+        static Vector3 CradleTop(Transform c) { var r = c.GetComponent<Renderer>(); var b = r ? r.bounds : Util.Bounds(c.gameObject); return new Vector3(b.center.x, b.max.y + 0.05f, b.center.z); }
         void BuildCargoBed(float rearZ)
         {
             var bed = new GameObject("CargoBed").transform; bed.SetParent(transform, false); bed.localPosition = new Vector3(0, 0, rearZ - 1.45f); Cargo = bed;
@@ -300,7 +312,7 @@ namespace MissionMars
             var p = Game.Player; if (!p) return;
             float dt = Time.deltaTime;
             // the mouse turns the camera all the way round the rover, and up and down
-            if (!UIState.Modal && !UIState.Cinematic && !Game.Paused && Application.isFocused && !Game.PointerOverUI && Input.touchCount == 0)
+            if (!UIState.Modal && !UIState.Cinematic && !NovaTalk.Open && !Game.Paused && Application.isFocused && !Game.PointerOverUI && Input.touchCount == 0)
             {
                 float mx = Mathf.Clamp(Input.GetAxisRaw("Mouse X") * PlayerController.Sensitivity * 1.5f, -25, 25);
                 float my = Mathf.Clamp(Input.GetAxisRaw("Mouse Y") * PlayerController.Sensitivity, -20, 20);

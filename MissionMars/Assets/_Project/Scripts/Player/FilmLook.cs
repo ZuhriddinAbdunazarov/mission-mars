@@ -13,7 +13,9 @@ namespace MissionMars
         Quaternion baseRot, applied; bool has;
 
         /// <summary>Puts the look-around on this camera (once).</summary>
-        public static void On(Camera c) { if (c && !c.GetComponent<FilmLook>()) c.gameObject.AddComponent<FilmLook>(); }
+        /// (Dec 14 2026, the user: "during films and intro films I shouldn't turn 360") switched OFF: films stay as filmed.
+        public static bool Enabled = false;
+        public static void On(Camera c) { if (Enabled && c && !c.GetComponent<FilmLook>()) c.gameObject.AddComponent<FilmLook>(); }
 
         void LateUpdate()
         {

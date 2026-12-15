@@ -279,42 +279,144 @@ namespace MissionMars
             ResetEarth();
             Vector3 c = transform.position; var cam = Cam.transform;
             Cam.fieldOfView = 50;
-            Vector3 start = c + new Vector3(-200, MarsR + 80, -300);
-            Vector3 toEarth = (Earth.position - start).normalized;
-            float t = 0, dur = 8f;
-            Cinema.I.Caption("LEAVING MARS  ·  THE LAUNCH WINDOW IS OPEN", 4);
-            yield return Cinema.I.FromBlack(1.2f);
+            // ---- 1. LIFT-OFF seen from space: the rocket climbs up from the red surface into orbit
+            const float MR = MarsR, R0 = MarsR + 260f;
+            Vector3 w = (D_Intro.Sun + Vector3.up * 0.3f).normalized; var wSide = Vector3.Cross(Vector3.up, w).normalized;
+            Vector3 u0 = (w + Vector3.up * 0.22f + wSide * 0.12f).normalized;          // the base: on the sunny side
+            Vector3 nrm = Vector3.Cross(u0, Vector3.up).normalized; if (Vector3.Dot(nrm, w) < 0) nrm = -nrm;
+            Vector3 v0 = Vector3.Cross(nrm, u0).normalized;
+            Vector3 P(float th, float r) => c + (Mathf.Cos(th) * u0 + Mathf.Sin(th) * v0) * r;
+            Vector3 Tan(float th) => (-Mathf.Sin(th) * u0 + Mathf.Cos(th) * v0).normalized;
+            var glint = D_Intro.Glow(Ship, Ship.position, 1, new Color(1f, 0.95f, 0.85f, 0f)); // a bright spark: only in the far shots
+            var trail = Ship.gameObject.GetComponent<TrailRenderer>(); if (!trail) trail = Ship.gameObject.AddComponent<TrailRenderer>();
+            trail.time = 7f; trail.minVertexDistance = 8f; trail.sharedMaterial = FX.Add; trail.widthMultiplier = 9f; trail.Clear();
+            trail.colorGradient = D_Intro.Gradient2(new Color(1f, 0.9f, 0.7f, 0.9f), new Color(1f, 0.6f, 0.3f, 0f)); trail.emitting = false;
+            const float thUp0 = -0.42f;
+            Vector3 camLift = P(thUp0 + 0.05f, MR + 70f) + nrm * 160f;
+            Cinema.I.Caption("LIFT-OFF!  ·  LEAVING MARS", 3.5f);
+            Sfx.Play("rocket", 0.8f, 0.8f);
+            yield return Cinema.I.FromBlack(0.8f);
+            float t = 0, dur = 4.5f;
             while (t < dur)
             {
-                t += Time.deltaTime; float k = Tween.EaseInOut(t / dur);
-                Ship.position = start + toEarth * (t * 60 + t * t * 14);
-                Ship.rotation = Quaternion.LookRotation(toEarth);
-                cam.position = Ship.position - toEarth * Mathf.Lerp(60, 160, k) + Vector3.Cross(toEarth, Vector3.up) * 30 + Vector3.up * Mathf.Lerp(-10, 40, k);
-                cam.rotation = Quaternion.Slerp(Quaternion.LookRotation(Ship.position - cam.position), Quaternion.LookRotation(Earth.position - cam.position), k * 0.85f);
+                t += Time.deltaTime; float k = t / dur, e = k * k * (3 - 2 * k);
+                float th = Mathf.Lerp(thUp0, 0f, e), r = Mathf.Lerp(MR + 20f, R0, Mathf.Pow(k, 0.8f));
+                var pos = P(th, r); var radial = (pos - c).normalized;
+                var dir = Vector3.Slerp(radial, Tan(th), Mathf.SmoothStep(0, 1, k)); // straight up, then it tips over into orbit
+                Ship.position = pos; Ship.rotation = Quaternion.LookRotation(dir, nrm);
+                if (t > 0.4f) trail.emitting = true;
+                float kc = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 1f, k)); // ends exactly where the lap's chase camera starts
+                cam.position = Vector3.Lerp(camLift, pos - dir * 90f + radial * 32f, kc);
+                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(pos, pos + dir * 40f - radial * 10f, kc) - cam.position, radial);
                 yield return null;
             }
-            // arrive: big Earth, ship heading in
+            // ---- 2. ONE LAP AROUND MARS: chase the rocket, then far back to see it circle the whole planet, then close again
+            if (exhaust) exhaust.Stop();
+            Cinema.I.Caption("ONE LAP AROUND MARS  ·  GOODBYE, MARS!", 4f);
+            t = 0; dur = 12f;
+            while (t < dur)
+            {
+                t += Time.deltaTime; float k = t / dur;
+                float th = Mathf.PI * 2f * k;
+                var pos = P(th, R0); var tang = Tan(th); var radial = (pos - c).normalized;
+                Ship.position = pos; Ship.rotation = Quaternion.LookRotation(tang, nrm);
+                float pb = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.18f, 0.38f, k)) * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.72f, 0.92f, k)));
+                var chase = pos - tang * 90f + radial * 32f;
+                var wide = c + (nrm * 0.85f + w * 0.35f).normalized * (MR * 3.4f);     // above the orbit: you see the whole circle
+                var cp = Vector3.Lerp(chase, wide, pb); cam.position = cp;
+                var look = Vector3.Lerp(pos + tang * 40f - radial * 10f, c, pb);
+                cam.rotation = Quaternion.LookRotation(look - cp, Vector3.Lerp(radial, v0, pb));
+                D_Intro.SetGlow(glint, Mathf.Lerp(1f, 95f, pb), new Color(1f, 0.95f, 0.85f, 0.9f * pb));
+                trail.time = Mathf.Lerp(7f, 11f, pb); trail.widthMultiplier = Mathf.Lerp(9f, 26f, pb);
+                yield return null;
+            }
+            // ---- 3. THE BURN FOR EARTH: the engine fires and the rocket leaves Mars; the camera stays with it
+            ResetEarth();
+            Vector3 sp = Ship.position, tang0 = Tan(0), toEarth = (Earth.position - sp).normalized;
+            var outDir = Vector3.Slerp(tang0, toEarth, 0.5f).normalized;
+            if (exhaust) exhaust.Play();
+            if (landerLight) landerLight.enabled = true;
+            Sfx.Play("rocket", 0.9f, 0.7f);
+            Cinema.I.Caption("ENGINE BURN  ·  NEXT STOP: EARTH!", 4f);
+            var sideV = Vector3.Cross(outDir, nrm).normalized;
+            t = 0; dur = 7.5f; float dist = 0, spd = 40f;
+            Vector3 camHold = Vector3.zero;
+            while (t < dur)
+            {
+                t += Time.deltaTime; float k = t / dur;
+                spd += Time.deltaTime * 85f; dist += spd * Time.deltaTime;
+                var dir = Vector3.Slerp(tang0, outDir, Mathf.SmoothStep(0, 1, Mathf.Min(1, t / 2.5f)));
+                Ship.position = sp + Vector3.Slerp(tang0, outDir, Mathf.Min(1, t / 2.5f)) * dist;
+                Ship.rotation = Quaternion.LookRotation(dir, nrm);
+                { float g = Mathf.InverseLerp(0.6f, 1f, k); D_Intro.SetGlow(glint, Mathf.Lerp(1f, 70f, g), new Color(1f, 0.9f, 0.75f, 0.95f * g)); }
+                if (k < 0.6f)
+                {   // riding along beside it: the flame, Mars behind
+                    var cp = Ship.position - dir * Mathf.Lerp(80f, 150f, k / 0.6f) + sideV * 45f + nrm * 25f;
+                    cam.position = cp; cam.rotation = Quaternion.LookRotation(Ship.position + dir * 30f - cp, nrm);
+                    camHold = cp;
+                }
+                else
+                {   // the camera stops: the rocket flies away, smaller and smaller, a bright spark heading for Earth
+                    cam.position = camHold; cam.rotation = Quaternion.Slerp(cam.rotation, Quaternion.LookRotation(Ship.position - camHold, nrm), Time.deltaTime * 4f);
+                }
+                yield return null;
+            }
+            Destroy(trail); if (glint) Destroy(glint.gameObject);
+            // ---- 4. HOME: 7 months later the rocket comes to the sunny side of EARTH and dives into its air. The game ends there.
             yield return Cinema.I.ToBlack(0.8f);
+            if (exhaust) exhaust.Stop();
+            Mars.gameObject.SetActive(false); if (MarsHalo) MarsHalo.gameObject.SetActive(false);
             float ER = 2600;
             Vector3 earthC = c + new Vector3(0, -ER * 0.4f, 7000);
             Earth.position = earthC; Earth.localScale = Vector3.one * ER * 2; Earth.localRotation = Quaternion.Euler(-20, 160, 0);
-            Vector3 camP = earthC + new Vector3(-ER * 0.9f, ER * 0.7f, -ER * 1.6f);
-            Cinema.I.Caption("7 MONTHS LATER  ·  HOME", 4);
+            Vector3 sunW = (D_Intro.Sun + Vector3.up * 0.3f).normalized, eSide = Vector3.Cross(Vector3.up, sunW).normalized;
+            Vector3 camDir = (sunW * 0.85f + eSide * 0.45f + Vector3.up * 0.2f).normalized;        // we look at the day side
+            Vector3 camP = earthC + camDir * ER * 2.3f;
+            Vector3 site = (sunW + eSide * 0.1f + Vector3.up * 0.3f).normalized;                     // where we go in
+            Vector3 entryP = earthC + site * (ER + 40f);
+            Vector3 shipFrom = camP + (earthC - camP).normalized * 160f - eSide * 25f - Vector3.up * 10f;
+            var hot = D_Intro.Glow(Ship, Ship.position, 1, new Color(1f, 0.55f, 0.2f, 0f));
+            Cinema.I.Caption("7 MONTHS LATER  ·  HOME!", 4);
             yield return Cinema.I.FromBlack(1.0f);
-            t = 0; dur = 7f;
+            t = 0; dur = 7f; Vector3 shipP = shipFrom;
             while (t < dur)
             {
                 t += Time.deltaTime; float k = Tween.EaseInOut(t / dur);
-                Vector3 shipP = Vector3.Lerp(camP + (earthC - camP).normalized * 60 + Vector3.right * 10, earthC + (camP - earthC).normalized * (ER + 200), k * 0.35f);
-                Ship.position = shipP; Ship.rotation = Quaternion.LookRotation(earthC - shipP);
-                cam.position = camP + (earthC - camP).normalized * k * 300;
-                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(Ship.position, earthC, 0.3f + k * 0.5f) - cam.position);
+                shipP = Vector3.Lerp(shipFrom, entryP, k * 0.75f);
+                Ship.position = shipP; Ship.rotation = Quaternion.LookRotation(entryP - shipP);
+                cam.position = camP + (earthC - camP).normalized * k * 500f;
+                cam.rotation = Quaternion.LookRotation(Vector3.Lerp(Ship.position, earthC, 0.25f + k * 0.45f) - cam.position);
+                D_Intro.SetGlow(hot, Mathf.Lerp(1f, 40f, k), new Color(1f, 0.95f, 0.85f, 0.8f * k)); // far away: a bright spark
                 yield return null;
             }
-            // then the same steps as the Mars landing: one lap around Earth, drop the service stage, entry, parachutes, splashdown
-            yield return Cinema.I.ToBlack(0.5f);
-            if (exhaust) exhaust.Stop(); Ship.gameObject.SetActive(false);
-            yield return D_HomeLanding.Run(this);
+            // into Earth's air: the heat glow, the camera right behind, then everything goes white
+            Cinema.I.Caption("ENTERING EARTH'S AIR  ·  WELCOME HOME!", 5);
+            Sfx.Play("whoosh", 0.9f, 0.6f);
+            if (plasma) plasma.Play();
+            Vector3 p0 = shipP, dive = earthC + site * (ER - 300f);
+            var vdir = (dive - p0).normalized;
+            var upV = Vector3.Cross(vdir, eSide).normalized; if (Vector3.Dot(upV, site) < 0) upV = -upV;
+            t = 0; dur = 6f; bool white = false;
+            while (t < dur)
+            {
+                t += Time.deltaTime; float k = t / dur;
+                Ship.position = Vector3.Lerp(p0, dive, k * k);
+                Ship.rotation = Quaternion.LookRotation(vdir, upV) * Quaternion.Euler(0, 0, t * 25f);
+                float heat = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.15f, 0.6f, k));
+                D_Intro.SetGlow(hot, Mathf.Lerp(20f, 90f, heat) * (0.9f + 0.1f * Mathf.Sin(t * 20f)), new Color(1f, Mathf.Lerp(0.9f, 0.5f, heat), Mathf.Lerp(0.8f, 0.2f, heat), 0.9f));
+                var cp = Ship.position - vdir * Mathf.Lerp(160f, 110f, k) + upV * 40f + FX.Sway(heat * 0.6f, 1.4f);
+                cam.position = cp; cam.rotation = Quaternion.LookRotation(Ship.position + vdir * 60f - cp, upV);
+                if (!white && k > 0.72f) { white = true; Cinema.I.StartCoroutine(Cinema.I.WhiteOut(1.4f)); }
+                yield return null;
+            }
+            Cinema.I.Caption("YOU MADE IT HOME, COMMANDER!", 3.5f);
+            yield return new WaitForSeconds(1.2f);
+            yield return Cinema.I.ToBlack(0.8f);
+            Cinema.I.StartCoroutine(Cinema.I.WhiteIn(0.1f));
+            if (plasma) plasma.Stop(); if (hot) Destroy(hot.gameObject);
+            Ship.gameObject.SetActive(false);
+            Mars.gameObject.SetActive(true); if (MarsHalo) MarsHalo.gameObject.SetActive(true);
+            Cinema.I.StartCoroutine(Cinema.I.FromBlack(0.8f)); // the end screen fades in
             ResetEarth();
         }
     }

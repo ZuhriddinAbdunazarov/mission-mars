@@ -1147,7 +1147,25 @@ namespace MissionMars
             busy = true;
             player.Frozen = true;
             var outer = MarsWorld.BunkerDoorPanel.GetComponent<SlideDoor>();
-            // straight inside (no door film, no walk through the airlock): a short fade and you stand in the shelter
+            if (MarsWorld.ShelterWalkIn && MarsWorld.InnerHatch && !inside)
+            {   // (Dec 14) the full shelter: the steel door swings open, you walk into the airlock room, it shuts behind you,
+                // then the round inner door opens and you go in (about 4 seconds)
+                var lk = MarsWorld.Vestibule; var inner = MarsWorld.InnerHatch;
+                outer.AutoClose = false; inner.AutoClose = false;
+                float inYaw = MarsWorld.BunkerOutsideYaw + 180f;
+                Vector3 P(float z) { var p = lk.TransformPoint(new Vector3(0, 0, z)); p.y = lk.position.y + 0.06f; return p; }
+                Sfx.Play("click", 0.5f, 1.1f);
+                StartCoroutine(outer.Move(true, 0.9f));
+                yield return WalkThroughLock(P(5.0f), inYaw);              // step up to the door while it opens
+                yield return WalkThroughLock(P(1.5f), inYaw);              // into the airlock room
+                yield return outer.Move(false, 0.8f);                      // the steel door shuts behind you
+                Sfx.Play("whoosh", 0.4f, 0.8f);                             // air pressure evens out
+                yield return new WaitForSeconds(0.35f);
+                yield return inner.Move(true, 0.8f);                       // the round inner door opens
+                yield return WalkThroughLock(P(-0.2f), inYaw);
+                outer.AutoClose = true; inner.AutoClose = true;
+            }
+            // (then) a short fade and you stand in the shelter
             Sfx.Play("click", 0.5f, 1.1f); Sfx.Play("whoosh", 0.35f, 0.7f);
             yield return Cinema.I.WhiteOut(0.2f);
             MarsWorld.InnerHatch.Snap(false);
@@ -1646,17 +1664,18 @@ namespace MissionMars
             ChooseWindow(Date.AddDays(45)); ClockRunning = true;
             hud.Toast("EARTH LAUNCH WINDOW", $"Real date from NASA JPL: {WindowDate:d MMMM yyyy}. That is {DaysLeft} days from today!", "clock", HC.Cyan);
             yield return hud.SayWait($"Earth comes close on {WindowDate:d MMMM yyyy}. That's our trip HOME!", 5);
-            // (Dec 2026) no more hunting for lost parts: the 3 parts already wait at the PAD CRANE. Go there and build!
-            guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", "Go to the PAD CRANE at the launch pad", "Answer 3 rocket questions: the parts fly in");
-            yield return Brief($"{DaysLeft} days to build the rocket. Watch the clock!",
-                "Let's BUILD a rocket! Our 3 parts wait at the PAD CRANE.");
+            // (Dec 14) no hunting for lost parts: the 3 rocket parts came with us as cargo. They ride on the ROVER's trailer:
+            // drive them to the PAD CRANE, and the crane lifts each one off the trailer into the rocket.
+            guide.Mission(6, "rocket", "BUILD A ROCKET AND FLY HOME", "Drive the ROVER (3 parts on its trailer) to the PAD CRANE", "Answer 3 questions: the crane lifts each part in");
+            int slot = 0;
             foreach (var p in MarsWorld.Parts)
             {
-                var pp = p;
-                if (p.Go) p.Go.SetActive(false); // no part lies on the map: they all wait at the crane
-                if (p.Installed) continue; // built before the game was closed
+                if (p.Installed) { if (p.Go) p.Go.SetActive(false); continue; } // built before the game was closed
                 p.Found = true; p.Loaded = true;
+                PutOnTrailer(p, slot++);
             }
+            yield return Brief($"{DaysLeft} days to build the rocket. Watch the clock!",
+                "Our 3 rocket parts are on the ROVER's trailer. Drive them to the PAD CRANE!");
             wpRocket = hud.AddWaypoint("PAD CRANE", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, HC.Amber);
             MarsWorld.RocketUse.enabled = true;
             MarsWorld.RocketUse.OnUse = () => StartCoroutine(InstallParts());
@@ -1664,6 +1683,21 @@ namespace MissionMars
             for (int i = hazardQueue.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (hazardQueue[i], hazardQueue[j]) = (hazardQueue[j], hazardQueue[i]); }
             hazardTimer = Random.Range(35f, 60f);
             partsHunt = true;
+        }
+
+        /// <summary>A rocket part strapped onto its cradle on the rover's trailer (it rides along when you drive).</summary>
+        void PutOnTrailer(RocketPart p, int slot)
+        {
+            var rv = MarsWorld.TheRover; if (!rv || !p.Go) return;
+            var gt = p.Go.transform; p.Go.SetActive(true);
+            foreach (var ps in gt.GetComponentsInChildren<ParticleSystem>(true)) if (ps && ps.transform != gt) Destroy(ps.gameObject); // no crash smoke: it is cargo
+            if (p.Beam) p.Beam.SetActive(false);
+            if (p.Light) p.Light.enabled = false;
+            foreach (var c in gt.GetComponentsInChildren<Collider>()) c.enabled = false;
+            if (p.Use) p.Use.enabled = false;
+            gt.SetParent(rv.transform, false); gt.localRotation = Quaternion.identity;
+            gt.localScale = Vector3.one * Mathf.Min(1f, 0.95f / MarsWorld.PartSize(p.Id)); // it fits on its cradle
+            gt.localPosition = rv.CargoSlot(slot);
         }
 
         bool dustDone, meteorDone; public bool Hazard; float padStill;
@@ -1674,9 +1708,10 @@ namespace MissionMars
             var rv = MarsWorld.TheRover; bool roverAtPad = rv && Vector3.Distance(rv.transform.position, MarsWorld.Rocket.position) < 28f;
             if (guide.Key == "rocket")
             {
-                bool atPad = Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f;
-                if (carried > 0 && !atPad) guide.Focus(0, "Go to the PAD CRANE at the launch pad.", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false);
-                else if (carried > 0) { guide.Done(0); guide.Focus(1, "Press E at the CRANE: answer, and a part flies in!", () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position, "PAD CRANE", null, false); }
+                System.Func<Vector3> crane = () => MarsWorld.CraneMast ? MarsWorld.CraneMast.position : MarsWorld.Rocket.position;
+                if (carried > 0 && !roverAtPad && !InRover && rv) guide.Focus(0, "Get in the ROVER (E): the 3 parts are on its trailer.", () => rv.transform.position, "ROVER", null, false);
+                else if (carried > 0 && !roverAtPad) guide.Focus(0, "Drive the rover to the PAD CRANE.", crane, "PAD CRANE", null, false);
+                else if (carried > 0) { guide.Done(0); guide.Focus(1, "Stop next to the CRANE: answer, and it lifts a part!", crane, "PAD CRANE", null, false); }
             }
             if (wpRocket != null) wpRocket.On = carried > 0;
             // easy "press E" when you are simply NEAR a part (no need to aim)
@@ -1690,7 +1725,8 @@ namespace MissionMars
                 else if (near != null) { fp = $"LOAD ONTO THE ROVER  <color=#7FE3FF>{near.Name}</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy) LoadPart(near); }
                 else if (carried > 0 && Vector3.Distance(pp, MarsWorld.Rocket.position) < 28f)
                 {   // first get out of the rover, then press E: one question, and the crane lifts the part up
-                    if (InRover) { inRoverFrame = Time.frameCount; fp = "<color=#FFB347>PAD CRANE: get OUT of the rover (E), then press E</color>"; }
+                    if (!roverAtPad) fp = "<color=#FFB347>PAD CRANE: bring the ROVER here, the parts are on its trailer</color>";
+                    else if (InRover) { inRoverFrame = Time.frameCount; fp = "<color=#FFB347>PAD CRANE: get OUT of the rover (E), then press E</color>"; }
                     else { fp = "<color=#FFB347>PAD CRANE: PRESS E TO BUILD THE ROCKET</color>"; if (Input.GetKeyDown(KeyCode.E) && !aiming && !busy && Time.frameCount > inRoverFrame + 3) StartCoroutine(InstallParts()); }
                 }
             }
@@ -1839,6 +1875,8 @@ namespace MissionMars
         IEnumerator InstallParts()
         {
             if (InRover || Time.frameCount < inRoverFrame + 3) { if (InRover) hud.Say("Get OUT of the rover (E), then press E at the CRANE.", 4); yield break; }
+            var rvp = MarsWorld.TheRover;
+            if (!rvp || Vector3.Distance(rvp.transform.position, MarsWorld.Rocket.position) > 28f) { hud.Say("Bring the ROVER here: the parts are on its trailer!", 4); yield break; }
             int added = 0;
             foreach (var p in MarsWorld.Parts)
             {
@@ -1852,7 +1890,7 @@ namespace MissionMars
                     if (first) AstroPass.Award("lift_" + p.Id, "Rocket quiz: " + p.Name, 1);
                 }
                 p.Installed = true; added++; partsInstalled++;
-                yield return FlyPartToRocket(p);   // the real part flies in an arc into its place on the rocket
+                yield return CraneLift(p);         // the crane lifts the real part off the trailer into its place on the rocket
                 MarsWorld.BuildSection(p.Section);
                 Sfx.Play("build", 0.8f);
                 yield return new WaitForSeconds(0.5f);
@@ -2277,7 +2315,7 @@ namespace MissionMars
             while (tt < 3.2f)
             {
                 tt += Time.deltaTime; rocket.position = r0 + Vector3.up * tt * tt * 3f;
-                Look(wide + Random.insideUnitSphere * 0.12f, rocket.position + Vector3.up * all.size.y * 0.5f);
+                Look(wide + FX.Sway(0.06f, 1.6f), rocket.position + Vector3.up * all.size.y * 0.5f);
                 yield return null;
             }
             // SHOT 4: through the dust, a camera next to the engine looks back down at the base
@@ -2287,7 +2325,7 @@ namespace MissionMars
             {
                 tt += Time.deltaTime; rocket.position = r0 + Vector3.up * tt * tt * 3f;
                 var engineCam = rocket.position + toTower * (Mathf.Max(all.extents.x, all.extents.z) + 3.5f) + Vector3.up * 4f; // outside the boosters, next to the engines
-                Look(engineCam + Random.insideUnitSphere * 0.05f, Vector3.Lerp(rocket.position, baseAt, 0.85f));
+                Look(engineCam + FX.Sway(0.03f, 1.6f), Vector3.Lerp(rocket.position, baseAt, 0.85f));
                 yield return null;
             }
             yield return Cinema.I.ToBlack(1f);
