@@ -210,7 +210,7 @@ namespace MissionMars.EditorTools
 
     public class TexImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 8; // bump to reimport textures when these rules change
+        public override uint GetVersion() => 9; // bump to reimport textures when these rules change
 
         static readonly System.Text.RegularExpressions.Regex ModelTex = new System.Text.RegularExpressions.Regex(@"_\d+_(color|normal|mr|occlusion|emissive)\.(jpg|png)$");
 
@@ -240,9 +240,9 @@ namespace MissionMars.EditorTools
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = "WebGL", overridden = true,
-                maxTextureSize = big ? 2048 : 1024,
+                maxTextureSize = big ? 4096 : 2048, // (Dec 15) sharper: "every 3D model not blurry"
                 format = normal || assetPath.EndsWith(".png") ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
-                crunchedCompression = true, compressionQuality = 50,
+                crunchedCompression = true, compressionQuality = 80,
             });
         }
 
@@ -267,14 +267,14 @@ namespace MissionMars.EditorTools
             bool hero = assetPath.Contains("/Paid/") || assetPath.Contains("Helmet") ||
                         System.Text.RegularExpressions.Regex.IsMatch(assetPath, "MarsBase|Plantation|Habitat|Weather|Comms|Bunker|MarsCave");
             bool globe = assetPath.Contains("SF_Mars"); // the whole planet fills the screen in space: 4096 px
-            ti.maxTextureSize = globe ? 4096 : hero ? 2048 : 1024;
+            ti.maxTextureSize = globe ? 4096 : 2048; // (Dec 15) every model sharp, not only the big buildings
             ti.textureCompression = TextureImporterCompression.Compressed;
             bool alpha = ti.DoesSourceTextureHaveAlpha();
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "WebGL", overridden = true, maxTextureSize = globe ? 4096 : hero ? 2048 : role == "color" ? 1024 : 512,
+                name = "WebGL", overridden = true, maxTextureSize = globe ? 4096 : hero || role == "color" ? 2048 : 1024,
                 format = alpha || normal ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
-                crunchedCompression = true, compressionQuality = 60,
+                crunchedCompression = true, compressionQuality = 85,
             });
         }
 
@@ -287,14 +287,14 @@ namespace MissionMars.EditorTools
             bool normal = assetPath.EndsWith("_Normal.png");
             if (normal) ti.textureType = TextureImporterType.NormalMap;
             bool rocket = assetPath.Contains("/Artemis/"); // the 34 m launch rocket fills the screen in the intro: keep it sharper
-            ti.maxTextureSize = rocket ? 2048 : 1024;
+            ti.maxTextureSize = rocket ? 4096 : 2048; // (Dec 15) sharper props
             ti.textureCompression = TextureImporterCompression.Compressed;
             bool alpha = assetPath.Contains("MetallicSmoothness"); // smoothness lives in alpha
             ti.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
-                name = "WebGL", overridden = true, maxTextureSize = rocket ? 1024 : 512,
+                name = "WebGL", overridden = true, maxTextureSize = rocket ? 2048 : 1024,
                 format = normal || alpha ? TextureImporterFormat.DXT5Crunched : TextureImporterFormat.DXT1Crunched,
-                crunchedCompression = true, compressionQuality = 50,
+                crunchedCompression = true, compressionQuality = 80,
             });
         }
     }

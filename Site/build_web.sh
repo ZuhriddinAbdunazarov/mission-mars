@@ -16,21 +16,21 @@ TOOLS="$ROOT/Site/tools"
 # call NASA ONCE and save the real numbers + pictures inside the game (key from ../research/.env, never committed)
 node "$TOOLS/nasa-snapshot.mjs" || echo "NASA snapshot failed: keeping the numbers saved last time"
 
-# High quality web: every triangle kept, sharp 1024 px pictures.
+# High quality web: every triangle kept, sharp 2048 px pictures (Dec 15: was 1024, looked blurry).
 # model : max texture px : mesh ratio (1 = keep all triangles) [: allowed shape error, default 0.002]
 MODELS=(
-  "NASA/Mars_2020_Perseverance_Rover:1024:1"
-  "NASA/Ingenuity_Mars_Helicopter:1024:1"
-  "NASA/Saturn_V:1024:1"
-  "NASA/Mars_Reconnaissance_Orbiter__MRO___A_:1024:1"
-  "NASA/Astronaut:1024:1"
-  "NASA/Crew_Lock_Bag:1024:1"
-  "Sketchfab/SF_Rocket:1024:1"
-  "Sketchfab/SF_Asteroid1:1024:1"
-  "Sketchfab/SF_Asteroid2:1024:1"
-  "Sketchfab/SF_Asteroid3:1024:1"
-  "Sketchfab/SF_Asteroid4:1024:1"
-  "Sketchfab/SF_Astronaut:1024:1"
+  "NASA/Mars_2020_Perseverance_Rover:2048:1"
+  "NASA/Ingenuity_Mars_Helicopter:2048:1"
+  "NASA/Saturn_V:2048:1"
+  "NASA/Mars_Reconnaissance_Orbiter__MRO___A_:2048:1"
+  "NASA/Astronaut:2048:1"
+  "NASA/Crew_Lock_Bag:2048:1"
+  "Sketchfab/SF_Rocket:2048:1"
+  "Sketchfab/SF_Asteroid1:2048:1"
+  "Sketchfab/SF_Asteroid2:2048:1"
+  "Sketchfab/SF_Asteroid3:2048:1"
+  "Sketchfab/SF_Asteroid4:2048:1"
+  "Sketchfab/SF_Astronaut:2048:1"
 )
 
 # .gltf models (Codex base + paid rover; not in git) : mesh ratio : allowed shape error (0.002 = looks the same). Pictures stay as they are.

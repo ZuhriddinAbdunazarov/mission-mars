@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Play Mission Mars</title>
+  <link rel="preload" as="image" href="../img/loading_art.jpg">
   <style>
     @font-face {
       font-family: "Baloo";
@@ -50,83 +51,224 @@
       display: block;
     }
 
-    /* loading screen: real Mars photo, dark enough to read */
+    /* ---- loading screen (Dec 15): the team's loading picture, full screen. The progress bar, the % number, the
+       status line, the tips and the dots are REAL page elements over the dark bottom of the picture. The picture stays
+       still: the player just waits, nothing to click. When the game is ready the screen fades away by itself. ---- */
     #unity-loading-bar {
       position: fixed;
       inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       z-index: 2;
-      padding: 16px;
-      background: linear-gradient(rgba(7, 13, 24, .78), rgba(7, 13, 24, .86)), url("../book/img/PIA25681.jpg") center 70%/cover no-repeat, var(--navy);
-    }
-
-    .box {
-      width: min(560px, 100%);
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 18px;
-    }
-
-    .box h1 {
-      margin: 0;
-      font-family: "Baloo", sans-serif;
-      font-size: clamp(44px, 8vw, 84px);
-      line-height: 1;
-      letter-spacing: .02em;
-    }
-
-    .box h1 span {
-      color: #f39a54;
-    }
-
-    .box .hello {
-      font-size: clamp(20px, 3vw, 26px);
-      font-weight: 800;
-    }
-
-    .track {
-      width: 100%;
-      height: 18px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, .15);
       overflow: hidden;
+      background: #15161f;
+      transition: opacity .6s ease;
     }
 
-    #unity-progress-bar-full {
+    #unity-loading-bar.gone {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* screens taller than 16:9 (laptops 16:10): above the picture the night sky goes on, below it the dark band */
+    #unity-loading-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, #1d2637 0%, #1d2637 50%, #15161f 50%, #15161f 100%);
+    }
+
+    /* the picture keeps its 16:9 shape: whole picture on computers, filled height on phones held upright */
+    .stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(100vw, 177.78vh);
+      aspect-ratio: 2720 / 1530;
+      transform: translate(-50%, -50%);
+      container-type: inline-size;
+    }
+
+    .stage .art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
       height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--mars), var(--gold));
-      transition: width .3s;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 4%);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 4%);
+    }
+
+    /* the bottom of the picture becomes a dark band for the live bar (it hides the drawn bar in the picture) */
+    .stage .shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(21, 22, 31, 0) 72%, rgba(21, 22, 31, .88) 78.5%, #15161f 82%, #15161f 100%);
+    }
+
+    .ld-ui {
+      position: absolute;
+      left: 29%;
+      width: 42%;
+      top: 80.2%;
+      color: #fff;
+    }
+
+    .ld-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 2cqw;
+    }
+
+    #ld-status {
+      font-family: "Nunito", Arial, sans-serif;
+      font-weight: 800;
+      font-size: 1.75cqw;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, .7);
+      white-space: nowrap;
     }
 
     #pct {
-      font-size: 18px;
-      color: var(--dim);
-      font-weight: 700;
-    }
-
-    .keys {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 4px;
-    }
-
-    .key {
-      background: rgba(255, 255, 255, .1);
-      border: 1px solid rgba(255, 255, 255, .2);
-      border-radius: 12px;
-      padding: 8px 12px;
-      font-size: 16px;
-    }
-
-    .key b {
+      font-family: "Baloo", sans-serif;
+      font-weight: 800;
+      font-size: 2.3cqw;
+      line-height: 1;
       color: var(--gold);
+      text-shadow: 0 0 14px rgba(245, 184, 46, .45), 0 2px 6px rgba(0, 0, 0, .7);
+    }
+
+    /* the bar: dark glass track, orange-to-gold fill with stripes and a moving shine, a rocket riding on its front */
+    .ld-track {
+      position: relative;
+      margin-top: 1.1cqw;
+      height: 2.9cqw;
+      border-radius: 2cqw;
+      background: rgba(18, 18, 26, .92);
+      border: .22cqw solid rgba(255, 255, 255, .22);
+      box-shadow: inset 0 .3cqw .8cqw rgba(0, 0, 0, .6), 0 .3cqw 1.2cqw rgba(0, 0, 0, .5);
+    }
+
+    #unity-progress-bar-full {
+      position: absolute;
+      left: .45cqw;
+      top: .45cqw;
+      bottom: .45cqw;
+      width: 0;
+      border-radius: 1.4cqw;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .13) 0 1.1cqw, rgba(255, 255, 255, 0) 1.1cqw 2.2cqw),
+        linear-gradient(90deg, #e4502a, #f08a32 45%, #f5c842);
+      box-shadow: 0 0 1.4cqw rgba(245, 150, 50, .55);
+    }
+
+    #unity-progress-bar-full::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 30%;
+      left: -30%;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .45), rgba(255, 255, 255, 0));
+      animation: ld-shine 2s linear infinite;
+    }
+
+    @keyframes ld-shine {
+      to { left: 100%; }
+    }
+
+    #ld-rocket {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 5.4cqw;
+      height: 5.4cqw;
+      transform: translate(-62%, -58%);
+      filter: drop-shadow(0 .3cqw .5cqw rgba(0, 0, 0, .6));
+      pointer-events: none;
+    }
+
+    #ld-rocket .flame {
+      transform-origin: 30% 70%;
+      animation: ld-flame .12s ease-in-out infinite alternate;
+    }
+
+    @keyframes ld-flame {
+      from { transform: scale(.82); opacity: .85; }
+      to { transform: scale(1.08); opacity: 1; }
+    }
+
+    /* the tip line under the bar changes every 6 seconds (the slider); the dots show which tip is on */
+    #ld-tip {
+      position: absolute;
+      left: 15%;
+      width: 70%;
+      top: 92.4%;
+      text-align: center;
+      font-size: 1.3cqw;
+      color: #dfe5ec;
+      transition: opacity .5s ease;
+    }
+
+    #ld-tip b {
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    #ld-dots {
+      position: absolute;
+      right: 6.6%;
+      top: 93.2%;
+      display: flex;
+      gap: .75cqw;
+    }
+
+    #ld-dots i {
+      width: .75cqw;
+      height: .75cqw;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .3);
+      transition: background .4s, box-shadow .4s;
+    }
+
+    #ld-dots i.on {
+      background: var(--gold);
+      box-shadow: 0 0 .7cqw rgba(245, 184, 46, .8);
+    }
+
+    /* very wide screens (wider than 16:9): a soft, blurred copy of the picture fills the sides, the picture's edges melt into it */
+    @media (min-aspect-ratio: 16/9) {
+      #unity-loading-bar::before {
+        inset: -60px;
+        background: linear-gradient(to bottom, rgba(21, 22, 31, 0) 70%, #15161f 84%), url("../img/loading_art.jpg") center/cover no-repeat;
+        filter: blur(30px) brightness(.55);
+      }
+      .stage .art {
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+      }
+      .stage .shade {
+        background: linear-gradient(to bottom, rgba(21, 22, 31, 0) 72%, rgba(21, 22, 31, .88) 78.5%, #15161f 82%, #15161f 100%);
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 6%, #000 94%, transparent 100%);
+      }
+    }
+
+    /* phone held upright: the picture fills the height, the bar and texts use the screen width */
+    @media (max-aspect-ratio: 1/1) {
+      .stage { width: 177.78vh; }
+      .ld-ui { left: 50%; width: 88vw; transform: translateX(-50%); }
+      #ld-status { font-size: 4.2vw; }
+      #pct { font-size: 5.4vw; }
+      .ld-track { height: 5vw; margin-top: 2vw; }
+      #ld-rocket { width: 9vw; height: 9vw; }
+      #ld-tip { left: 50%; width: 90vw; transform: translateX(-50%); font-size: 3.4vw; top: 91%; }
+      #ld-dots { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #unity-progress-bar-full::after, #ld-rocket .flame { animation: none; }
     }
 
     #unity-warning {
@@ -151,20 +293,28 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="unity-loading-bar">
-    <div class="box">
-      <h1>MISSION <span>MARS</span></h1>
-      <div class="hello">Get ready, Junior Astronaut! Your rocket is on its way to Mars…</div>
-      <div class="track">
-        <div id="unity-progress-bar-full"></div>
+    <div class="stage">
+      <img class="art" src="../img/loading_art.jpg" alt="Mission Mars: an astronaut on a rover at the Mars base, NOVA the drone and the rocket">
+      <div class="shade"></div>
+      <div class="ld-ui">
+        <div class="ld-row"><span id="ld-status">Fuelling the rocket…</span><b id="pct">0%</b></div>
+        <div class="ld-track">
+          <div id="unity-progress-bar-full"></div>
+          <svg id="ld-rocket" viewBox="0 0 64 64" aria-hidden="true">
+            <g transform="rotate(45 32 32)">
+              <path class="flame" d="M26 46 Q32 64 38 46 Q32 52 26 46Z" fill="#ffb03a"/>
+              <path class="flame" d="M28.5 46 Q32 57 35.5 46 Q32 50 28.5 46Z" fill="#fff3c4"/>
+              <path d="M24 40 L16 50 L24 47Z M40 40 L48 50 L40 47Z" fill="#e4502a"/>
+              <path d="M32 4 C42 14 42 34 39 46 H25 C22 34 22 14 32 4Z" fill="#f4f6f9" stroke="#c9d0da" stroke-width="1"/>
+              <path d="M32 4 C36 8 38.5 12 39.6 17 H24.4 C25.5 12 28 8 32 4Z" fill="#e4502a"/>
+              <circle cx="32" cy="26" r="5" fill="#5bc8f0" stroke="#9aa6b4" stroke-width="2"/>
+              <path d="M29 46 H35 V49 H29Z" fill="#9aa6b4"/>
+            </g>
+          </svg>
+        </div>
       </div>
-      <div id="pct">Loading 0%</div>
-      <div class="keys">
-        <div class="key"><b>W A S D</b> walk</div>
-        <div class="key"><b>Mouse</b> look</div>
-        <div class="key"><b>E</b> use</div>
-        <div class="key"><b>Space</b> jump</div>
-        <div class="key"><b>Esc</b> pause</div>
-      </div>
+      <div id="ld-tip"></div>
+      <div id="ld-dots"></div>
     </div>
   </div>
   <div id="unity-warning"></div>
@@ -216,9 +366,57 @@
       productVersion: "1.0",
       showBanner: unityShowBanner,
     };
-    function show(p, text) {
-      document.querySelector("#unity-progress-bar-full").style.width = (100 * p) + "%";
-      document.querySelector("#pct").textContent = text || ("Loading " + Math.round(100 * p) + "%");
+    // ---- the loading screen: smooth bar + rocket, status line, tips slider (every 6 s) ----
+    var TIPS = [
+      "First time loading can take a minute. Next time it is much faster!",
+      "<b>Did you know?</b> A trip from Earth to Mars takes about 7 months.",
+      "<b>Did you know?</b> Some dust storms on Mars cover the whole planet!",
+      "<b>Did you know?</b> Mars is red because its soil has rusty iron in it.",
+      "<b>Did you know?</b> Soil above a shelter blocks harmful space radiation.",
+      "<b>Did you know?</b> From Mars, Earth looks like a bright blue star."
+    ];
+    var tipEl = document.querySelector("#ld-tip"), dotsEl = document.querySelector("#ld-dots"), tipAt = 0;
+    TIPS.forEach(function () { dotsEl.appendChild(document.createElement("i")); });
+    function showTip(i) {
+      tipAt = (i + TIPS.length) % TIPS.length;
+      tipEl.style.opacity = 0;
+      setTimeout(function () { tipEl.innerHTML = TIPS[tipAt]; tipEl.style.opacity = 1; }, 250);
+      [].forEach.call(dotsEl.children, function (d, k) { d.className = k === tipAt ? "on" : ""; });
+    }
+    showTip(0);
+    var tipTimer = setInterval(function () { showTip(tipAt + 1); }, 6000);
+
+    var target = 0, shown = 0, lastT = 0, ready = false;
+    var fillEl = document.querySelector("#unity-progress-bar-full"), rocketEl = document.querySelector("#ld-rocket");
+    var pctEl = document.querySelector("#pct"), statusEl = document.querySelector("#ld-status");
+    function statusFor(v) {
+      return v >= 1 ? "Ready!" : v >= .85 ? "Landing on Mars…" : v >= .6 ? "Flying to Mars…" : v >= .3 ? "Checking the space suit…" : "Fuelling the rocket…";
+    }
+    function frame(t) {
+      var dt = lastT ? Math.min(.1, (t - lastT) / 1000) : 0; lastT = t;
+      shown += (target - shown) * Math.min(1, dt * 5);           // glide towards the real progress (never backwards)
+      if (target - shown < .002) shown = target;
+      var w = Math.max(0, Math.min(1, shown));
+      fillEl.style.width = "calc((100% - .9cqw) * " + w + ")";
+      rocketEl.style.left = "calc(.45cqw + (100% - .9cqw) * " + w + ")";
+      pctEl.textContent = Math.floor(w * 100) + "%";
+      var st = statusFor(w); if (statusEl.textContent !== st) statusEl.textContent = st;
+      if (!(ready && shown >= 1)) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    // every piece of the download calls this with p from 0 to 1 (the old "Loading NN%" text is not needed any more)
+    function show(p) {
+      if (p > target) target = Math.min(1, p);
+    }
+    // the game is ready: fill the bar, say "Ready!", then fade the loading screen away by itself
+    function finishLoading(keep) {
+      target = 1; ready = true; requestAnimationFrame(frame);
+      if (keep) return;
+      setTimeout(function () {
+        var el = document.querySelector("#unity-loading-bar");
+        el.classList.add("gone"); clearInterval(tipTimer);
+        setTimeout(function () { el.style.display = "none"; canvas.focus(); }, 650);
+      }, 700);
     }
     // ---- download the big files in 4 MB pieces (Build/parts.json), 3 at a time, retrying any piece that drops ----
     function getPiece(url, onBytes) {
@@ -279,6 +477,13 @@
       });
     }
 
+    if (/[?&]demo\b/.test(location.search)) {   // test the loading screen without the download: 0 -> 100 % in 20 s
+      var t0 = Date.now();
+      var demo = setInterval(function () {
+        var p = (Date.now() - t0) / 20000; show(p);
+        if (p >= 1) { clearInterval(demo); finishLoading(true); }
+      }, 200);
+    } else {
     var script = document.createElement("script");
     script.src = buildUrl + "/Web.loader.js?v=" + Date.now(); // the small loader: always fresh (it must match the build)
     script.onload = function () {
@@ -286,12 +491,12 @@
         return createUnityInstance(canvas, config, function (p) { show(base + (1 - base) * p); });
       }).then(function () {
         try { sessionStorage.removeItem("mm_retry"); } catch (e) {}
-        document.querySelector("#unity-loading-bar").style.display = "none";
-        canvas.focus();
+        finishLoading();
       }).catch(function (message) { retry(String(message)); });
     };
     script.onerror = function () { retry("loader.js failed to download"); };
     document.body.appendChild(script);
+    }
   </script>
 </body>
 
