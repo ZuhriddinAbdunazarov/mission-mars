@@ -408,6 +408,12 @@
     function show(p) {
       if (p > target) target = Math.min(1, p);
     }
+    // the game reports its start-up (0..1) after the download: the last 10 % of the bar
+    var downloaded = false, gameReady = false;
+    window.mmLoadStep = function (p) {
+      show(0.9 + 0.1 * Math.min(1, p));
+      if (p >= 1 && !gameReady) { gameReady = true; if (downloaded) finishLoading(); }
+    };
     // the game is ready: fill the bar, say "Ready!", then fade the loading screen away by itself
     function finishLoading(keep) {
       target = 1; ready = true; requestAnimationFrame(frame);
@@ -488,10 +494,13 @@
     script.src = buildUrl + "/Web.loader.js?v=" + Date.now(); // the small loader: always fresh (it must match the build)
     script.onload = function () {
       downloadPieces().then(function (base) {
-        return createUnityInstance(canvas, config, function (p) { show(base + (1 - base) * p); });
+        return createUnityInstance(canvas, config, function (p) { show(0.9 * (base + (1 - base) * p)); });
       }).then(function () {
         try { sessionStorage.removeItem("mm_retry"); } catch (e) {}
-        finishLoading();
+        // (Dec 15) the download is done, but the game still builds its world: the loading screen stays until the game
+        // says it is ready (Plugins/WebGL/WebPage.jslib calls mmLoadStep(1)). If it never says so, go on after 90 s.
+        downloaded = true; if (gameReady) finishLoading();
+        setTimeout(function () { if (!gameReady) { gameReady = true; finishLoading(); } }, 90000);
       }).catch(function (message) { retry(String(message)); });
     };
     script.onerror = function () { retry("loader.js failed to download"); };

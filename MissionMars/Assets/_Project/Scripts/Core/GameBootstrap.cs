@@ -40,6 +40,7 @@ namespace MissionMars
             var sky = new GameObject("Sky").AddComponent<SkyController>(); sky.Init(); Game.Sky = sky;
             while (!task.IsCompleted) yield return null;
             am.Init(Synth.ToClips(task.Result));
+            WebPage.Step(0.3f); // (the web page's loading bar: sounds made)
             yield return null;
 
             var cg = new GameObject("CineCam"); cg.tag = "MainCamera";
@@ -47,7 +48,9 @@ namespace MissionMars
             cg.AddComponent<AudioListener>();
             Game.Cam = cine;
             PostFX.Setup(cine);
+            WebPage.Step(0.4f); yield return null; // (the page shows it before the long world build)
             MarsWorld.Build();
+            WebPage.Step(0.8f);
             SpaceSet.Create();
             Hud.Create();
             var screens = Screens.Create();
@@ -56,6 +59,8 @@ namespace MissionMars
             story.Init(cine, screens);
             yield return null;
             Cinema.I.ClearCaption();
+            WebPage.Step(0.95f);
+            StartCoroutine(PageReady());
 
             string vid = Arg("-video");
             if (vid != null) { Application.runInBackground = true; Story.QuickStart = true; StartCoroutine(VideoTour(vid)); }
@@ -803,6 +808,9 @@ namespace MissionMars
             yield return Shot(dir, "ending", 1.5f);
             Application.Quit();
         }
+
+        /// <summary>A moment after start-up (the title screen has drawn): the web page may take its loading screen away.</summary>
+        IEnumerator PageReady() { for (int i = 0; i < 20; i++) yield return null; yield return new WaitForSecondsRealtime(0.5f); WebPage.Step(1f); }
 
         IEnumerator RocketTest(string dir)
         {
