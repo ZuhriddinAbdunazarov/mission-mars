@@ -1,6 +1,6 @@
 # Mission Mars: Pitch Deck
 
-A 12-slide pitch for **Mission Mars: The 2-Year Window** (Team Excrim, NASA Space Apps Challenge 2026). It covers our mission and goal, how the game and handbook work, the real NASA data behind it, and what's next.
+A 12-slide pitch for **Mission Mars: The 2-Year Window** (Team Noven, NASA Space Apps Challenge 2026). It covers our mission and goal, how the game and handbook work, the real NASA data behind it, and what's next.
 
 - **[Mission_Mars_Pitch_Deck.pptx](Mission_Mars_Pitch_Deck.pptx)**: open it in PowerPoint, Keynote or Google Slides. Every slide has speaker notes.
 - **[Mission_Mars_Pitch_Deck.pdf](Mission_Mars_Pitch_Deck.pdf)**: the same deck as a PDF, for sharing.
