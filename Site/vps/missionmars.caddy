@@ -6,12 +6,20 @@ missionmars.space, www.missionmars.space, startup.vps.webdock.cloud {
 	root * /var/www/missionmars
 	file_server
 
+	# live NASA data for the game and the explorer: the small program missionmars-api.service
+	reverse_proxy /explorer/api/* 127.0.0.1:4010
+
 	# web pages and scripts get squeezed for a faster download;
 	# the Unity game files (.unityweb) are already Brotli-packed and unpacked by Unity's own loader: leave them as they are
 	@squeeze not path *.unityweb
 	encode @squeeze zstd gzip
 
 	# pictures can be kept by the browser for a day (the same as on Netlify)
-	@img path /img/* /book/img/*
+	@img path /img/* /book/img/* /book/assets/* /learn/assets/*
 	header @img Cache-Control "public, max-age=86400"
+
+	# the web pages and the small game loader files: the browser must always ask for a fresh copy
+	# (an old cached loader with a new game build breaks the game: "function signature mismatch")
+	@fresh path / /index.html /book /book/ /book/index.html /book/app.js /book/style.css /learn /learn/ /learn/index.html /learn/app.js /learn/style.css /learn/globe.js /learn/globe-small.js /game /game/ /game/index.html /game/Build/Web.loader.js /game/Build/parts.json /game/Build/Web.framework.js.unityweb
+	header @fresh Cache-Control no-cache
 }

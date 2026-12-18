@@ -1,0 +1,16 @@
+!build/
+build/*
+!build/build.js
+!build/field.js
+!build/field.css
+!build/missions.js
+!build/diagrams.js
+!build/sources.js
+!build/nova.js
+!build/puzzles.js
+!build/README.md
+
+# built pages (made by build.js)
+scroll/dist/
+site/dist/
+web/dist/

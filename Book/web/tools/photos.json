@@ -1,0 +1,21 @@
+{
+  "hero": ["nasa:PIA00407.jpg",0.5,{"crop":[0,0.3,1,0.5625],"lin":[0.82,-18],"full":1}],
+  "names": ["S5_space.jpg",0.5,{"mod":{"brightness":0.8},"full":1}],
+  "storm": ["repo:Site/img/data_donki.jpg",0.72,{}],
+  "power": ["C1_panels_120.jpg",0.24,{"mod":{"brightness":1.2,"saturation":1.18},"lin":[1.1,-10]}],
+  "air": ["repo:Site/img/data_moxie.jpg",0.55,{}],
+  "ice": ["repo:Site/img/survive.jpg",0.42,{}],
+  "food": ["j3_farm_man2.jpg",0.7,{"mod":{"brightness":1.08,"saturation":1.1}}],
+  "canyon": ["repo:MissionMars/Assets/_Project/Resources/Atlas/PIA00422.jpg",0.42,{"crop":[0.3666,0.0939,0.4332,0.6865],"mod":{"brightness":0.94}}],
+  "crater": ["F1_happy.jpg",0.66,{"mod":{"brightness":1.25,"saturation":1.12}}],
+  "rocket": ["repo:Site/img/home.jpg",0.6,{}],
+  "home": ["repo:Site/img/hero.jpg",0.66,{}],
+  "data/storm": ["repo:MissionMars/Assets/_Project/Resources/Tex/Cards/card_radiation.jpg",0.5,{"data":1}],
+  "data/power": ["nasa:PIA22329.jpg",0.5,{"data":1,"crop":[0.02,0.13,0.96,0.82]}],
+  "data/air": ["nasa:PIA24203.jpg",0.5,{"data":1}],
+  "data/ice": ["repo:Site/img/data_ice.jpg",0.5,{"data":1,"crop":[0.16,0,0.84,1]}],
+  "data/food": ["repo:MissionMars/Assets/_Project/Resources/Tex/Cards/card_sol.jpg",0.5,{"data":1}],
+  "data/canyon": ["repo:MissionMars/Assets/_Project/Resources/Atlas/PIA00422.jpg",0.5,{"data":1,"crop":[0.26,0,0.46,1]}],
+  "data/crater": ["repo:MissionMars/Assets/_Project/Resources/Atlas/PIA04520.jpg",0.5,{"data":1,"crop":[0.12,0.05,0.8,0.43],"lin":[1.25,-18]}],
+  "data/rocket": ["nasa:NHQ202211160030.jpg",0.5,{"data":1}]
+}
