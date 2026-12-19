@@ -189,5 +189,3 @@ Scan the first code to play or the second to read. The game works best on a comp
 - Curiosity photo courtesy of NASA/JPL-Caltech/MSSS. Team Noven’s storybook uses AI-assisted illustrations. The data cards are artist views.
 
 Not an official NASA product.
-
-Older pitch deck (October 2026): [PDF](Mission_Mars_Pitch_Deck.pdf) · [PowerPoint](Mission_Mars_Pitch_Deck.pptx)

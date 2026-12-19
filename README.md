@@ -37,7 +37,7 @@ The data sources are listed in [`DATA_SOURCES.md`](DATA_SOURCES.md) and on the i
 ## Project layout
 - `MissionMars/`: the Unity 6000.0 project (URP). Everything is built at runtime by `Assets/_Project/Scripts`.
 - `Book/`: the handbook (PDF) and the links to read it online.
-- `Presentation/`: the pitch deck (PowerPoint and PDF).
+- `Presentation/`: the presentation (12 slides to read on GitHub, plus PDF and PowerPoint).
 
 ## Third-party assets
 Some assets used in the demo build are **not included in this repository**, because their licences don't allow sharing the original files:
