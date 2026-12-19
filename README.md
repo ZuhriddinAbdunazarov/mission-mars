@@ -8,7 +8,13 @@ A Junior Astronaut Mission Trainer built in Unity 6 for the **NASA Space Apps Ch
 
 **🪐 Game guide, all 8 missions: [mission-mars-book.vercel.app](https://mission-mars-book.vercel.app/?motion=on)**
 
-**🎤 Pitch deck:** [`Presentation/`](Presentation/) (PowerPoint and PDF)
+**🎤 [Presentation](Presentation/)** (12 slides with speaker notes)
+
+## 🎤 Presentation (2 minutes, right here on GitHub)
+
+[![Mission Mars presentation: a rocket above Mars](Presentation/slides/01-title.jpg)](Presentation/)
+
+**[Open the presentation →](Presentation/)** · [PDF](Presentation/Mission_Mars_Presentation.pdf) · [PowerPoint](Presentation/Mission_Mars_Presentation.pptx)
 
 **How to use it:** kids read the *Junior Astronaut Handbook* (`Book/`) first, then practise in the game. The puzzles in the game use the same questions as the quiz in the book.
 

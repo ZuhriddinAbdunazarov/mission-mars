@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Mission Mars · Team Noven</title>
+<style>
+@font-face{font-family:Baloo;src:url('../../Book/fonts/Baloo2.ttf');font-weight:400 800}
+@font-face{font-family:Nunito;src:url('../../Book/fonts/Nunito.ttf');font-weight:200 1000}
+*{box-sizing:border-box}
+body{margin:0;background:#160a08;font:700 45px/1.22 Nunito;color:#fff}
+section{width:1920px;height:1080px;overflow:hidden;position:relative;isolation:isolate;background:radial-gradient(ellipse at 95% -30%,#6e2a15,transparent 62%),#2a100a;--accent:#ffd29e;--line:#ffffff45}
+.paper{background:linear-gradient(112deg,#fff6e6,#f3e6cf);color:#2a100a;--accent:#a63d17;--line:#2a100a44}
+section>*,.pic img,.pic div,.shade{position:absolute}
+.pic{overflow:hidden;border-radius:26px;background:#180e0b}
+.pic img{display:block;max-width:none}
+.pic:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffffff20}
+.full{border-radius:0}
+.full:after{box-shadow:none}
+h1,h2,h3,p{margin:0}h1,h2,h3{font:800 100px/1 Baloo;letter-spacing:-2px}
+h2{left:88px;top:68px;font-size:97px}
+h3{font-size:80px}strong{color:var(--accent);font-weight:900}
+.mark,.credit,.folio,footer{font:800 27px/1.15 Nunito}
+.mark{letter-spacing:4px;text-transform:uppercase;color:var(--accent)}
+.credit{font-size:24px;color:white;background:#210f0bed;padding:9px 15px;border-radius:9px;letter-spacing:.25px}
+footer{left:92px;right:92px;bottom:35px;display:flex;align-items:center;gap:27px;color:inherit;letter-spacing:1px}
+footer i{height:2px;flex:1;background:var(--line)}
+footer b{font-size:31px;font-weight:1000;color:var(--accent)}
+footer em{display:inline-block;width:12px;height:12px;border-radius:10px;background:var(--line);margin-left:9px}
+footer em.on{width:38px;background:var(--accent)}
+.cap{font:800 38px/1.15 Nunito}
+.rule{width:108px;height:12px;border-radius:8px;background:#eb713d}
+.tag{font:900 34px/1.1 Nunito;background:#ffce92;color:#341305;padding:13px 22px;border-radius:14px;box-shadow:0 5px 14px #0004}
+a{color:inherit;text-decoration:none}a.qr{width:685px;height:560px;border-radius:34px;background:#fff6e6;color:#2a100a;text-align:center;padding:30px 0}
+.qr img{width:345px;height:345px;display:block;margin:auto;image-rendering:pixelated;border-radius:12px}
+.qr b{display:block;font:800 63px/1 Baloo;margin:25px 0 4px}
+.qr span{font:800 34px/1.1 Nunito;color:#953714}
+</style>
+<body>
+<script>
+const assets=new URLSearchParams(location.search).get('assets')||'';
+const game='../../Book/img/game/',book='../../Book/img/',site='../../Site/img/';
+let s,n=0;
+function el(tag,x,y,html,css='',cls=''){
+ const a=document.createElement(tag);a.className=cls;a.style.cssText='left:'+x+'px;top:'+y+'px;'+css;
+ a.innerHTML=html;s.append(a);return a;
+}
+const txt=(x,y,html,css='',cls='')=>el('div',x,y,html,css,cls);
+const headline=t=>el('h2',88,66,t);
+function start(paper=false){
+ s=document.createElement('section');document.body.append(s);n++;
+ if(paper)s.classList.add('paper');
+ let f=document.createElement('footer');f.innerHTML='Mission Mars · Team Noven<i></i><span>'+Array.from({length:12},(_,i)=>'<em class="'+(i===n-1?'on':'')+'"></em>').join('')+'</span><b>'+String(n).padStart(2,'0')+'</b>';
+ f.style.zIndex=10;s.append(f);
+}
+// Source centre and width are fractions of the original frame. Crops preserve aspect ratio.
+function pic(src,x,y,w,h,cx=.5,cy=.5,view=1,cls=''){
+ let a=txt(x,y,'','width:'+w+'px;height:'+h+'px','pic '+cls);
+ let im=document.createElement('img');
+ im.onload=()=>{const width=Math.max(w/view,h*im.naturalWidth/im.naturalHeight),height=width*im.naturalHeight/im.naturalWidth;
+ Object.assign(im.style,{width:width+'px',height:height+'px',left:Math.min(0,Math.max(w-width,w/2-cx*width))+'px',top:Math.min(0,Math.max(h-height,h/2-cy*height))+'px'})};
+ im.src=src.includes('/')?src:game+src+'.jpg';a.append(im);return a;
+}
+const shade=(bg,x=0,y=0,w=1920,h=1080)=>txt(x,y,'','width:'+w+'px;height:'+h+'px;background:'+bg,'shade');
+const label=(x,y,t='AI-assisted illustration')=>txt(x,y,t,'','credit');
+const rule=(x,y)=>txt(x,y,'','','rule');
+const title=(x,y,t,size,css='')=>el('h1',x,y,t,'font-size:'+size+'px;'+css);
+const center=(y,t,css='')=>txt(0,y,t,'text-align:center;width:1920px;'+css);
+const cropBook=(i,...r)=>pic(assets+'book/'+i+'.jpg',...r);
+
+// 01
+start();
+pic('leave_mars',0,0,1920,1080,.34,.64,.685,'full');
+shade('linear-gradient(90deg,#0c0b19ed 0%,#110d20ad 34%,transparent 68%),linear-gradient(0deg,#1d0d13c9,transparent 19%)');
+txt(100,94,'NASA Space Apps Challenge 2026','','mark');
+rule(100,258);
+title(93,314,'Mission Mars',181,'letter-spacing:-6px');
+title(100,486,'The 2-Year Window',104,'color:#ffd29e;letter-spacing:-2px');
+txt(104,665,'A Junior Astronaut Mission Trainer<br>for kids aged 7–12','font-size:50px');
+s.querySelector('footer').firstChild.nodeValue='Team Noven';
+
+// 02
+start();
+pic('../../Book/web/assets/data/storm.webp',0,0,1920,1080,.53,.52,1,'full');
+shade('linear-gradient(90deg,#230d08ed,#2a100ab0 35%,#2a100a00 67%),linear-gradient(0deg,#1a0807de,transparent 32%)');
+rule(94,172);
+title(90,240,'Can a kid<br>get ready<br>for Mars?',129,'line-height:.96');
+txt(95,662,'What would you need to survive<br>your first day on Mars?','font-size:46px');
+label(1372,915,'Curiosity · NASA/JPL-Caltech/MSSS');
+
+// 03
+start(true);
+const steps=[['Read','Find clues in the story.'],['Play','Drive across Mars.'],['Prove','Solve a rocket puzzle.']];
+steps.forEach(([t,sub],i)=>{
+ const x=90+i*589;
+ title(x,113,t,121,'color:'+(i===1?'#a63d17':'#2a100a'));
+ if(i<2)txt(x+428,105,'→','font-size:98px;color:#b8532a');
+ txt(x,796,sub,'font-size:43px;width:570px');
+});
+cropBook('007',90,290,560,460,.288,.366,.39);
+label(109,681);
+pic('rover',679,290,560,460,.554,.507,.47);
+pic('part_question',1268,290,560,460,.5,.484,.656);
+rule(90,901);
+
+// 04
+start();
+shade('linear-gradient(115deg,#792b13,#2a100a 63%)');
+rule(90,160);
+title(87,222,'Mars tells<br>its own<br>story',112,'line-height:.98');
+txt(94,641,'<strong>8 chapters</strong> of NASA science.<br>Experiments to try at home.<br>An 8-question exam.','font-size:39px;line-height:1.48');
+cropBook('006',678,170,1242,681,.50,.50,.85,'full');
+label(1569,865);
+
+// 05
+start(true);headline('8 missions');
+const missions=[
+ ['Shelter','0.7 mSv/day','shelter_outside',.51,.52,.42],
+ ['Power','500 Wh/sol',book+'game_guide.jpg',.46,.40,.64],
+ ['Oxygen','122 g',site+'data_moxie.jpg',.5,.46,.88],
+ ['Ice','Lake Superior',site+'data_ice.jpg',.50,.49,.94],
+ ['Food','−97°C',book+'game_plantation.jpg',.68,.55,.55],
+ ['Canyon','4,000 km','canyon_aerial',.5,.44,.73],
+ ['Crater','230 km','happy_face_aerial',.49,.44,.73],
+ ['Home','26 months','leave_mars',.50,.60,.63]
+];
+missions.forEach(([name,value,src,cx,cy,v],i)=>{
+ const x=90+i%4*441,y=205+Math.floor(i/4)*381;
+ const card=pic(src,x,y,416,356,cx,cy,v);
+ const mask=shade('linear-gradient(0deg,#190b07fc 0%,#190b07c9 26%,transparent 68%)',x,y,416,356);
+ mask.style.borderRadius='26px';
+ txt(x+24,y+213,name,'color:#ffd29e;font:900 34px/1 Nunito');
+ title(x+22,y+264,value,55,'color:white;letter-spacing:-1px');
+ if(i===2||i===3)label(x+13,y+13);
+});
+
+// 06
+start();headline('Real NASA data');
+txt(94,188,'If NASA goes offline, the game uses its last saved readings.','font-size:43px;color:#ffe3bf');
+pic('nasa_data_screen',90,320,1090,493,.621,.386,.494);
+txt(95,842,'Inside the game','font-size:36px;color:#ffd29e');
+const cards=[['DONKI','donki'],['MOXIE','moxie'],['SHARAD','ice'],['RAD','rad']];
+cards.forEach(([name,file],i)=>{
+ const x=1214+(i%2)*319,y=320+Math.floor(i/2)*298;
+ pic(site+'data_'+file+'.jpg',x,y,298,273,.5,.48,.8);
+ shade('linear-gradient(0deg,#170908f5,transparent)',x,y+145,298,128).style.borderRadius='0 0 26px 26px';
+ txt(x+23,y+207,name,'font-size:37px;font-weight:1000;color:#fff');
+});
+label(1214,909,'Data cards · AI-assisted illustrations');
+
+// 07
+start();headline('Survive the storm');
+txt(94,190,'A solar flare sets off the alarm. Run for shelter under the soil.','font-size:44px;color:#ffdab2');
+pic('play_storm_run',90,296,1156,650,.50,.5,1);
+pic('shelter_outside',1270,296,560,313,.505,.53,.46);
+pic('shelter_airlock',1270,633,560,313,.5,.525,.435);
+
+// 08
+start(true);headline('Drive, drill, discover');
+pic('rover',90,220,723,353,.532,.547,.562);
+pic('sample_drilling',837,220,453,353,.504,.574,.292);
+pic('canyon_rover',90,597,1200,348,.387,.542,.65);
+pic('happy_face_aerial',1314,220,516,442,.495,.448,.593);
+txt(1320,715,'Drill for ice. Explore the canyon. Can you spot the <strong>Happy Face</strong> crater?','width:500px;font-size:43px;line-height:1.24');
+
+// 09
+start();headline('Made for 7-year-olds');
+txt(1110,103,'Short hints. Big buttons.','font-size:44px;color:#ffd29e;text-align:right;width:714px');
+pic('hud',289,203,1342,755);
+txt(80,728,'Air, water<br>and energy','','tag');
+txt(1123,704,'Press H for NOVA','','tag');
+txt(1549,429,'Your job','','tag');
+const arrows=txt(0,0,'<svg width="1920" height="1080" viewBox="0 0 1920 1080"><defs><marker id="end" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5Z" fill="#ffce92"/></marker></defs><g stroke="#ffce92" fill="none" stroke-width="7" stroke-linecap="round" marker-end="url(#end)"><path d="M205 846 Q234 900 301 881"/><path d="M1238 776 Q1200 817 1129 820"/><path d="M1665 416 Q1653 337 1608 320"/></g></svg>','filter:drop-shadow(0 3px 4px #0008)');
+
+// 10
+start(true);headline('The book opens the door');
+txt(94,188,'Find 4 clues in 4 chapters. Type the numbers on the shelter door.','font-size:45px');
+cropBook('040',90,309,620,625,.29,.477,.355);
+pic('shelter_outside',800,309,1030,625,.523,.505,.548);
+txt(671,563,'→','background:#a63d17;color:white;font:900 83px/112px Nunito;border-radius:100%;width:112px;height:112px;text-align:center;left:699px');
+
+// 11
+start();
+pic('earth_home',0,0,1920,1080,.20,.42,.704,'full');
+shade('linear-gradient(90deg,#0b0a17fa 5%,#100c1ee6 26%,#0f0b1a44 58%,transparent 80%),linear-gradient(0deg,#0e0918fc,transparent 26%)');
+rule(93,107);
+title(90,177,'Build the rocket.<br>Fly home.',112,'line-height:1.01');
+txt(94,472,'Bring back <strong>3 parts.</strong><br>A launch window opens about<br>every <strong>26 months.</strong>','font-size:46px;line-height:1.25');
+pic('part_on_trailer',91,724,338,208,.515,.52,.372);
+pic('rocket_built',448,724,338,208,.52,.432,.532);
+pic('launch',805,724,338,208,.49,.47,.45);
+
+// 12
+start();
+pic('leave_mars',0,0,1920,1080,.42,.5,.85,'full');
+shade('linear-gradient(#0b0b1a99,#0b081695 64%,#200c08ee 100%)');
+center(56,'Your turn, astronaut','font:800 103px/1 Baloo;letter-spacing:-2px');
+center(171,'Free · No account · Best on a computer','font-size:42px;color:#ffd29e');
+function link(x,y,url,content,css,cls=''){
+ let a=el('a',x,y,content,css,cls);a.href=url;
+}
+link(247,270,'https://spacefrontier01.netlify.app','<img src="'+assets+'play.png"><b>Play the game</b><span>spacefrontier01.netlify.app</span>','','qr');
+link(988,270,'https://missionmars.space/book/','<img src="'+assets+'read.png"><b>Read the storybook</b><span>missionmars.space/book/</span>','','qr');
+link(247,874,'https://missionmars.space/learn/','Guide · missionmars.space/learn/','font-size:32px');
+link(861,874,'https://github.com/ZuhriddinAbdunazarov/mission-mars','github.com/ZuhriddinAbdunazarov/mission-mars','font-size:32px;text-align:right;width:812px');
+s.querySelector('footer').innerHTML='Team Noven · NASA Space Apps Challenge 2026<i></i>Not an official NASA product.<b>12</b>';
+</script>
+</body></html>
